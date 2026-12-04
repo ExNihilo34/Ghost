@@ -192,7 +192,9 @@ function startServer(opts = {}) {
     });
 
     server.on('error', (err) => {
-      clearInterval(heartbeat);
+      // Only stop the heartbeat if the server never started; a later error
+      // (e.g. too many connections at once) doesn't stop it serving.
+      if (!server.listening) clearInterval(heartbeat);
       if (err.code === 'EADDRINUSE') {
         console.log(`Port ${port} already in use.`);
       } else {
