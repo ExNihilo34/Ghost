@@ -1,0 +1,22 @@
+{
+  "name": "neonjump-mobile",
+  "version": "1.0.4",
+  "description": "NeonJump — iOS & Android Remote Desktop Viewer (Neon Orange & Cyan)",
+  "scripts": {
+    "cap:init": "npx cap add android && npx cap add ios",
+    "cap:sync": "npx cap sync",
+    "open:android": "npx cap open android",
+    "open:ios": "npx cap open ios",
+    "ios:setup": "npx cap add ios && node scripts/patch-ios.js && npx cap sync ios",
+    "android:setup": "npx cap add android && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/clipboard": "^6.0.1",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/ios": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
