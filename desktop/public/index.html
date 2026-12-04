@@ -161,6 +161,7 @@
     let dataChannel = null;
     let currentStream = null;
     let videoSender = null;
+    let audioSender = null;
     let role = null;            // 'host' | 'viewer' | null
     let hostInfo = null;
     let viewerTarget = null;    // { addr, room, pin } for reconnects
@@ -217,7 +218,12 @@
 
     async function pushViewerClipboard(manual = false) {
       try {
-        const text = await navigator.clipboard.readText();
+        // A browser page opened over plain http has no clipboard access: ask for the text
+        // instead, but only when the button was pressed (not on every Ctrl/Cmd+V).
+        let text;
+        if (navigator.clipboard) text = await navigator.clipboard.readText();
+        else if (manual) text = prompt('Paste the text to send to the PC:');
+        else return;
         if (text) { sendInput({ type: 'clipboard', text }); if (manual) toast('Clipboard sent to the PC'); }
       } catch {
         if (manual) toast('This browser blocked clipboard access');
@@ -263,7 +269,7 @@
     // ---------- WebRTC ----------
     function closePeer() {
       if (pc) { try { pc.close(); } catch {} }
-      pc = null; dataChannel = null; videoSender = null;
+      pc = null; dataChannel = null; videoSender = null; audioSender = null;
     }
 
     function createPeerConnection() {
@@ -406,6 +412,8 @@
         await videoSender.replaceTrack(newVideoTrack);
         await applyHostQuality(qualitySelect.value, fpsSelect.value);
       }
+      // The old capture's sound track was stopped too: send the new one.
+      if (audioSender) await audioSender.replaceTrack(newStream.getAudioTracks()[0] || null);
     }
 
     async function saveHostSettings() {
@@ -482,6 +490,7 @@
         stream.getTracks().forEach((track) => {
           const sender = pc.addTrack(track, stream);
           if (track.kind === 'video') videoSender = sender;
+          else if (track.kind === 'audio') audioSender = sender;
         });
       } catch (err) {
         setStatus('Could not capture the screen', 'error');
@@ -640,6 +649,10 @@
         // Opened in a web browser (e.g. Safari on a Mac): viewer only.
         $('tabShare').style.display = 'none';
         showPanel('connect');
+        if (!window.isSecureContext) {
+          document.querySelector('#connectPanel .hint').textContent +=
+            ' In a web browser, use Send Clipboard to paste text to the PC. Text copied on the PC only reaches the NeonJump apps.';
+        }
         setPlaceholder('Enter the Machine ID and PIN of the PC, then press <b>Connect</b>.');
         setStatus('Ready');
         return;
@@ -653,6 +666,10 @@
       $('startWithWindows').checked = !!s.startWithWindows;
       if (hostInfo.platform !== 'win32') $('startWithWindows').parentElement.lastChild.textContent = ' Start at login';
       ['autoHost', 'startWithWindows'].forEach((id) => $(id).addEventListener('change', saveHostSettings));
+      // Hide options that do nothing here: no start at login on Linux, and sharing
+      // automatically only happens on Windows.
+      if (hostInfo.platform === 'linux') $('startWithWindows').parentElement.style.display = 'none';
+      if (hostInfo.platform !== 'win32') $('autoHost').parentElement.style.display = 'none';
       renderHostPlaceholder();
       setPlaceholder('Choose <b>Share this PC</b> to control this computer from elsewhere,<br>or <b>Connect to a PC</b> to control another one.');
 
