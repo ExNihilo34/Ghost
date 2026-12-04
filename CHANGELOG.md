@@ -8,7 +8,7 @@ First public release on GitHub. No changes to how the app works.
 - README now has Download and Install sections
 - Version numbers made consistent across every file (some still said 1.0.1)
 - Added an automatic secret scan (gitleaks) to every GitHub build
-- Expanded .gitignore so keys, logs and backups are never uploaded
+- Expanded .gitignore so common key, log and backup files are left out of uploads by default
 
 ## 1.0.3
 - Last private build before the GitHub move.

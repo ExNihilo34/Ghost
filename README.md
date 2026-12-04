@@ -31,7 +31,7 @@ The full walkthrough, including iPhone, Android and away-from-home use, is in [S
 ```text
 NeonJump/
 ├── .github/workflows/build-all.yml   # Builds every installer on GitHub automatically
-├── .github/workflows/secret-scan.yml # Blocks uploads that contain keys or passwords
+├── .github/workflows/secret-scan.yml # Checks every push and pull request for keys or passwords
 ├── README.md · SETUP-GUIDE.md · SECURITY.md · CHANGELOG.md · LICENSE · VERSION
 ├── desktop/                          # The PC app (Windows .exe; also macOS .dmg, Linux)
 ├── mobile/                           # The phone app (iPhone via Xcode, Android .apk)
@@ -65,7 +65,7 @@ The NeonJump app on your PC **shares** the screen. Your phone, Mac or browser **
 - Peer-to-peer WebRTC screen streaming, with the PC's sound on Windows
 - PIN login: 6+ characters, a 15-minute lockout after 5 wrong tries, and only the PC itself can share
 - Starts with Windows, shares automatically, keeps the PC awake while sharing, and lives in the system tray
-- Multi-monitor switching, quality and FPS controls, clipboard sending
+- Multi-monitor switching, quality and FPS controls, clipboard sending (in a web browser, the Send Clipboard button asks you to paste the text; text copied on the PC only reaches the NeonJump apps)
 - Phone: tap = click, hold then drag = drag, two-finger tap = right-click, two-finger swipe = scroll, sticky Ctrl/Alt/Shift, arrow keys, auto-reconnect
 - Mac: ⌘ Cmd works as Ctrl, so ⌘C and ⌘V copy and paste on the PC
 - Any web browser can be the viewer: just open `http://<PC address>:3000`
@@ -97,7 +97,14 @@ cd mobile && npm install && npm run android:setup && npx cap open android
 ```
 
 ## GitHub automatic builds
-Push to `main` to build all installers. Push a tag (`git tag v1.0.5 && git push origin v1.0.5`) to publish a GitHub Release with them attached.
+Every push to `main` and every pull request builds all the installers.
+
+To publish a new version:
+1. Raise the version number everywhere it appears: `VERSION`, `desktop/package.json` and `mobile/package.json` (run `npm version X.Y.Z --no-git-tag-version` in `desktop` and in `mobile`, so each `package-lock.json` updates too), the badge at the top of this README, `SETUP-GUIDE.md`, and the first line of `desktop/main.js` and `desktop/server.js`.
+2. Add an entry to `CHANGELOG.md` and commit.
+3. Push a tag with the same number, for example `git tag v1.0.5 && git push origin v1.0.5`. This publishes a GitHub Release with the installers attached. The release step stops if the tag doesn't match the version files.
+
+A secret scan (gitleaks) checks every push and pull request and flags any key or password it finds, so it can be removed and the key changed. It runs after the upload, so it can't stop the upload itself.
 
 ## Security
 NeonJump gives full control of a PC, so please read [SECURITY.md](SECURITY.md). In short: use a strong PIN, never port-forward port 3000, and use Tailscale for remote access.
