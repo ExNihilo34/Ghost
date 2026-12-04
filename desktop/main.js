@@ -128,7 +128,9 @@ function createWindow(show = true) {
     }
   });
 
-  mainWin.loadURL(`http://localhost:${PORT}/`);
+  // 127.0.0.1, not localhost: the window may try IPv6 (::1) first for localhost,
+  // where another program could be listening; NeonJump's server is on IPv4.
+  mainWin.loadURL(`http://127.0.0.1:${PORT}/`);
 
   // Never let the app window wander off to other websites.
   mainWin.webContents.setWindowOpenHandler(({ url }) => {
@@ -136,7 +138,7 @@ function createWindow(show = true) {
     return { action: 'deny' };
   });
   mainWin.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(`http://localhost:${PORT}/`)) e.preventDefault();
+    if (!url.startsWith(`http://127.0.0.1:${PORT}/`)) e.preventDefault();
   });
 
   // Closing the window keeps NeonJump running in the tray so the PC stays reachable.
