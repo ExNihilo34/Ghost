@@ -21,6 +21,7 @@ All notable changes to NeonJump. Versions follow MAJOR.MINOR.FIX.
 ### Documentation
 - New Android install steps, with a note that the Android download is a test build (uninstall it before installing a newer one). Both Mac download files are named, with how to open the unsigned Mac app.
 - iPhone steps now say where to get the files and include CocoaPods and Developer Mode.
+- New Linux install steps for the `.deb` and the `.AppImage`, including the extra step Ubuntu 24.04 and later need when NeonJump closes straight away, and the X11 session needed to control a Linux PC.
 - iPhone steps now tell you to set your own Bundle Identifier in Xcode, because the built-in one can only belong to one Apple account and Xcode refuses it once someone else has it.
 - The Tailscale step says to restart NeonJump to see the new address.
 - Build steps list what the iPhone and Android builds need, and the release steps list the version files to update first.

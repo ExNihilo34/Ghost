@@ -13,7 +13,7 @@ Get the latest installers from the [**Releases page**](../../releases/latest):
 | Windows PC | `NeonJump-Setup-<version>.exe` |
 | Mac (Apple chip: M1, M2, M3…) | `NeonJump-<version>-arm64.dmg` |
 | Mac (Intel) | `NeonJump-<version>.dmg` |
-| Linux | `.AppImage` or `.deb` |
+| Linux | `neonjump-desktop_<version>_amd64.deb` or `NeonJump-<version>.AppImage` (see [Install (Linux)](#install-linux)) |
 | Android | `app-debug.apk` |
 | iPhone | Build it yourself with Xcode (see below) |
 
@@ -26,6 +26,29 @@ Get the latest installers from the [**Releases page**](../../releases/latest):
 3. On your phone or another computer, open the address NeonJump shows (for example `http://192.168.1.20:3000`) and type the Machine ID and PIN.
 
 The full walkthrough, including iPhone, Android and away-from-home use, is in [SETUP-GUIDE.md](SETUP-GUIDE.md).
+
+## Install (Linux)
+On Ubuntu or Debian, the `.deb` is the easier choice. Open a Terminal in the folder you downloaded it to and run:
+```bash
+sudo apt install ./neonjump-desktop_<version>_amd64.deb
+```
+Then open **NeonJump** from the app menu, or run `neonjump-desktop` in a Terminal. (A note at the end of the install about a download being "unsandboxed" is harmless.)
+
+To use the `.AppImage` instead, first install FUSE 2, which AppImages need: `sudo apt install libfuse2t64` on Ubuntu 24.04 and later, `sudo apt install libfuse2` on Ubuntu 22.04. Then run:
+```bash
+chmod +x NeonJump-<version>.AppImage
+./NeonJump-<version>.AppImage
+```
+
+**Ubuntu 24.04 and later:** NeonJump may close straight away, with "The SUID sandbox helper binary was found, but is not configured correctly" in the Terminal. Ubuntu 24.04 blocks the way Electron's security sandbox normally starts.
+- `.deb`: run these two lines once, and again after each NeonJump update, then open NeonJump again:
+  ```bash
+  sudo chown root:root /opt/NeonJump/chrome-sandbox
+  sudo chmod 4755 /opt/NeonJump/chrome-sandbox
+  ```
+- `.AppImage`: start it with `./NeonJump-<version>.AppImage --no-sandbox`. This turns the sandbox off, so the `.deb` is the safer choice.
+
+To share (be controlled from) a Linux PC, sign in to an X11 session: on Ubuntu's sign-in screen, click the gear button and choose **Ubuntu on Xorg**.
 
 ## What's in this folder
 ```text
