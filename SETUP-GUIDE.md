@@ -35,6 +35,7 @@ The PC must be **on and signed in to Windows**. NeonJump keeps it from going to 
    ```
    If you ran these before installing CocoaPods, delete the **ios** folder inside **mobile** and run them again.
 5. In Xcode, click **App** in the left column, then **Signing & Capabilities**. Tick **Automatically manage signing** and choose your Apple ID under **Team**. If no team is listed, use **Add Account**.
+   - On the same page, change **Bundle Identifier** to a name only you use, for example `com.yourname.neonjump` (letters, numbers, dots and hyphens only). Apple lets each app ID belong to only one account, so the built-in `com.neonjump.mobile` may already be taken, and Xcode would then say it "cannot be registered to your development team". You only need to do this once: it stays set unless you delete the **ios** folder.
 6. Plug in your iPhone, choose it at the top of Xcode, and press **▶**.
    - The first time, Xcode may say **Developer Mode** is off (iPhones on iOS 16 and later). On the iPhone, go to **Settings → Privacy & Security → Developer Mode** (it appears once the iPhone has been plugged into the Mac with Xcode open), turn it on and let the iPhone restart. When it asks, tap **Turn On** and enter your passcode. Then press **▶** in Xcode again.
 7. On the iPhone, go to **Settings → General → VPN & Device Management**, tap your Apple ID, and choose **Trust**. Then open NeonJump.
