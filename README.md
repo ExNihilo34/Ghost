@@ -55,6 +55,7 @@ To share (be controlled from) a Linux PC, sign in to an X11 session: on Ubuntu's
 NeonJump/
 ├── .github/workflows/build-all.yml   # Builds every installer on GitHub automatically
 ├── .github/workflows/secret-scan.yml # Checks every push and pull request for keys or passwords
+├── .github/dependabot.yml            # Suggests updates to the apps' parts once a week
 ├── README.md · SETUP-GUIDE.md · SECURITY.md · CHANGELOG.md · LICENSE · VERSION
 ├── desktop/                          # The PC app (Windows .exe; also macOS .dmg, Linux)
 ├── mobile/                           # The phone app (iPhone via Xcode, Android .apk)
@@ -130,6 +131,11 @@ To publish a new version:
 3. Push a tag with the same number, for example `git tag v1.0.5 && git push origin v1.0.5`. This publishes a GitHub Release with the installers attached. The release step stops if the tag doesn't match the version files.
 
 A secret scan (gitleaks) checks every push and pull request and flags any key or password it finds, so it can be removed and the key changed. It runs after the upload, so it can't stop the upload itself.
+
+Once a week, Dependabot (`.github/dependabot.yml`) checks the parts the desktop and phone apps are built from and may open pull requests to update them, at most two at a time for each app. Nothing changes until you merge one. Test big version jumps, such as a new Electron version, on real devices before merging.
+
+## Known limitations
+- **Older Electron:** the PC app is built on Electron 32, which stopped getting security fixes in early 2025, including fixes to the Chromium parts that handle the screen video. Moving to a current Electron needs testing on real Windows, Mac and Linux PCs, so it is planned for a later release. Until then, use NeonJump only on a network you trust or through Tailscale, never port-forward port 3000, and quit it when you don't need it.
 
 ## Security
 NeonJump gives full control of a PC, so please read [SECURITY.md](SECURITY.md). In short: use a strong PIN, never port-forward port 3000, and use Tailscale for remote access and on any Wi-Fi you don't fully trust (on the home-Wi-Fi address the PIN is sent unencrypted).

@@ -1,0 +1,17 @@
+# Once a week, Dependabot checks the parts the desktop and phone apps are
+# built from and opens a pull request when a newer version is out.
+# Nothing changes until a pull request is merged. Test big version jumps
+# (for example a new Electron version) on real devices before merging.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
