@@ -23,6 +23,8 @@ The PC must be **on and signed in to Windows**. NeonJump keeps it from going to 
 2. Type the **Machine ID** and **PIN**, then click **Connect**.
 3. Click inside the picture to control the PC. ⌘C and ⌘V work as copy and paste on the PC. Press **Sound** to hear the PC.
 
+On this home-Wi-Fi address (any address not starting with `100.`, for example `192.168…` or `10.0…`), the Machine ID and PIN are sent **unencrypted**, so anyone who can watch your Wi-Fi could capture them. Use it only on a network you trust. The Tailscale address from step 6 encrypts everything, so you can use it at home too.
+
 ## 4. Put the app on your iPhone (15 min, uses the MacBook)
 1. Install **Xcode** from the Mac App Store. It's free but large.
 2. Install **Node.js** (the LTS version) from nodejs.org.
@@ -35,6 +37,7 @@ The PC must be **on and signed in to Windows**. NeonJump keeps it from going to 
    ```
    If you ran these before installing CocoaPods, delete the **ios** folder inside **mobile** and run them again.
 5. In Xcode, click **App** in the left column, then **Signing & Capabilities**. Tick **Automatically manage signing** and choose your Apple ID under **Team**. If no team is listed, use **Add Account**.
+   - On the same page, change **Bundle Identifier** to a name only you use, for example `com.yourname.neonjump` (letters, numbers, dots and hyphens only). Apple lets each app ID belong to only one account, so the built-in `com.neonjump.mobile` may already be taken, and Xcode would then say it "cannot be registered to your development team". You only need to do this once: it stays set unless you delete the **ios** folder. If NeonJump already installs fine with the built-in ID, you can leave it: a new ID installs as a separate app, without your saved PC address and Machine ID.
 6. Plug in your iPhone, choose it at the top of Xcode, and press **▶**.
    - The first time, Xcode may say **Developer Mode** is off (iPhones on iOS 16 and later). On the iPhone, go to **Settings → Privacy & Security → Developer Mode** (it appears once the iPhone has been plugged into the Mac with Xcode open), turn it on and let the iPhone restart. When it asks, tap **Turn On** and enter your passcode. Then press **▶** in Xcode again.
 7. On the iPhone, go to **Settings → General → VPN & Device Management**, tap your Apple ID, and choose **Trust**. Then open NeonJump.

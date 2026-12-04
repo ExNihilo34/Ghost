@@ -5,6 +5,7 @@ NeonJump lets another device see and control your PC, so treat its PIN like a pa
 ## Safe use
 - Choose a PIN of at least 6 characters that you don't use anywhere else.
 - Never port-forward port 3000 on your router. For use away from home, use [Tailscale](https://tailscale.com).
+- On the home-Wi-Fi address (such as `192.168.1.20:3000`), the Machine ID, the PIN and the set-up of each connection are sent **unencrypted**. Anyone who can watch or tamper with that network could capture them and take control of the PC. Only use that address on a network you trust. For full protection, use the Tailscale address (starting with `100.`) even at home: Tailscale encrypts everything between your devices. Never connect over shared or public Wi-Fi without Tailscale.
 - Only the NeonJump app on the PC itself can start sharing. Five wrong PINs lock a device out for 15 minutes.
 - Quit NeonJump from the system tray when you don't need it.
 
