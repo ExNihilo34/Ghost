@@ -43,8 +43,8 @@ NeonJump/
 | `desktop/preload.js` | The safe bridge between the NeonJump window and your PC. |
 | `desktop/public/index.html` | The NeonJump screen you see on the PC, and the page a browser opens to connect. |
 | `desktop/package.json` · `package-lock.json` | The app's name, version, build settings and the exact list of parts it's built from. |
-| `desktop/installer/neonjump.nsi` | Recipe for the Windows installer (installs for your user only, no administrator rights needed). |
-| `desktop/build/icon.ico` · `icon.png` | The app icon for Windows and other systems. |
+| `desktop/installer/neonjump.nsi` | Optional hand-made Windows installer (`npm run build:win:nsis`, needs NSIS). The installer on the Releases page is built by electron-builder from `package.json` instead. |
+| `desktop/build/icon.png` · `icon.ico` | `icon.png` is the app icon on every system. `icon.ico` is used only by the optional .nsi installer. |
 | `mobile/www/index.html` | The phone app's screen: type the address, Machine ID and PIN, then control your PC. |
 | `mobile/capacitor.config.json` · `package.json` | Settings that turn that page into an iPhone and Android app. |
 | `mobile/scripts/patch-ios.js` | Run once after adding iOS: lets the iPhone app reach your PC on your private network. |
