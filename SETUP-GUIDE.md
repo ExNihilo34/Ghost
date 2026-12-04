@@ -23,6 +23,8 @@ The PC must be **on and signed in to Windows**. NeonJump keeps it from going to 
 2. Type the **Machine ID** and **PIN**, then click **Connect**.
 3. Click inside the picture to control the PC. ⌘C and ⌘V work as copy and paste on the PC. Press **Sound** to hear the PC.
 
+On this home-Wi-Fi address (`192.168…`), the Machine ID and PIN are sent **unencrypted**, so anyone who can watch your Wi-Fi could capture them. Use it only on a network you trust. The Tailscale address from step 6 encrypts everything, so you can use it at home too.
+
 ## 4. Put the app on your iPhone (15 min, uses the MacBook)
 1. Install **Xcode** from the Mac App Store. It's free but large.
 2. Install **Node.js** (the LTS version) from nodejs.org.

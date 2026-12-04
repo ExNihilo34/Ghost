@@ -26,6 +26,7 @@ All notable changes to NeonJump. Versions follow MAJOR.MINOR.FIX.
 - The Tailscale step says to restart NeonJump to see the new address.
 - Build steps list what the iPhone and Android builds need, and the release steps list the version files to update first.
 - SECURITY.md has a private fallback if the "Report a vulnerability" button isn't shown.
+- The README, setup guide and SECURITY.md now say plainly that on the home-Wi-Fi address the Machine ID and PIN are sent unencrypted, and recommend the Tailscale address on any network you don't fully trust.
 
 ## 1.0.4 (2026-12-03)
 First public release on GitHub. No changes to how the app works.

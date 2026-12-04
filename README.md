@@ -66,7 +66,7 @@ NeonJump/
 | File | What it does |
 | --- | --- |
 | `desktop/main.js` | The PC app's main program: opens the NeonJump window, captures the screen and starts sharing. |
-| `desktop/server.js` | The small built-in server that introduces your phone and PC to each other; the screen video then flows directly between them, encrypted. |
+| `desktop/server.js` | The small built-in server that introduces your phone and PC to each other; the screen video then flows directly between them, encrypted. On a home-Wi-Fi address this introduction, including your Machine ID and PIN, is not encrypted (see [SECURITY.md](SECURITY.md)). |
 | `desktop/preload.js` | The safe bridge between the NeonJump window and your PC. |
 | `desktop/public/index.html` | The NeonJump screen you see on the PC, and the page a browser opens to connect. |
 | `desktop/package.json` · `package-lock.json` | The app's name, version, build settings and the exact list of parts it's built from. |
@@ -82,7 +82,7 @@ NeonJump/
 | `.gitignore` · `.gitattributes` | Keep private and generated files out of GitHub, and keep line endings consistent. |
 
 ## How it works (in one paragraph)
-The NeonJump app on your PC **shares** the screen. Your phone, Mac or browser **connects** to it using three things: the PC's **address**, its **Machine ID**, and your **PIN**. The picture travels directly between the two devices, encrypted. To use it away from home, install the free **Tailscale** app on every device. Your devices can then reach each other wherever they are, privately, with no router changes.
+The NeonJump app on your PC **shares** the screen. Your phone, Mac or browser **connects** to it using three things: the PC's **address**, its **Machine ID**, and your **PIN**. The picture travels directly between the two devices, encrypted. The Machine ID and PIN are **not** encrypted on the home-Wi-Fi address (such as `192.168.1.20:3000`), so only use that address on a network you trust; the Tailscale address (starting with `100.`) keeps everything encrypted. To use it away from home, install the free **Tailscale** app on every device. Your devices can then reach each other wherever they are, privately, with no router changes.
 
 ## Features
 - Peer-to-peer WebRTC screen streaming, with the PC's sound on Windows
@@ -132,7 +132,7 @@ To publish a new version:
 A secret scan (gitleaks) checks every push and pull request and flags any key or password it finds, so it can be removed and the key changed. It runs after the upload, so it can't stop the upload itself.
 
 ## Security
-NeonJump gives full control of a PC, so please read [SECURITY.md](SECURITY.md). In short: use a strong PIN, never port-forward port 3000, and use Tailscale for remote access.
+NeonJump gives full control of a PC, so please read [SECURITY.md](SECURITY.md). In short: use a strong PIN, never port-forward port 3000, and use Tailscale for remote access and on any Wi-Fi you don't fully trust (on the home-Wi-Fi address the PIN is sent unencrypted).
 
 ## License
 [MIT](LICENSE). Free to use, change and share, as long as the copyright notice stays.
