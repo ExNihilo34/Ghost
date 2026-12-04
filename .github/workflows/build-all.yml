@@ -4,6 +4,8 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 # Read-only by default. Only the release job below can write (to publish the release).
@@ -120,6 +122,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the tag matches the version
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          for have in "$(cat VERSION)" "$(node -p "require('./desktop/package.json').version")" "$(node -p "require('./mobile/package.json').version")"; do
+            if [ "$have" != "$want" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match version $have. Update VERSION, desktop/package.json and mobile/package.json first."
+              exit 1
+            fi
+          done
       - name: Download all build artifacts
         uses: actions/download-artifact@v8
         with:
