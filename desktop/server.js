@@ -206,7 +206,9 @@ function startServer(opts = {}) {
 }
 
 if (require.main === module) {
-  startServer({ port: Number(process.env.PORT) || 3000 });
+  startServer({ port: Number(process.env.PORT) || 3000 }).then((server) => {
+    if (!server) process.exitCode = 1; // could not start (e.g. port already in use)
+  });
 }
 
 module.exports = { startServer, MIN_PIN_LENGTH };
