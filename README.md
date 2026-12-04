@@ -112,7 +112,7 @@ npm install
 npm run ios:setup      # creates the Xcode project, adds the icon, and allows it to reach your PC
 npx cap open ios       # opens Xcode: pick your iPhone and press ▶
 ```
-Before you press ▶, open **Signing & Capabilities** in Xcode, choose your Apple ID under **Team**, and change **Bundle Identifier** to a name only you use, for example `com.yourname.neonjump`. Apple lets each app ID belong to only one account, so the built-in `com.neonjump.mobile` may already be taken.
+Before you press ▶, open **Signing & Capabilities** in Xcode, choose your Apple ID under **Team**, and change **Bundle Identifier** to a name only you use, for example `com.yourname.neonjump`. Apple lets each app ID belong to only one account, so the built-in `com.neonjump.mobile` may already be taken. If NeonJump already installs fine with the built-in ID, you can leave it: a new ID installs as a separate app.
 
 On iOS 16 and later, the first run also needs **Developer Mode** on the iPhone (Settings → Privacy & Security → Developer Mode). With a free Apple ID, the app has to be reinstalled from Xcode every 7 days.
 
