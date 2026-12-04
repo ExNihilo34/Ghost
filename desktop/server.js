@@ -89,6 +89,9 @@ function startServer(opts = {}) {
       const ip = clientAddress(req);
       ws.missedPongs = 0;
       ws.on('pong', () => { ws.missedPongs = 0; });
+      // A frame that breaks the WebSocket rules (bad text, too big, unmasked...)
+      // ends up here; ws closes that connection itself, the server keeps going.
+      ws.on('error', (err) => console.error('Dropped a bad connection:', err.message));
 
       const onMessage = (raw) => {
         let data;
