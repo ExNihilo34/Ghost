@@ -23,29 +23,40 @@ The PC must be **on and signed in to Windows**. NeonJump keeps it from going to 
 2. Type the **Machine ID** and **PIN**, then click **Connect**.
 3. Click inside the picture to control the PC. ⌘C and ⌘V work as copy and paste on the PC. Press **Sound** to hear the PC.
 
-## 4. Put the app on your iPhone (10 min, uses the MacBook)
+## 4. Put the app on your iPhone (15 min, uses the MacBook)
 1. Install **Xcode** from the Mac App Store. It's free but large.
 2. Install **Node.js** (the LTS version) from nodejs.org.
-3. Unzip the NeonJump folder on the Mac. Open **Terminal**, type `cd ` (with a space), drag the **mobile** folder onto the Terminal window, and press Enter. Then run:
+3. Install **CocoaPods**, which the iPhone app needs to build: install **Homebrew** by following the one-line instructions on brew.sh, then open **Terminal** and run `brew install cocoapods`.
+4. On the Mac, open the NeonJump GitHub page, click **Code → Download ZIP**, and unzip it if Safari hasn't already (the folder is called **NeonJump-main**). Open **Terminal**, type `cd ` (with a space), drag the **mobile** folder from it onto the Terminal window, and press Enter. Then run:
    ```
    npm install
    npm run ios:setup
    npx cap open ios
    ```
-4. In Xcode, click **App** in the left column, then **Signing & Capabilities**. Tick **Automatically manage signing** and choose your Apple ID under **Team**. If no team is listed, use **Add Account**.
-5. Plug in your iPhone, choose it at the top of Xcode, and press **▶**.
-6. On the iPhone, go to **Settings → General → VPN & Device Management**, tap your Apple ID, and choose **Trust**. Then open NeonJump.
-7. When the iPhone asks to find devices on your **Local Network**, tap **Allow**.
-8. Enter the PC address, Machine ID and PIN, then tap **Connect to PC**.
+   If you ran these before installing CocoaPods, delete the **ios** folder inside **mobile** and run them again.
+5. In Xcode, click **App** in the left column, then **Signing & Capabilities**. Tick **Automatically manage signing** and choose your Apple ID under **Team**. If no team is listed, use **Add Account**.
+6. Plug in your iPhone, choose it at the top of Xcode, and press **▶**.
+   - The first time, Xcode may say **Developer Mode** is off (iPhones on iOS 16 and later). On the iPhone, go to **Settings → Privacy & Security → Developer Mode** (it appears once the iPhone has been plugged into the Mac with Xcode open), turn it on and let the iPhone restart. When it asks, tap **Turn On** and enter your passcode. Then press **▶** in Xcode again.
+7. On the iPhone, go to **Settings → General → VPN & Device Management**, tap your Apple ID, and choose **Trust**. Then open NeonJump.
+8. When the iPhone asks to find devices on your **Local Network**, tap **Allow**.
+9. Enter the PC address, Machine ID and PIN, then tap **Connect to PC**.
 
 **On the phone:** tap to click. Hold still for half a second, then drag, to drag. Two-finger tap to right-click. Swipe with two fingers to scroll. **Keyboard** opens typing. **Ctrl**, then a letter, does shortcuts such as Ctrl, then C, to copy.
 
-With a free Apple ID, repeat step 5 every 7 days, or the app stops opening.
+With a free Apple ID, repeat step 6 every 7 days, or the app stops opening.
 
-## 5. Use it away from home with Tailscale (5 min)
-1. Make a free account at **tailscale.com**. Install Tailscale on the **PC**, the **MacBook** and the **iPhone**, and sign in to the same account on all three.
-2. Back in NeonJump on the PC, the page now also shows an address starting with **100.** and marked "Tailscale". Use that address on the MacBook and iPhone. It works from anywhere, including on mobile data.
-3. Keep Tailscale switched on on the iPhone when you're out.
+## 5. Put the app on an Android phone (3 min)
+1. On the phone, open the NeonJump **Releases** page on GitHub, download **app-debug.apk**, and tap it.
+2. If Android says your browser isn't allowed to install unknown apps, tap **Settings**, turn on **Allow from this source**, and go back.
+3. If Google Play Protect warns about the app, tap **More details**, then **Install anyway**. It warns because the app doesn't come from the Play Store.
+4. Open NeonJump, enter the PC address, Machine ID and PIN, then tap **Connect to PC**.
+
+This is a test build, signed with a temporary key. If a newer version won't install over the old one, uninstall NeonJump first, then install the new file.
+
+## 6. Use it away from home with Tailscale (5 min)
+1. Make a free account at **tailscale.com**. Install Tailscale on the **PC**, the **MacBook** and the **phone**, and sign in to the same account on all of them.
+2. On the PC, right-click the NeonJump icon by the clock, choose **Quit NeonJump**, then open NeonJump again from the Start menu. The page now also shows an address starting with **100.** and marked "Tailscale". Use that address on the MacBook and the phone. It works from anywhere, including on mobile data.
+3. Keep Tailscale switched on on the phone when you're out.
 
 ## If something goes wrong
 - **"PC not found"**: NeonJump on the PC isn't sharing. Open it from the tray and click Start Sharing.

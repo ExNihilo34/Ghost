@@ -22,6 +22,8 @@ Thumbs.db
 *.pem
 *.key
 *.p12
+*.jks
+*.keystore
 *.mobileprovision
 secrets/
 config.local.*

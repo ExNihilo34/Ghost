@@ -10,7 +10,7 @@
     "build:mac": "electron-builder --mac",
     "build:linux": "electron-builder --linux",
     "build:all": "electron-builder --win --mac --linux",
-    "build:win:nsis": "electron-builder --win dir -c.win.signAndEditExecutable=false && cd installer && makensis -DVERSION=$npm_package_version neonjump.nsi"
+    "build:win:nsis": "electron-builder --win dir -c.win.signAndEditExecutable=false && cd installer && makensis neonjump.nsi"
   },
   "dependencies": {
     "@nut-tree-fork/nut-js": "^4.2.0",

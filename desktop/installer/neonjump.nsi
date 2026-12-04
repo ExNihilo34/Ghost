@@ -1,10 +1,13 @@
 ; NeonJump Windows installer (per-user, no admin rights needed).
-; Build from the desktop folder:  makensis -DVERSION=1.0.4 -DAPPDIR=dist/win-unpacked installer/neonjump.nsi
+; Optional: the installer on the Releases page is made by electron-builder instead (npm run build:win).
+; Build this one from the desktop folder with:  npm run build:win:nsis   (needs NSIS)
+; or by hand, after "npx electron-builder --win dir":  cd installer && makensis neonjump.nsi
 Unicode true
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.0.4"
+  ; Read the version from package.json, so it always matches the app.
+  !searchparse /file "..\package.json" `"version": "` VERSION `"`
 !endif
 !ifndef APPDIR
   !define APPDIR "..\dist\win-unpacked"

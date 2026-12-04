@@ -3,12 +3,13 @@
   "version": "1.0.4",
   "description": "NeonJump — iOS & Android Remote Desktop Viewer (Neon Orange & Cyan)",
   "scripts": {
-    "cap:init": "npx cap add android && npx cap add ios",
+    "cap:init": "npx cap add android && npx cap add ios && npm run assets -- --android --ios",
     "cap:sync": "npx cap sync",
     "open:android": "npx cap open android",
     "open:ios": "npx cap open ios",
-    "ios:setup": "npx cap add ios && node scripts/patch-ios.js && npx cap sync ios",
-    "android:setup": "npx cap add android && npx cap sync android"
+    "ios:setup": "npx cap add ios && npm run assets -- --ios && node scripts/patch-ios.js && npx cap sync ios",
+    "android:setup": "npx cap add android && npm run assets -- --android && npx cap sync android",
+    "assets": "capacitor-assets generate --iconBackgroundColor \"#070b12\" --iconBackgroundColorDark \"#070b12\" --splashBackgroundColor \"#070b12\" --splashBackgroundColorDark \"#070b12\""
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
@@ -17,6 +18,7 @@
     "@capacitor/ios": "^6.1.2"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^6.1.2"
   }
 }

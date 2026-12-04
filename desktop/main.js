@@ -1,7 +1,7 @@
 // NeonJump 1.0.4 — desktop app (Electron main process).
 const {
   app, BrowserWindow, desktopCapturer, session, ipcMain, screen, clipboard,
-  Tray, Menu, nativeImage, powerSaveBlocker, shell, powerMonitor
+  Tray, Menu, nativeImage, powerSaveBlocker, shell, powerMonitor, dialog
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -63,6 +63,7 @@ function applyLoginItem() {
 let mainWin = null;
 let tray = null;
 let quitting = false;
+let serverReady = false; // the window only ever loads NeonJump's own page
 let hosting = false;
 let keepAwakeId = null;
 let activeDisplayId = null;
@@ -72,6 +73,7 @@ const hostToken = crypto.randomBytes(24).toString('hex');
 const iconPath = () => path.join(__dirname, 'build', 'icon.png');
 
 function showWindow() {
+  if (!serverReady) return;
   if (!mainWin || mainWin.isDestroyed()) return createWindow(true);
   mainWin.show();
   mainWin.focus();
@@ -126,7 +128,9 @@ function createWindow(show = true) {
     }
   });
 
-  mainWin.loadURL(`http://localhost:${PORT}/`);
+  // 127.0.0.1, not localhost: the window may try IPv6 (::1) first for localhost,
+  // where another program could be listening; NeonJump's server is on IPv4.
+  mainWin.loadURL(`http://127.0.0.1:${PORT}/`);
 
   // Never let the app window wander off to other websites.
   mainWin.webContents.setWindowOpenHandler(({ url }) => {
@@ -134,7 +138,7 @@ function createWindow(show = true) {
     return { action: 'deny' };
   });
   mainWin.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(`http://localhost:${PORT}/`)) e.preventDefault();
+    if (!url.startsWith(`http://127.0.0.1:${PORT}/`)) e.preventDefault();
   });
 
   // Closing the window keeps NeonJump running in the tray so the PC stays reachable.
@@ -404,6 +408,8 @@ ipcMain.on('remote-input', (_, evt) => {
 
 // ---------- Start-up ----------
 app.on('second-instance', showWindow);
+// macOS: clicking the Dock icon, or opening the app again, brings the window back.
+app.on('activate', () => { if (mainWin) showWindow(); });
 
 app.whenReady().then(async () => {
   loadSettings();
@@ -411,8 +417,16 @@ app.whenReady().then(async () => {
 
   const server = await startServer({ port: PORT, hostToken });
   if (!server) {
+    // Never open the window on another program's page: it would get control of this PC.
     console.error(`NeonJump could not start: port ${PORT} is busy.`);
+    dialog.showErrorBox('NeonJump',
+      `NeonJump could not start because another program is using port ${PORT}.\n\n` +
+      'Close that program, then open NeonJump again.');
+    quitting = true;
+    app.quit();
+    return;
   }
+  serverReady = true;
 
   activeDisplayId = String(screen.getPrimaryDisplay().id);
 

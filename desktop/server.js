@@ -20,6 +20,11 @@ function safeSend(ws, payload) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(payload));
 }
 
+// Message fields come straight from the network: accept only real strings.
+function str(v) {
+  return typeof v === 'string' ? v : '';
+}
+
 function clientAddress(req) {
   return String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
 }
@@ -44,6 +49,7 @@ function startServer(opts = {}) {
     app.use(express.static(path.join(__dirname, 'public')));
     const server = http.createServer(app);
     const wss = new WebSocketServer({ server, maxPayload: 1024 * 1024 });
+    wss.on('error', () => {}); // ws repeats the server's errors here; server.on('error') below handles them
 
     const rooms = new Map();          // roomId -> { host, pinHash, viewer }
     const failures = new Map();       // ip -> { count, lockedUntil }
@@ -83,22 +89,25 @@ function startServer(opts = {}) {
       const ip = clientAddress(req);
       ws.missedPongs = 0;
       ws.on('pong', () => { ws.missedPongs = 0; });
+      // A frame that breaks the WebSocket rules (bad text, too big, unmasked...)
+      // ends up here; ws closes that connection itself, the server keeps going.
+      ws.on('error', (err) => console.error('Dropped a bad connection:', err.message));
 
-      ws.on('message', (raw) => {
+      const onMessage = (raw) => {
         let data;
         try { data = JSON.parse(raw); } catch { return; }
         if (!data || typeof data !== 'object') return;
 
         if (data.type === 'host-join') {
+          const given = Buffer.from(str(data.token));
           const tokenOk = hostToken
-            ? typeof data.token === 'string' && data.token.length === hostToken.length &&
-              crypto.timingSafeEqual(Buffer.from(data.token), Buffer.from(hostToken))
+            ? given.length === Buffer.byteLength(hostToken) && crypto.timingSafeEqual(given, Buffer.from(hostToken))
             : isLoopback(ip);
           if (!tokenOk) {
             return safeSend(ws, { type: 'auth-error', message: 'Only the NeonJump app on this PC can share its screen.' });
           }
-          const room = String(data.room || '').trim();
-          const pin = String(data.pin || '').trim();
+          const room = str(data.room).trim();
+          const pin = str(data.pin).trim();
           if (!room || !pin) {
             return safeSend(ws, { type: 'auth-error', message: 'Machine ID and PIN are required.' });
           }
@@ -122,11 +131,11 @@ function startServer(opts = {}) {
           if (lock.locked) {
             return safeSend(ws, { type: 'auth-error', message: `Too many wrong PINs. Try again in ${lock.minutes} min.` });
           }
-          const room = rooms.get(String(data.room || '').trim());
+          const room = rooms.get(str(data.room).trim());
           if (!room) {
             return safeSend(ws, { type: 'auth-error', code: 'not-found', message: 'PC not found. Check the Machine ID, and that NeonJump is sharing on the PC.' });
           }
-          if (!crypto.timingSafeEqual(room.pinHash, hashPin(String(data.pin || '').trim()))) {
+          if (!crypto.timingSafeEqual(room.pinHash, hashPin(str(data.pin).trim()))) {
             const f = recordFailure(ip);
             const msg = f.lockedUntil
               ? 'Too many wrong PINs. Locked for 15 min.'
@@ -144,7 +153,7 @@ function startServer(opts = {}) {
           }
 
           ws.role = 'viewer';
-          ws.room = String(data.room).trim();
+          ws.room = str(data.room).trim();
           ws.authenticated = true;
           room.viewer = ws;
 
@@ -162,6 +171,11 @@ function startServer(opts = {}) {
         if (ws.role === 'viewer' && room.viewer !== ws) return;
         const target = ws.role === 'host' ? room.viewer : room.host;
         safeSend(target, data);
+      };
+
+      // A malformed message must never stop the server: ignore it and carry on.
+      ws.on('message', (raw) => {
+        try { onMessage(raw); } catch (err) { console.error('Ignored a bad message:', err.message); }
       });
 
       ws.on('close', () => {
@@ -178,6 +192,9 @@ function startServer(opts = {}) {
     });
 
     server.on('error', (err) => {
+      // Only stop the heartbeat if the server never started; a later error
+      // (e.g. too many connections at once) doesn't stop it serving.
+      if (!server.listening) clearInterval(heartbeat);
       if (err.code === 'EADDRINUSE') {
         console.log(`Port ${port} already in use.`);
       } else {
@@ -194,7 +211,9 @@ function startServer(opts = {}) {
 }
 
 if (require.main === module) {
-  startServer({ port: Number(process.env.PORT) || 3000 });
+  startServer({ port: Number(process.env.PORT) || 3000 }).then((server) => {
+    if (!server) process.exitCode = 1; // could not start (e.g. port already in use)
+  });
 }
 
 module.exports = { startServer, MIN_PIN_LENGTH };
