@@ -2,7 +2,7 @@
 
 ![version](https://img.shields.io/badge/version-1.0.4-FF5F1F) ![license](https://img.shields.io/badge/license-MIT-00F0FF)
 
-Control your Windows PC from your iPhone, your Mac, or any web browser.
+Control your Windows PC from the NeonJump app on your iPhone or Android phone, from your Mac, or from any computer's web browser.
 Styled in **Neon Orange (`#FF5F1F`)** and **Cyan (`#00F0FF`)**, built with Electron, WebRTC and Capacitor.
 
 ## Download
@@ -23,7 +23,7 @@ Get the latest installers from the [**Releases page**](../../releases/latest):
 ## Install (Windows, 3 steps)
 1. Download and double-click `NeonJump-Setup-<version>.exe`. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the app isn't signed with a paid certificate).
 2. Open NeonJump, choose a **PIN of at least 6 characters**, and click **Start Sharing**.
-3. On your phone or another computer, open the address NeonJump shows (for example `http://192.168.1.20:3000`) and type the Machine ID and PIN.
+3. On a Mac or another computer, open the address NeonJump shows in a web browser (for example `http://192.168.1.20:3000`) and type the Machine ID and PIN. On a phone, use the NeonJump app instead (see [SETUP-GUIDE.md](SETUP-GUIDE.md)): a phone's web browser can only watch and tap, with no typing, scrolling, dragging or right-click.
 
 The full walkthrough, including iPhone, Android and away-from-home use, is in [SETUP-GUIDE.md](SETUP-GUIDE.md).
 
@@ -91,7 +91,7 @@ The NeonJump app on your PC **shares** the screen. Your phone, Mac or browser **
 - Multi-monitor switching, quality and FPS controls, clipboard sending (in a web browser, the Send Clipboard button asks you to paste the text; text copied on the PC only reaches the NeonJump apps)
 - Phone: tap = click, hold then drag = drag, two-finger tap = right-click, two-finger swipe = scroll, sticky Ctrl/Alt/Shift, arrow keys, auto-reconnect
 - Mac: ⌘ Cmd works as Ctrl, so ⌘C and ⌘V copy and paste on the PC
-- Any web browser can be the viewer: just open `http://<PC address>:3000`
+- Any computer's web browser can be the viewer: just open `http://<PC address>:3000` (on a phone, use the app: a phone's browser can only watch and tap)
 
 > **Safety:** never "port-forward" port 3000 on your router. Use Tailscale to connect from outside your home.
 
