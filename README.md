@@ -34,6 +34,25 @@ NeonJump/
 └── tools/make-icon.js                # Draws the app icon
 ```
 
+### File by file
+
+| File | What it does |
+| --- | --- |
+| `desktop/main.js` | The PC app's main program: opens the NeonJump window, captures the screen and starts sharing. |
+| `desktop/server.js` | The small built-in server that introduces your phone and PC to each other; the screen video then flows directly between them, encrypted. |
+| `desktop/preload.js` | The safe bridge between the NeonJump window and your PC. |
+| `desktop/public/index.html` | The NeonJump screen you see on the PC, and the page a browser opens to connect. |
+| `desktop/package.json` · `package-lock.json` | The app's name, version, build settings and the exact list of parts it's built from. |
+| `desktop/installer/neonjump.nsi` | Recipe for the Windows installer (installs for your user only, no administrator rights needed). |
+| `desktop/build/icon.ico` · `icon.png` | The app icon for Windows and other systems. |
+| `mobile/www/index.html` | The phone app's screen: type the address, Machine ID and PIN, then control your PC. |
+| `mobile/capacitor.config.json` · `package.json` | Settings that turn that page into an iPhone and Android app. |
+| `mobile/scripts/patch-ios.js` | Run once after adding iOS: lets the iPhone app reach your PC on your private network. |
+| `tools/make-icon.js` | Draws the NeonJump icon (neon orange ring, cyan arrow) as a PNG. |
+| `SETUP-GUIDE.md` | The full step-by-step setup, including iPhone and away-from-home use. |
+| `SECURITY.md` · `CHANGELOG.md` · `LICENSE` · `VERSION` | Security notes, what changed in each version, the MIT licence, and the current version number. |
+| `.gitignore` · `.gitattributes` | Keep private and generated files out of GitHub, and keep line endings consistent. |
+
 ## How it works (in one paragraph)
 The NeonJump app on your PC **shares** the screen. Your phone, Mac or browser **connects** to it using three things: the PC's **address**, its **Machine ID**, and your **PIN**. The picture travels directly between the two devices, encrypted. To use it away from home, install the free **Tailscale** app on every device. Your devices can then reach each other wherever they are, privately, with no router changes.
 
