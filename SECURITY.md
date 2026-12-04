@@ -10,3 +10,5 @@ NeonJump lets another device see and control your PC, so treat its PIN like a pa
 
 ## Reporting a problem
 If you find a security issue, please report it privately through this repository's **Security** tab ("Report a vulnerability") instead of opening a public issue.
+
+If that button isn't shown, open a GitHub issue that only asks for a private way to get in touch. Don't include any details of the problem in it; you'll get a reply with a private way to send them.
