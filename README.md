@@ -11,17 +11,21 @@ Get the latest installers from the [**Releases page**](../../releases/latest):
 | Device | File |
 | --- | --- |
 | Windows PC | `NeonJump-Setup-<version>.exe` |
-| Mac | `NeonJump-<version>.dmg` |
+| Mac (Apple chip: M1, M2, M3…) | `NeonJump-<version>-arm64.dmg` |
+| Mac (Intel) | `NeonJump-<version>.dmg` |
 | Linux | `.AppImage` or `.deb` |
 | Android | `app-debug.apk` |
 | iPhone | Build it yourself with Xcode (see below) |
+
+- **Mac:** the app isn't signed by Apple (that needs a paid Apple developer certificate). If macOS won't open it, go to **System Settings → Privacy & Security** and click **Open Anyway**. If it says the app is damaged, run `xattr -cr /Applications/NeonJump.app` in Terminal and open it again.
+- **Android:** `app-debug.apk` is a test ("debug") build, signed with a temporary key because the project has no permanent Android signing key yet. A newer version may refuse to install over an older one: uninstall NeonJump first, then install the new file. A debug build can be inspected by anyone who connects the phone to a computer with USB debugging on, so don't let it remember your PIN on a phone other people can get at. Install steps are in [SETUP-GUIDE.md](SETUP-GUIDE.md).
 
 ## Install (Windows, 3 steps)
 1. Download and double-click `NeonJump-Setup-<version>.exe`. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the app isn't signed with a paid certificate).
 2. Open NeonJump, choose a **PIN of at least 6 characters**, and click **Start Sharing**.
 3. On your phone or another computer, open the address NeonJump shows (for example `http://192.168.1.20:3000`) and type the Machine ID and PIN.
 
-The full walkthrough, including iPhone and away-from-home use, is in [SETUP-GUIDE.md](SETUP-GUIDE.md).
+The full walkthrough, including iPhone, Android and away-from-home use, is in [SETUP-GUIDE.md](SETUP-GUIDE.md).
 
 ## What's in this folder
 ```text
@@ -50,7 +54,7 @@ NeonJump/
 | `mobile/scripts/patch-ios.js` | Run once after adding iOS: lets the iPhone app reach your PC on your private network. |
 | `mobile/assets/logo.png` | The NeonJump icon. The phone setup steps turn it into the app icon and start screen. |
 | `tools/make-icon.js` | Draws the NeonJump icon (neon orange ring, cyan arrow) as a PNG. |
-| `SETUP-GUIDE.md` | The full step-by-step setup, including iPhone and away-from-home use. |
+| `SETUP-GUIDE.md` | The full step-by-step setup, including iPhone, Android and away-from-home use. |
 | `SECURITY.md` · `CHANGELOG.md` · `LICENSE` · `VERSION` | Security notes, what changed in each version, the MIT licence, and the current version number. |
 | `.gitignore` · `.gitattributes` | Keep private and generated files out of GitHub, and keep line endings consistent. |
 
@@ -69,6 +73,7 @@ The NeonJump app on your PC **shares** the screen. Your phone, Mac or browser **
 > **Safety:** never "port-forward" port 3000 on your router. Use Tailscale to connect from outside your home.
 
 ## Build it yourself
+First get the files: click **Code → Download ZIP** on this page and unzip it (or use `git clone`). The commands below start in that folder.
 
 ### Desktop (`cd desktop && npm install`)
 - **Windows installer:** `npm run build:win` → `dist/NeonJump-Setup-<version>.exe` (adds a desktop shortcut)
@@ -76,15 +81,17 @@ The NeonJump app on your PC **shares** the screen. Your phone, Mac or browser **
 - **Linux:** `npm run build:linux` (remote control needs an X11 session; on Ubuntu: `sudo apt install libxtst-dev libpng-dev`)
 
 ### iPhone (on a Mac with Xcode)
+You need **Xcode** (Mac App Store), **Node.js** (the LTS version, from nodejs.org) and **CocoaPods**: install Homebrew from brew.sh, then run `brew install cocoapods`. If you ran `ios:setup` before installing CocoaPods, delete the `mobile/ios` folder and run it again.
 ```bash
 cd mobile
 npm install
-npm run ios:setup      # creates the Xcode project and allows it to reach your PC
+npm run ios:setup      # creates the Xcode project, adds the icon, and allows it to reach your PC
 npx cap open ios       # opens Xcode: pick your iPhone and press ▶
 ```
-With a free Apple ID, the app has to be reinstalled from Xcode every 7 days.
+On iOS 16 and later, the first run also needs **Developer Mode** on the iPhone (Settings → Privacy & Security → Developer Mode). With a free Apple ID, the app has to be reinstalled from Xcode every 7 days.
 
 ### Android
+You need **Node.js** and **Android Studio**. The build uses Java 17, and newer Android Studio versions come with Java 21, so in Android Studio set **Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK** to a JDK 17 (for example Temurin 17; that menu can download one).
 ```bash
 cd mobile && npm install && npm run android:setup && npx cap open android
 ```
