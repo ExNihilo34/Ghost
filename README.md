@@ -48,6 +48,7 @@ NeonJump/
 | `mobile/www/index.html` | The phone app's screen: type the address, Machine ID and PIN, then control your PC. |
 | `mobile/capacitor.config.json` · `package.json` | Settings that turn that page into an iPhone and Android app. |
 | `mobile/scripts/patch-ios.js` | Run once after adding iOS: lets the iPhone app reach your PC on your private network. |
+| `mobile/assets/logo.png` | The NeonJump icon. The phone setup steps turn it into the app icon and start screen. |
 | `tools/make-icon.js` | Draws the NeonJump icon (neon orange ring, cyan arrow) as a PNG. |
 | `SETUP-GUIDE.md` | The full step-by-step setup, including iPhone and away-from-home use. |
 | `SECURITY.md` · `CHANGELOG.md` · `LICENSE` · `VERSION` | Security notes, what changed in each version, the MIT licence, and the current version number. |

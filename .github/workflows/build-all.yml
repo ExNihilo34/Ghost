@@ -75,6 +75,7 @@ jobs:
         run: |
           npm install
           npx cap add android
+          npm run assets -- --android
           npx cap sync android
       - name: Build Android APK
         working-directory: mobile/android
@@ -97,6 +98,7 @@ jobs:
         run: |
           npm install
           npx cap add ios
+          npm run assets -- --ios
           node scripts/patch-ios.js
           npx cap sync ios
       - name: Verify Unsigned iOS Build
