@@ -47,7 +47,7 @@ jobs:
 
       - name: Install desktop dependencies
         working-directory: desktop
-        run: npm install
+        run: npm ci
 
       - name: Build ${{ matrix.name }} installer
         working-directory: desktop
@@ -73,7 +73,7 @@ jobs:
       - name: Install & sync Capacitor Android
         working-directory: mobile
         run: |
-          npm install
+          npm ci
           npx cap add android
           npm run assets -- --android
           npx cap sync android
@@ -96,7 +96,7 @@ jobs:
       - name: Install & sync Capacitor iOS
         working-directory: mobile
         run: |
-          npm install
+          npm ci
           npx cap add ios
           npm run assets -- --ios
           node scripts/patch-ios.js
