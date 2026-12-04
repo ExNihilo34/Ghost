@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NeonJump</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #0f1624;
+      --cyan: #00f0ff;
+      --orange: #ff5f1f;
+      --text: #e6f7ff;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      overflow: hidden; user-select: none; touch-action: none;
+    }
+    body {
+      display: flex; flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; background: var(--panel);
+      border-bottom: 2px solid var(--cyan);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.25);
+      gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .logo { font-size: 1.1rem; font-weight: 800; letter-spacing: 1px; color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+    .logo span { color: var(--orange); text-shadow: 0 0 8px var(--orange); }
+    .badge {
+      font-size: 0.65rem; font-weight: 700; padding: 3px 8px;
+      border-radius: 999px; border: 1px solid var(--cyan); color: var(--cyan);
+      text-transform: uppercase;
+    }
+    .badge.active { border-color: var(--orange); color: var(--orange); }
+    .badge.error { border-color: #ff2a55; color: #ff2a55; }
+    #connectPanel {
+      padding: 12px; background: #0c121e; border-bottom: 1px solid rgba(0,240,255,0.25);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    #connectPanel.hidden { display: none; }
+    .full-row { grid-column: 1 / -1; }
+    input, select {
+      width: 100%; background: #070b12; border: 1px solid var(--cyan); color: var(--cyan);
+      padding: 10px; border-radius: 8px; outline: none; font-size: 0.9rem; font-weight: 600;
+    }
+    input#pin { border-color: var(--orange); color: var(--orange); }
+    button {
+      padding: 10px 12px; border: none; border-radius: 8px; font-weight: 700;
+      font-size: 0.85rem; cursor: pointer;
+    }
+    .btn-connect { background: var(--cyan); color: #000; box-shadow: 0 0 12px rgba(0, 240, 255, 0.5); }
+    .btn-util { background: transparent; color: var(--cyan); border: 1px solid var(--cyan); padding: 6px 10px; font-size: 0.75rem; }
+    main {
+      flex: 1; position: relative; display: flex; align-items: center; justify-content: center;
+      background: #000; overflow: hidden;
+    }
+    video { width: 100%; height: 100%; object-fit: contain; touch-action: none; }
+    #kbdInput { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+    footer {
+      display: flex; align-items: center; gap: 6px; padding: 8px;
+      background: var(--panel); border-top: 1px solid var(--orange);
+      overflow-x: auto; white-space: nowrap;
+    }
+    .key-btn {
+      background: #070b12; color: var(--orange); border: 1px solid var(--orange);
+      padding: 7px 11px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;
+      flex-shrink: 0;
+    }
+    .key-btn.cyan { color: var(--cyan); border-color: var(--cyan); }
+    .key-btn:active { background: var(--orange); color: #000; }
+    select.mini { width: auto; padding: 6px 8px; font-size: 0.75rem; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">NEON<span>JUMP</span></div>
+      <div id="status" class="badge">Idle</div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="btn-util" onclick="toggleConnectPanel()">Menu</button>
+      <button class="btn-util" onclick="openKeyboard()">Keyboard</button>
+    </div>
+  </header>
+
+  <section id="connectPanel">
+    <input id="serverUrl" class="full-row" placeholder="PC address (e.g. 100.101.102.103:3000)" autocomplete="off" autocapitalize="off" autocorrect="off" />
+    <input id="roomId" placeholder="Machine ID" autocomplete="off" autocapitalize="off" autocorrect="off" />
+    <input id="pin" type="password" placeholder="PIN" autocomplete="off" />
+    <label class="full-row" style="font-size:0.8rem; color:#8aa4b8; display:flex; gap:8px; align-items:center;">
+      <input type="checkbox" id="rememberPin" style="width:auto" checked /> Remember PIN on this phone
+    </label>
+    <button class="btn-connect full-row" onclick="startConnect()">Connect to PC</button>
+    <div class="full-row" style="font-size:0.75rem; color:#8aa4b8; line-height:1.5">
+      Tap = click · Hold then drag = drag · Two-finger tap = right-click · Two-finger swipe = scroll
+    </div>
+  </section>
+
+  <main id="viewport">
+    <video id="remoteVideo" autoplay playsinline muted></video>
+    <input id="kbdInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+  </main>
+
+  <footer>
+    <select id="monitorSelect" class="mini" style="display:none; border-color:var(--orange); color:var(--orange);" onchange="onMonitorChange()"></select>
+    <select id="qualitySelect" class="mini" onchange="onQualityChange()">
+      <option value="8000000">8 Mbps</option>
+      <option value="4000000" selected>4 Mbps</option>
+      <option value="1500000">1.5 Mbps</option>
+    </select>
+    <button class="key-btn cyan" id="soundBtn" onclick="toggleSound()">Sound: Off</button>
+    <button class="key-btn cyan" onclick="sendRightClick()">Right Click</button>
+    <button class="key-btn cyan" onclick="syncClipboard()">Send Clip</button>
+    <button class="key-btn" id="mod-Control" onclick="toggleModifier('Control')">Ctrl</button>
+    <button class="key-btn" id="mod-Alt" onclick="toggleModifier('Alt')">Alt</button>
+    <button class="key-btn" id="mod-Shift" onclick="toggleModifier('Shift')">Shift</button>
+    <button class="key-btn" onclick="tapKey('Escape')">Esc</button>
+    <button class="key-btn" onclick="tapKey('Tab')">Tab</button>
+    <button class="key-btn" onclick="tapKey('Enter')">Enter</button>
+    <button class="key-btn" onclick="tapKey('Backspace')">Bksp</button>
+    <button class="key-btn" onclick="tapKey('Delete')">Del</button>
+    <button class="key-btn" onclick="tapKey('Meta')">Win</button>
+    <button class="key-btn" onclick="tapKey('ArrowLeft')">←</button>
+    <button class="key-btn" onclick="tapKey('ArrowUp')">↑</button>
+    <button class="key-btn" onclick="tapKey('ArrowDown')">↓</button>
+    <button class="key-btn" onclick="tapKey('ArrowRight')">→</button>
+    <button class="key-btn" onclick="disconnect()">Disconnect</button>
+  </footer>
+
+  <script>
+    const video = document.getElementById('remoteVideo');
+    const statusEl = document.getElementById('status');
+    const connectPanel = document.getElementById('connectPanel');
+    const monitorSelect = document.getElementById('monitorSelect');
+    const qualitySelect = document.getElementById('qualitySelect');
+    const kbdInput = document.getElementById('kbdInput');
+    const $ = (id) => document.getElementById(id);
+
+    function load(k) { try { return localStorage.getItem(k); } catch { return null; } }
+    function save(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
+
+    $('serverUrl').value = load('neonjump_server') || '';
+    $('roomId').value = load('neonjump_room') || '';
+    $('pin').value = load('neonjump_pin') || '';
+
+    let ws = null;
+    let pc = null;
+    let dataChannel = null;
+    let target = null;          // { addr, room, pin } — kept for automatic reconnects
+    let reconnectTimer = null;
+    let reconnectTries = 0;
+    const heldModifiers = new Set();
+
+    function setStatus(text, state = '') {
+      statusEl.textContent = text;
+      statusEl.className = 'badge' + (state ? ` ${state}` : '');
+    }
+
+    function toggleConnectPanel() { connectPanel.classList.toggle('hidden'); }
+
+    function normalizeAddr(raw) {
+      let a = String(raw || '').trim().replace(/^(https?|wss?):\/\//, '').replace(/\/.*$/, '');
+      if (a && !/:\d+$/.test(a)) a += ':3000';
+      return a;
+    }
+
+    function sendInput(payload) {
+      if (dataChannel && dataChannel.readyState === 'open') dataChannel.send(JSON.stringify(payload));
+    }
+
+    function populateMonitors(displays, activeId) {
+      monitorSelect.innerHTML = '';
+      displays.forEach((d) => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.textContent = d.label;
+        if (d.id === activeId) opt.selected = true;
+        monitorSelect.appendChild(opt);
+      });
+      monitorSelect.style.display = displays.length > 1 ? 'inline-block' : 'none';
+    }
+
+    function toggleSound() {
+      video.muted = !video.muted;
+      video.play().catch(() => {});
+      $('soundBtn').textContent = video.muted ? 'Sound: Off' : 'Sound: On';
+    }
+
+    // ---------- connecting ----------
+    function startConnect() {
+      const addr = normalizeAddr($('serverUrl').value);
+      const room = $('roomId').value.trim();
+      const pin = $('pin').value.trim();
+      if (!addr || !room || !pin) return setStatus('Fill all fields', 'error');
+      save('neonjump_server', addr);
+      save('neonjump_room', room);
+      save('neonjump_pin', $('rememberPin').checked ? pin : null);
+      target = { addr, room, pin };
+      reconnectTries = 0;
+      connectToHost();
+    }
+
+    function closeSocket() {
+      if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; }
+    }
+    function closePeer() {
+      if (pc) { try { pc.close(); } catch {} }
+      pc = null; dataChannel = null;
+    }
+
+    function scheduleReconnect() {
+      if (!target || reconnectTimer) return;
+      closePeer();
+      if (reconnectTries >= 20) {
+        setStatus("Can't reach PC", 'error');
+        connectPanel.classList.remove('hidden');
+        target = null;
+        return;
+      }
+      reconnectTries += 1;
+      setStatus('Reconnecting…', 'error');
+      reconnectTimer = setTimeout(() => { reconnectTimer = null; connectToHost(); }, 3000);
+    }
+
+    function disconnect() {
+      sendInput({ type: 'release-all' });
+      target = null;
+      clearTimeout(reconnectTimer); reconnectTimer = null;
+      closeSocket(); closePeer();
+      video.srcObject = null;
+      setStatus('Disconnected');
+      connectPanel.classList.remove('hidden');
+    }
+
+    function connectToHost() {
+      if (!target) return;
+      closeSocket(); closePeer();
+      setStatus('Connecting…');
+      const { addr, room, pin } = target;
+      ws = new WebSocket(`ws://${addr}`);
+
+      ws.onopen = () => {
+        setStatus('Checking PIN…');
+        ws.send(JSON.stringify({ type: 'viewer-join', room, pin }));
+      };
+      ws.onerror = () => {};
+      ws.onclose = () => {
+        if (target) scheduleReconnect();
+        else setStatus('Disconnected', 'error');
+      };
+
+      ws.onmessage = async (event) => {
+        let msg; try { msg = JSON.parse(event.data); } catch { return; }
+        if (msg.type === 'auth-error') {
+          if (msg.code === 'not-found' && reconnectTries > 0) {
+            closeSocket(); setStatus('Waiting for PC…', 'error'); scheduleReconnect(); return;
+          }
+          setStatus(msg.message, 'error');
+          target = null; closeSocket();
+          connectPanel.classList.remove('hidden');
+        } else if (msg.type === 'kicked') {
+          setStatus(msg.message || 'Disconnected', 'error');
+          target = null; closeSocket(); closePeer();
+          connectPanel.classList.remove('hidden');
+        } else if (msg.type === 'auth-ok') {
+          setStatus('Connecting video…', 'active');
+          setupPeerConnection();
+        } else if (msg.type === 'host-disconnected') {
+          video.srcObject = null;
+          scheduleReconnect();
+        } else if (msg.type === 'offer') {
+          if (!pc) setupPeerConnection();
+          await pc.setRemoteDescription(msg.offer);
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          ws.send(JSON.stringify({ type: 'answer', answer }));
+        } else if (msg.type === 'ice' && pc) {
+          try { await pc.addIceCandidate(msg.candidate); } catch {}
+        }
+      };
+    }
+
+    function setupPeerConnection() {
+      closePeer();
+      pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      pc.onicecandidate = (e) => {
+        if (e.candidate && ws?.readyState === 1) ws.send(JSON.stringify({ type: 'ice', candidate: e.candidate }));
+      };
+      pc.ontrack = (e) => {
+        video.srcObject = e.streams[0];
+        video.play().catch(() => {});
+        reconnectTries = 0;
+        setStatus('Live', 'active');
+        connectPanel.classList.add('hidden');
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc && pc.connectionState === 'failed' && target) scheduleReconnect();
+      };
+      pc.ondatachannel = (e) => {
+        dataChannel = e.channel;
+        clearInterval(window.__neonPing);
+        window.__neonPing = setInterval(() => { if (target) sendInput({ type: 'ping' }); }, 1000);
+        dataChannel.onmessage = async (msgEvt) => {
+          let msg; try { msg = JSON.parse(msgEvt.data); } catch { return; }
+          if (msg.type === 'displays') populateMonitors(msg.displays, msg.activeId);
+          else if (msg.type === 'clipboard' && typeof msg.text === 'string') {
+            try { await navigator.clipboard.writeText(msg.text); } catch {}
+          }
+        };
+      };
+    }
+
+    // Phones reconnect when the app comes back to the front.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && target && (!ws || ws.readyState > 1)) {
+        reconnectTries = 0; clearTimeout(reconnectTimer); reconnectTimer = null; connectToHost();
+      }
+    });
+    window.addEventListener('online', () => { if (target) { reconnectTries = 0; scheduleReconnect(); } });
+
+    // ---------- touch → mouse ----------
+    function getNormalizedCoords(touch) {
+      const rect = video.getBoundingClientRect();
+      const vidRatio = (video.videoWidth || 16) / (video.videoHeight || 9);
+      const boxRatio = rect.width / rect.height;
+      let renderW = rect.width, renderH = rect.height, offsetX = 0, offsetY = 0;
+      if (boxRatio > vidRatio) { renderW = rect.height * vidRatio; offsetX = (rect.width - renderW) / 2; }
+      else { renderH = rect.width / vidRatio; offsetY = (rect.height - renderH) / 2; }
+      return {
+        x: Math.max(0, Math.min(1, (touch.clientX - rect.left - offsetX) / renderW)),
+        y: Math.max(0, Math.min(1, (touch.clientY - rect.top - offsetY) / renderH))
+      };
+    }
+
+    const TAP_MS = 280, HOLD_MS = 450, MOVE_SLOP = 10;
+    let g = null; // the current gesture
+    let lastMoveTs = 0;
+    let wheelAcc = 0;
+
+    video.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      if (!g) {
+        g = { start: performance.now(), x: t.clientX, y: t.clientY, maxTouches: e.touches.length,
+              moved: false, dragging: false, lastTwoY: null, holdTimer: null };
+        sendInput({ type: 'mousemove', ...getNormalizedCoords(t) });
+        // Hold still to start a drag.
+        g.holdTimer = setTimeout(() => {
+          if (g && !g.moved && g.maxTouches === 1) {
+            g.dragging = true;
+            sendInput({ type: 'mousedown', button: 0 });
+            if (navigator.vibrate) navigator.vibrate(15);
+          }
+        }, HOLD_MS);
+      }
+      g.maxTouches = Math.max(g.maxTouches, e.touches.length);
+      if (e.touches.length === 2) {
+        clearTimeout(g.holdTimer);
+        g.lastTwoY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      }
+    }, { passive: false });
+
+    video.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (!g) return;
+      const t = e.touches[0];
+      if (Math.hypot(t.clientX - g.x, t.clientY - g.y) > MOVE_SLOP) { g.moved = true; if (!g.dragging) clearTimeout(g.holdTimer); }
+      const now = performance.now();
+      if (now - lastMoveTs < 16) return;
+      lastMoveTs = now;
+      if (e.touches.length === 1 && g.maxTouches === 1) {
+        sendInput({ type: 'mousemove', ...getNormalizedCoords(t) });
+      } else if (e.touches.length === 2) {
+        const currentY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        if (g.lastTwoY !== null) {
+          // Add up small finger movements and send whole scroll "notches".
+          wheelAcc += (g.lastTwoY - currentY) * 3;
+          const notches = Math.trunc(wheelAcc / 100);
+          if (notches) { wheelAcc -= notches * 100; sendInput({ type: 'wheel', deltaY: notches * 100 }); }
+        }
+        g.lastTwoY = currentY;
+      }
+    }, { passive: false });
+
+    video.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      if (!g || e.touches.length > 0) return; // wait until every finger is lifted
+      clearTimeout(g.holdTimer);
+      const quick = performance.now() - g.start < TAP_MS;
+      if (g.dragging) {
+        sendInput({ type: 'mouseup', button: 0 });
+      } else if (!g.moved && quick) {
+        const button = g.maxTouches >= 2 ? 2 : 0;
+        sendInput({ type: 'mousedown', button });
+        setTimeout(() => sendInput({ type: 'mouseup', button }), 30);
+      }
+      g = null;
+    }, { passive: false });
+
+    video.addEventListener('touchcancel', () => {
+      if (g?.dragging) sendInput({ type: 'mouseup', button: 0 });
+      if (g) clearTimeout(g.holdTimer);
+      g = null;
+    });
+
+    // ---------- keyboard ----------
+    // The hidden box always holds one space, so Backspace on an "empty" box still registers.
+    const SENTINEL = ' ';
+    kbdInput.value = SENTINEL;
+    function openKeyboard() { kbdInput.value = SENTINEL; kbdInput.focus(); }
+
+    kbdInput.addEventListener('input', (e) => {
+      if (e.inputType === 'deleteContentBackward') {
+        tapKey('Backspace');
+      } else {
+        const typed = (e.data != null ? e.data : kbdInput.value.replace(/^ /, ''));
+        for (const ch of typed) {
+          sendInput({ type: 'keydown', key: ch });
+          sendInput({ type: 'keyup', key: ch });
+        }
+        if (typed) releaseStickyModifiers();
+      }
+      kbdInput.value = SENTINEL;
+    });
+
+    kbdInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); tapKey('Enter'); }
+    });
+
+    function tapKey(key) {
+      sendInput({ type: 'keydown', key });
+      setTimeout(() => { sendInput({ type: 'keyup', key }); releaseStickyModifiers(); }, 40);
+    }
+
+    // Ctrl / Alt / Shift stay held for the next key, then let go (e.g. Ctrl then C = copy).
+    function toggleModifier(key) {
+      const btn = $(`mod-${key}`);
+      if (heldModifiers.has(key)) {
+        heldModifiers.delete(key);
+        sendInput({ type: 'keyup', key });
+        btn.style.background = '';
+        btn.style.color = '';
+      } else {
+        heldModifiers.add(key);
+        sendInput({ type: 'keydown', key });
+        btn.style.background = 'var(--orange)';
+        btn.style.color = '#000';
+      }
+    }
+    function releaseStickyModifiers() {
+      for (const key of [...heldModifiers]) toggleModifier(key);
+    }
+
+    function sendRightClick() {
+      sendInput({ type: 'mousedown', button: 2 });
+      setTimeout(() => sendInput({ type: 'mouseup', button: 2 }), 30);
+    }
+
+    async function syncClipboard() {
+      try {
+        let text = '';
+        const Clip = window.Capacitor?.Plugins?.Clipboard;
+        if (Clip) text = (await Clip.read()).value || '';
+        else text = await navigator.clipboard.readText();
+        if (text) { sendInput({ type: 'clipboard', text }); setStatus('Clipboard sent', 'active'); }
+      } catch {
+        setStatus('Allow clipboard access', 'error');
+      }
+    }
+
+    function onMonitorChange() { sendInput({ type: 'switch-display', displayId: monitorSelect.value }); }
+    function onQualityChange() { sendInput({ type: 'quality', maxBitrate: Number(qualitySelect.value), maxFramerate: 60 }); }
+  </script>
+</body>
+</html>

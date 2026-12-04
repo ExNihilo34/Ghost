@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeonJump — Remote Desktop</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #0f1624;
+      --cyan: #00f0ff;
+      --orange: #ff5f1f;
+      --text: #e6f7ff;
+      --muted: #8aa4b8;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column; height: 100vh; user-select: none;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; padding: 12px 20px; background: var(--panel);
+      border-bottom: 2px solid var(--cyan);
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.25);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      font-size: 1.35rem; font-weight: 800; letter-spacing: 1.5px;
+      color: var(--cyan); text-shadow: 0 0 10px var(--cyan);
+    }
+    .logo span { color: var(--orange); text-shadow: 0 0 10px var(--orange); }
+    .badge {
+      font-size: 0.75rem; font-weight: 700; padding: 4px 10px;
+      border-radius: 999px; border: 1px solid var(--cyan); color: var(--cyan);
+      text-transform: uppercase; letter-spacing: 0.8px;
+    }
+    .badge.active { border-color: var(--orange); color: var(--orange); box-shadow: 0 0 8px rgba(255,95,31,0.5); }
+    .badge.error { border-color: #ff2a55; color: #ff2a55; box-shadow: 0 0 8px rgba(255,42,85,0.5); }
+    .tabs { display: flex; gap: 6px; }
+    .tab { background: transparent; color: var(--muted); border: 1px solid #22324a; }
+    .tab.on { color: #000; background: var(--cyan); border-color: var(--cyan); }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, select {
+      background: #070b12; border: 1px solid var(--cyan); color: var(--cyan);
+      padding: 8px 10px; border-radius: 6px; outline: none; font-weight: 600;
+    }
+    input.pin { border-color: var(--orange); color: var(--orange); }
+    select#monitorSelect { display: none; border-color: var(--orange); color: var(--orange); }
+    button {
+      padding: 8px 13px; border: none; border-radius: 6px; font-weight: 700;
+      cursor: pointer; transition: transform 0.1s;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-host { background: var(--orange); color: #000; box-shadow: 0 0 12px rgba(255, 95, 31, 0.6); }
+    .btn-connect { background: var(--cyan); color: #000; box-shadow: 0 0 12px rgba(0, 240, 255, 0.6); }
+    .btn-util { background: transparent; color: var(--cyan); border: 1px solid var(--cyan); }
+    .btn-util:hover { background: rgba(0, 240, 255, 0.12); }
+    .panel {
+      display: none; padding: 14px 20px; background: #0c121e;
+      border-bottom: 1px solid rgba(0,240,255,0.25);
+      gap: 10px 14px; flex-wrap: wrap; align-items: center;
+    }
+    .panel.on { display: flex; }
+    .panel label { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+    .panel .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+    .hint { width: 100%; font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+    .hint code { color: var(--cyan); font-size: 0.9rem; user-select: text; }
+    #sessionBar { display: none; }
+    #sessionBar.on { display: flex; }
+    main {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 16px; overflow: hidden; position: relative;
+    }
+    video {
+      max-width: 100%; max-height: 100%; border-radius: 8px;
+      border: 2px solid var(--orange);
+      box-shadow: 0 0 28px rgba(255, 95, 31, 0.25);
+      background: #000; outline: none; cursor: crosshair; object-fit: contain;
+    }
+    video:fullscreen { border: none; border-radius: 0; width: 100vw; height: 100vh; }
+    #placeholder { position: absolute; color: var(--muted); text-align: center; max-width: 440px; line-height: 1.6; }
+    #toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: var(--panel); border: 1px solid var(--orange); color: var(--text);
+      padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">NEON<span>JUMP</span></div>
+      <div id="status" class="badge">Idle</div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab" id="tabShare" onclick="showPanel('share')">Share this PC</button>
+      <button class="tab" id="tabConnect" onclick="showPanel('connect')">Connect to a PC</button>
+    </div>
+    <div class="controls" id="sessionBar">
+      <select id="monitorSelect" onchange="onMonitorChange()" title="Which screen"></select>
+      <select id="qualitySelect" title="Stream quality" onchange="onQualityChange()">
+        <option value="8000000">High (8 Mbps)</option>
+        <option value="4000000" selected>Med (4 Mbps)</option>
+        <option value="1500000">Low (1.5 Mbps)</option>
+      </select>
+      <select id="fpsSelect" title="Frames per second" onchange="onQualityChange()">
+        <option value="60" selected>60 FPS</option>
+        <option value="30">30 FPS</option>
+      </select>
+      <button class="btn-util" onclick="pushViewerClipboard(true)" title="Send your clipboard to the PC">Send Clipboard</button>
+      <button class="btn-util" id="soundBtn" onclick="toggleSound()">Sound: Off</button>
+      <button class="btn-util" onclick="toggleFullscreen()">Fullscreen</button>
+      <button class="btn-util" onclick="disconnectViewer()">Disconnect</button>
+    </div>
+  </header>
+
+  <!-- Share this PC (only inside the NeonJump app on the PC) -->
+  <section class="panel" id="sharePanel">
+    <div class="field">Machine ID<input id="hostRoom" placeholder="my-pc" /></div>
+    <div class="field">PIN (6+ characters)<input id="hostPin" class="pin" type="password" placeholder="Choose a PIN" /></div>
+    <button class="btn-util" onclick="togglePinVisible('hostPin')">Show</button>
+    <label><input type="checkbox" id="startWithWindows" /> Start with Windows</label>
+    <label><input type="checkbox" id="autoHost" /> Share automatically when NeonJump starts</label>
+    <button class="btn-host" id="hostBtn" onclick="toggleHost()">Start Sharing</button>
+    <div class="hint" id="addressHint"></div>
+  </section>
+
+  <!-- Connect to a PC -->
+  <section class="panel" id="connectPanel">
+    <div class="field">PC address<input id="serverAddr" placeholder="100.101.102.103:3000" style="width:220px" /></div>
+    <div class="field">Machine ID<input id="viewRoom" placeholder="my-pc" /></div>
+    <div class="field">PIN<input id="viewPin" class="pin" type="password" placeholder="PIN" /></div>
+    <label id="macCmdRow" style="display:none"><input type="checkbox" id="macCmdAsCtrl" checked /> Use ⌘ Cmd as Ctrl</label>
+    <button class="btn-connect" onclick="startViewer()">Connect</button>
+    <div class="hint">Type the address shown in NeonJump on the PC you want to control.</div>
+  </section>
+
+  <main>
+    <div id="placeholder"></div>
+    <video id="remoteVideo" autoplay playsinline muted tabindex="0" style="display:none"></video>
+  </main>
+  <div id="toast"></div>
+
+  <script>
+    const IS_APP = !!window.neonHost?.isElectron;
+    const IS_MAC_VIEWER = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    const INPUT_TYPES = new Set(['mousemove', 'mousedown', 'mouseup', 'wheel', 'keydown', 'keyup', 'release-all', 'ping']);
+    const MIN_PIN = 6;
+
+    const video = document.getElementById('remoteVideo');
+    const statusEl = document.getElementById('status');
+    const monitorSelect = document.getElementById('monitorSelect');
+    const qualitySelect = document.getElementById('qualitySelect');
+    const fpsSelect = document.getElementById('fpsSelect');
+    const placeholder = document.getElementById('placeholder');
+    const $ = (id) => document.getElementById(id);
+
+    let ws = null;              // connection to the signaling server
+    let pc = null;
+    let dataChannel = null;
+    let currentStream = null;
+    let videoSender = null;
+    let role = null;            // 'host' | 'viewer' | null
+    let hostInfo = null;
+    let viewerTarget = null;    // { addr, room, pin } for reconnects
+    let reconnectTimer = null;
+    let reconnectTries = 0;
+    let controlsBound = false;
+
+    // ---------- small helpers ----------
+    function setStatus(text, state = '') {
+      statusEl.textContent = text;
+      statusEl.className = 'badge' + (state ? ` ${state}` : '');
+    }
+    let toastTimer = null;
+    function toast(text) {
+      const t = $('toast');
+      t.textContent = text; t.style.display = 'block';
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3500);
+    }
+    function save(key, val) { try { localStorage.setItem(key, val); } catch {} }
+    function load(key) { try { return localStorage.getItem(key); } catch { return null; } }
+    function togglePinVisible(id) { const el = $(id); el.type = el.type === 'password' ? 'text' : 'password'; }
+    function normalizeAddr(raw) {
+      let a = String(raw || '').trim().replace(/^(https?|wss?):\/\//, '').replace(/\/.*$/, '');
+      if (a && !/:\d+$/.test(a) && !a.endsWith(']')) a += ':3000';
+      return a;
+    }
+    function showPanel(which) {
+      $('sharePanel').classList.toggle('on', which === 'share');
+      $('connectPanel').classList.toggle('on', which === 'connect');
+      $('tabShare').classList.toggle('on', which === 'share');
+      $('tabConnect').classList.toggle('on', which === 'connect');
+    }
+    function showVideo(on) {
+      video.style.display = on ? 'block' : 'none';
+      placeholder.style.display = on ? 'none' : 'block';
+      $('sessionBar').classList.toggle('on', on && role === 'viewer');
+      $('tabs').style.display = on && role === 'viewer' ? 'none' : 'flex';
+    }
+    function setPlaceholder(html) { placeholder.innerHTML = html; }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) video.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+    function toggleSound() {
+      video.muted = !video.muted;
+      if (!video.muted) video.play().catch(() => {});
+      $('soundBtn').textContent = video.muted ? 'Sound: Off' : 'Sound: On';
+    }
+
+    function sendInput(payload) {
+      if (dataChannel && dataChannel.readyState === 'open') dataChannel.send(JSON.stringify(payload));
+    }
+
+    async function pushViewerClipboard(manual = false) {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) { sendInput({ type: 'clipboard', text }); if (manual) toast('Clipboard sent to the PC'); }
+      } catch {
+        if (manual) toast('This browser blocked clipboard access');
+      }
+    }
+
+    function populateMonitors(displays, activeId) {
+      monitorSelect.innerHTML = '';
+      displays.forEach((d) => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.textContent = d.label;
+        if (d.id === activeId) opt.selected = true;
+        monitorSelect.appendChild(opt);
+      });
+      monitorSelect.style.display = displays.length > 1 ? 'inline-block' : 'none';
+    }
+
+    async function applyHostQuality(maxBitrate, maxFramerate) {
+      if (!videoSender) return;
+      try {
+        const params = videoSender.getParameters();
+        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+        params.encodings[0].maxBitrate = Number(maxBitrate);
+        params.encodings[0].maxFramerate = Number(maxFramerate);
+        await videoSender.setParameters(params);
+      } catch (err) { console.warn('Quality change failed', err); }
+    }
+
+    function onQualityChange() {
+      const maxBitrate = Number(qualitySelect.value);
+      const maxFramerate = Number(fpsSelect.value);
+      if (role === 'host') applyHostQuality(maxBitrate, maxFramerate);
+      else if (role === 'viewer') sendInput({ type: 'quality', maxBitrate, maxFramerate });
+    }
+
+    async function onMonitorChange() {
+      const displayId = monitorSelect.value;
+      if (role === 'host') await switchHostMonitor(displayId);
+      else if (role === 'viewer') sendInput({ type: 'switch-display', displayId });
+    }
+
+    // ---------- WebRTC ----------
+    function closePeer() {
+      if (pc) { try { pc.close(); } catch {} }
+      pc = null; dataChannel = null; videoSender = null;
+    }
+
+    function createPeerConnection() {
+      closePeer();
+      pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      pc.onicecandidate = (e) => {
+        if (e.candidate && ws?.readyState === 1) ws.send(JSON.stringify({ type: 'ice', candidate: e.candidate }));
+      };
+      pc.ontrack = (e) => {
+        video.srcObject = e.streams[0];
+        video.play().catch(() => {});
+        reconnectTries = 0;
+        setStatus('Connected (Live)', 'active');
+        showVideo(true);
+        video.focus();
+      };
+      pc.onconnectionstatechange = () => {
+        if (role === 'host' && ['disconnected', 'failed', 'closed'].includes(pc?.connectionState)) {
+          window.neonHost?.sendInput({ type: 'release-all' });
+        }
+        if (role === 'viewer' && pc?.connectionState === 'failed') {
+          setStatus('Connection lost — retrying', 'error');
+          scheduleReconnect();
+        }
+      };
+      pc.ondatachannel = (e) => {
+        dataChannel = e.channel;
+        dataChannel.onmessage = async (msgEvt) => {
+          let msg; try { msg = JSON.parse(msgEvt.data); } catch { return; }
+          if (msg.type === 'displays') populateMonitors(msg.displays, msg.activeId);
+          else if (msg.type === 'clipboard' && typeof msg.text === 'string') {
+            try { await navigator.clipboard.writeText(msg.text); } catch {}
+          }
+        };
+        if (!controlsBound) { setupViewerControls(); controlsBound = true; }
+        // Tell the PC "still here" every second, so it can let go of keys if we vanish.
+        clearInterval(window.__neonPing);
+        window.__neonPing = setInterval(() => { if (role === 'viewer') sendInput({ type: 'ping' }); }, 1000);
+      };
+    }
+
+    // ---------- signaling ----------
+    function openSocket(addr, onOpen) {
+      if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${addr}`);
+      ws.onopen = onOpen;
+      ws.onmessage = onSignal;
+      ws.onerror = () => {};
+      ws.onclose = () => {
+        if (role === 'host') {
+          setStatus('Reconnecting…', 'error');
+          setTimeout(() => { if (role === 'host') startHost(); }, 2000);
+        } else if (role === 'viewer' && viewerTarget) {
+          scheduleReconnect();
+        }
+      };
+    }
+
+    async function onSignal(event) {
+      let msg; try { msg = JSON.parse(event.data); } catch { return; }
+
+      if (msg.type === 'auth-error' && msg.code === 'not-found' && role === 'viewer' && reconnectTries > 0) {
+        // The PC is restarting or NeonJump is still starting: keep trying.
+        setStatus('Waiting for the PC…', 'error');
+        if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
+        scheduleReconnect();
+        return;
+      }
+      if (msg.type === 'auth-error') {
+        setStatus(msg.message, 'error');
+        if (role === 'viewer') { viewerTarget = null; role = null; showVideo(false); showPanel('connect'); }
+        if (role === 'host') { stopHostLocal(); }
+      }
+      else if (msg.type === 'kicked') {
+        viewerTarget = null; role = null; closePeer(); showVideo(false);
+        setStatus(msg.message || 'Disconnected', 'error'); showPanel('connect');
+      }
+      else if (msg.type === 'host-ready') {
+        setStatus('Sharing — waiting for a device', 'active');
+        window.neonHost?.setHosting(true);
+        $('hostBtn').textContent = 'Stop Sharing';
+        renderHostPlaceholder();
+      }
+      else if (msg.type === 'auth-ok') {
+        setStatus('PIN accepted — connecting…', 'active');
+        createPeerConnection();
+      }
+      else if (msg.type === 'viewer-ready' && role === 'host') await negotiateWithViewer();
+      else if (msg.type === 'viewer-disconnected' && role === 'host') {
+        window.neonHost?.sendInput({ type: 'release-all' });
+        closePeer();
+        if (currentStream) { currentStream.getTracks().forEach((t) => t.stop()); currentStream = null; }
+        setStatus('Sharing — waiting for a device', 'active');
+      }
+      else if (msg.type === 'host-disconnected' && role === 'viewer') {
+        setStatus('PC went offline — retrying', 'error');
+        video.srcObject = null;
+        scheduleReconnect();
+      }
+      else if (msg.type === 'offer' && role === 'viewer') {
+        if (!pc) createPeerConnection();
+        await pc.setRemoteDescription(msg.offer);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        ws.send(JSON.stringify({ type: 'answer', answer }));
+      }
+      else if (msg.type === 'answer' && role === 'host' && pc) await pc.setRemoteDescription(msg.answer);
+      else if (msg.type === 'ice' && pc) { try { await pc.addIceCandidate(msg.candidate); } catch {} }
+    }
+
+    // ---------- Share this PC ----------
+    function renderHostPlaceholder() {
+      const list = (hostInfo?.addresses || []);
+      const room = $('hostRoom').value.trim();
+      const lines = list.length
+        ? list.map((a) => `<code>${a.address}</code> ${a.kind === 'tailscale' ? '(Tailscale — works anywhere)' : '(home Wi-Fi only)'}`).join('<br>')
+        : 'No network found. Check that this PC is online.';
+      const html = `To control this PC, open NeonJump on your phone or Mac and enter:<br>${lines}<br>Machine ID <code>${room.replace(/[<>&]/g, '')}</code> and your PIN.`;
+      $('addressHint').innerHTML = html;
+      if (role === 'host') setPlaceholder(`<b style="color:var(--orange)">This PC is being shared.</b><br>${html}<br><br>You can close this window: NeonJump keeps running in the system tray.`);
+    }
+
+    async function captureActiveMonitor() {
+      if (currentStream) currentStream.getTracks().forEach((t) => t.stop());
+      currentStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: Number(fpsSelect.value) },
+        audio: window.neonHost?.platform === 'win32'
+      });
+      return currentStream;
+    }
+
+    async function switchHostMonitor(displayId) {
+      if (!IS_APP) return;
+      await window.neonHost.selectDisplay(displayId);
+      monitorSelect.value = displayId;
+      const newStream = await captureActiveMonitor();
+      const newVideoTrack = newStream.getVideoTracks()[0];
+      if (videoSender && newVideoTrack) {
+        await videoSender.replaceTrack(newVideoTrack);
+        await applyHostQuality(qualitySelect.value, fpsSelect.value);
+      }
+    }
+
+    async function saveHostSettings() {
+      if (!IS_APP) return;
+      hostInfo.settings = await window.neonHost.saveSettings({
+        machineId: $('hostRoom').value.trim(),
+        pin: $('hostPin').value.trim(),
+        autoHost: $('autoHost').checked,
+        startWithWindows: $('startWithWindows').checked
+      });
+    }
+
+    function toggleHost() { role === 'host' ? stopHost() : startHost(); }
+
+    async function startHost() {
+      if (!IS_APP) return;
+      const room = $('hostRoom').value.trim();
+      const pin = $('hostPin').value.trim();
+      if (!room) return setStatus('Enter a Machine ID', 'error');
+      if (pin.length < MIN_PIN || pin === '4242') return setStatus(`PIN needs ${MIN_PIN}+ characters`, 'error');
+      await saveHostSettings();
+      role = 'host';
+      viewerTarget = null;
+      setStatus('Starting…');
+      openSocket(location.host, () => {
+        ws.send(JSON.stringify({ type: 'host-join', room, pin, token: hostInfo.token }));
+      });
+    }
+
+    function stopHostLocal() {
+      window.neonHost?.sendInput({ type: 'release-all' });
+      role = null;
+      closePeer();
+      if (currentStream) { currentStream.getTracks().forEach((t) => t.stop()); currentStream = null; }
+      window.neonHost?.setHosting(false);
+      $('hostBtn').textContent = 'Start Sharing';
+      setPlaceholder('Choose <b>Share this PC</b> to control this computer from elsewhere,<br>or <b>Connect to a PC</b> to control another one.');
+    }
+
+    function stopHost() {
+      stopHostLocal();
+      if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; }
+      setStatus('Not sharing');
+    }
+
+    async function negotiateWithViewer() {
+      createPeerConnection();
+      setStatus('A device is connected', 'active');
+
+      dataChannel = pc.createDataChannel('input');
+      dataChannel.onopen = async () => {
+        const { displays, activeId } = await window.neonHost.getDisplays();
+        populateMonitors(displays, activeId);
+        dataChannel.send(JSON.stringify({ type: 'displays', displays, activeId }));
+      };
+      dataChannel.onclose = () => window.neonHost?.sendInput({ type: 'release-all' });
+      dataChannel.onmessage = async (e) => {
+        let evt; try { evt = JSON.parse(e.data); } catch { return; }
+        if (!evt || typeof evt !== 'object') return;
+        if (evt.type === 'switch-display') await switchHostMonitor(String(evt.displayId));
+        else if (evt.type === 'quality') {
+          qualitySelect.value = String(evt.maxBitrate);
+          fpsSelect.value = String(evt.maxFramerate);
+          await applyHostQuality(qualitySelect.value, fpsSelect.value);
+        } else if (evt.type === 'clipboard' && typeof evt.text === 'string') {
+          window.neonHost.setClipboard(evt.text);
+        } else if (INPUT_TYPES.has(evt.type)) {
+          window.neonHost.sendInput(evt);
+        }
+      };
+
+      try {
+        const stream = await captureActiveMonitor();
+        stream.getTracks().forEach((track) => {
+          const sender = pc.addTrack(track, stream);
+          if (track.kind === 'video') videoSender = sender;
+        });
+      } catch (err) {
+        setStatus('Could not capture the screen', 'error');
+        console.error(err);
+        return;
+      }
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      ws.send(JSON.stringify({ type: 'offer', offer }));
+      setTimeout(() => applyHostQuality(qualitySelect.value, fpsSelect.value), 500);
+    }
+
+    if (window.neonHost?.onHostClipboard) {
+      window.neonHost.onHostClipboard((text) => { if (role === 'host') sendInput({ type: 'clipboard', text }); });
+    }
+
+    // ---------- Connect to a PC ----------
+    function startViewer() {
+      if (role === 'host') return setStatus('Stop sharing first', 'error');
+      const addr = normalizeAddr($('serverAddr').value);
+      const room = $('viewRoom').value.trim();
+      const pin = $('viewPin').value.trim();
+      if (!addr || !room || !pin) return setStatus('Fill in all three boxes', 'error');
+      save('neonjump_server', addr); save('neonjump_room', room);
+      save('neonjump_maccmd', $('macCmdAsCtrl').checked ? '1' : '0');
+      viewerTarget = { addr, room, pin };
+      reconnectTries = 0;
+      connectViewer();
+    }
+
+    function connectViewer() {
+      if (!viewerTarget) return;
+      role = 'viewer';
+      clearTimeout(reconnectTimer);
+      setStatus('Connecting…');
+      setPlaceholder('Connecting…');
+      const { addr, room, pin } = viewerTarget;
+      openSocket(addr, () => {
+        setStatus('Checking PIN…');
+        ws.send(JSON.stringify({ type: 'viewer-join', room, pin }));
+      });
+    }
+
+    function scheduleReconnect() {
+      if (!viewerTarget || reconnectTimer) return;
+      closePeer();
+      if (reconnectTries >= 20) {
+        setStatus("Can't reach the PC", 'error');
+        setPlaceholder("Can't reach the PC. Check it is on and NeonJump is sharing, then press Connect.");
+        showVideo(false); showPanel('connect');
+        viewerTarget = null; role = null;
+        return;
+      }
+      reconnectTries += 1;
+      reconnectTimer = setTimeout(() => { reconnectTimer = null; connectViewer(); }, 3000);
+    }
+
+    function disconnectViewer() {
+      sendInput({ type: 'release-all' });
+      viewerTarget = null;
+      clearTimeout(reconnectTimer); reconnectTimer = null;
+      if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; }
+      closePeer();
+      role = null;
+      video.srcObject = null;
+      showVideo(false);
+      showPanel('connect');
+      setStatus('Disconnected');
+      setPlaceholder('Disconnected.');
+    }
+
+    // Map a point on the <video> to 0..1 of the real picture (ignores black bars).
+    function getCoords(e) {
+      const rect = video.getBoundingClientRect();
+      const vidRatio = (video.videoWidth || 16) / (video.videoHeight || 9);
+      const boxRatio = rect.width / rect.height;
+      let w = rect.width, h = rect.height, ox = 0, oy = 0;
+      if (boxRatio > vidRatio) { w = rect.height * vidRatio; ox = (rect.width - w) / 2; }
+      else { h = rect.width / vidRatio; oy = (rect.height - h) / 2; }
+      return {
+        x: Math.max(0, Math.min(1, (e.clientX - rect.left - ox) / w)),
+        y: Math.max(0, Math.min(1, (e.clientY - rect.top - oy) / h))
+      };
+    }
+
+    function mapKey(key) {
+      if (IS_MAC_VIEWER && $('macCmdAsCtrl').checked && key === 'Meta') return 'Control';
+      return key;
+    }
+
+    function setupViewerControls() {
+      let lastMove = 0;
+      video.addEventListener('mousemove', (e) => {
+        const now = performance.now();
+        if (now - lastMove < 16) return;
+        lastMove = now;
+        sendInput({ type: 'mousemove', ...getCoords(e) });
+      });
+      // Mouse buttons: each physical click is sent exactly once. A press is ignored if that
+      // button is already down, or if it repeats within 60 ms (some trackpads/browsers
+      // report one click twice, which Windows would read as a double-click).
+      const down = new Set();
+      const lastPress = {};
+      const ignoredPress = new Set();
+      video.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        video.focus();
+        const now = performance.now();
+        if (down.has(e.button) || now - (lastPress[e.button] || -1e9) < 60) { ignoredPress.add(e.button); return; }
+        lastPress[e.button] = now;
+        down.add(e.button);
+        sendInput({ type: 'mousemove', ...getCoords(e) });
+        sendInput({ type: 'mousedown', button: e.button });
+      });
+      // Listen on the whole window so letting go outside the picture still releases the button.
+      window.addEventListener('mouseup', (e) => {
+        if (ignoredPress.delete(e.button)) return;
+        if (!down.delete(e.button)) return;
+        sendInput({ type: 'mouseup', button: e.button });
+      });
+      video.addEventListener('contextmenu', (e) => e.preventDefault());
+      // Scrolling: trackpads send many tiny steps. Add them up and send whole "notches"
+      // (100 px each), which every Windows app understands.
+      let wheelAcc = 0;
+      video.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const px = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY;
+        wheelAcc += px;
+        const notches = Math.trunc(wheelAcc / 100);
+        if (!notches) return;
+        wheelAcc -= notches * 100;
+        sendInput({ type: 'wheel', deltaY: Math.max(-10, Math.min(10, notches)) * 100 });
+      }, { passive: false });
+      video.addEventListener('keydown', async (e) => {
+        e.preventDefault();
+        const key = mapKey(e.key);
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') await pushViewerClipboard();
+        sendInput({ type: 'keydown', key });
+      });
+      video.addEventListener('keyup', (e) => {
+        e.preventDefault();
+        sendInput({ type: 'keyup', key: mapKey(e.key) });
+      });
+      video.addEventListener('blur', () => { down.clear(); sendInput({ type: 'release-all' }); });
+    }
+
+    // ---------- start-up ----------
+    (async function init() {
+      $('serverAddr').value = load('neonjump_server') || (IS_APP ? '' : location.host);
+      $('viewRoom').value = load('neonjump_room') || '';
+      $('macCmdAsCtrl').checked = load('neonjump_maccmd') !== '0';
+      if (IS_MAC_VIEWER) $('macCmdRow').style.display = 'flex';
+
+      if (!IS_APP) {
+        // Opened in a web browser (e.g. Safari on a Mac): viewer only.
+        $('tabShare').style.display = 'none';
+        showPanel('connect');
+        setPlaceholder('Enter the Machine ID and PIN of the PC, then press <b>Connect</b>.');
+        setStatus('Ready');
+        return;
+      }
+
+      hostInfo = await window.neonHost.getHostInfo();
+      const s = hostInfo.settings;
+      $('hostRoom').value = s.machineId || '';
+      $('hostPin').value = s.pin || '';
+      $('autoHost').checked = !!s.autoHost;
+      $('startWithWindows').checked = !!s.startWithWindows;
+      if (hostInfo.platform !== 'win32') $('startWithWindows').parentElement.lastChild.textContent = ' Start at login';
+      ['autoHost', 'startWithWindows'].forEach((id) => $(id).addEventListener('change', saveHostSettings));
+      renderHostPlaceholder();
+      setPlaceholder('Choose <b>Share this PC</b> to control this computer from elsewhere,<br>or <b>Connect to a PC</b> to control another one.');
+
+      if (hostInfo.platform === 'win32') {
+        showPanel('share');
+        if (s.autoHost && (s.pin || '').length >= MIN_PIN) startHost();
+        else setStatus('Set a PIN to start sharing');
+      } else {
+        showPanel('connect');
+        setStatus('Ready');
+      }
+    })();
+  </script>
+</body>
+</html>

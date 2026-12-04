@@ -1,0 +1,12 @@
+{
+  "appId": "com.neonjump.mobile",
+  "appName": "NeonJump",
+  "webDir": "www",
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  },
+  "ios": {
+    "contentInset": "always"
+  }
+}

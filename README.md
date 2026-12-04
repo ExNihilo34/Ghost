@@ -1,2 +1,79 @@
-# NeonJump
-A Gemini-built clone of Jump Desktop
+# NeonJump — Free Remote Desktop
+
+![version](https://img.shields.io/badge/version-1.0.4-FF5F1F) ![license](https://img.shields.io/badge/license-MIT-00F0FF)
+
+Control your Windows PC from your iPhone, your Mac, or any web browser.
+Styled in **Neon Orange (`#FF5F1F`)** and **Cyan (`#00F0FF`)**, built with Electron, WebRTC and Capacitor.
+
+## Download
+Get the latest installers from the [**Releases page**](../../releases/latest):
+
+| Device | File |
+| --- | --- |
+| Windows PC | `NeonJump-Setup-<version>.exe` |
+| Mac | `NeonJump-<version>.dmg` |
+| Linux | `.AppImage` or `.deb` |
+| Android | `app-debug.apk` |
+| iPhone | Build it yourself with Xcode (see below) |
+
+## Install (Windows, 3 steps)
+1. Download and double-click `NeonJump-Setup-<version>.exe`. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the app isn't signed with a paid certificate).
+2. Open NeonJump, choose a **PIN of at least 6 characters**, and click **Start Sharing**.
+3. On your phone or another computer, open the address NeonJump shows (for example `http://192.168.1.20:3000`) and type the Machine ID and PIN.
+
+The full walkthrough, including iPhone and away-from-home use, is in [SETUP-GUIDE.md](SETUP-GUIDE.md).
+
+## What's in this folder
+```text
+NeonJump/
+├── .github/workflows/build-all.yml   # Builds every installer on GitHub automatically
+├── .github/workflows/secret-scan.yml # Blocks uploads that contain keys or passwords
+├── README.md · SETUP-GUIDE.md · SECURITY.md · CHANGELOG.md · LICENSE · VERSION
+├── desktop/                          # The PC app (Windows .exe; also macOS .dmg, Linux)
+├── mobile/                           # The phone app (iPhone via Xcode, Android .apk)
+└── tools/make-icon.js                # Draws the app icon
+```
+
+## How it works (in one paragraph)
+The NeonJump app on your PC **shares** the screen. Your phone, Mac or browser **connects** to it using three things: the PC's **address**, its **Machine ID**, and your **PIN**. The picture travels directly between the two devices, encrypted. To use it away from home, install the free **Tailscale** app on every device. Your devices can then reach each other wherever they are, privately, with no router changes.
+
+## Features
+- Peer-to-peer WebRTC screen streaming, with the PC's sound on Windows
+- PIN login: 6+ characters, a 15-minute lockout after 5 wrong tries, and only the PC itself can share
+- Starts with Windows, shares automatically, keeps the PC awake while sharing, and lives in the system tray
+- Multi-monitor switching, quality and FPS controls, clipboard sending
+- Phone: tap = click, hold then drag = drag, two-finger tap = right-click, two-finger swipe = scroll, sticky Ctrl/Alt/Shift, arrow keys, auto-reconnect
+- Mac: ⌘ Cmd works as Ctrl, so ⌘C and ⌘V copy and paste on the PC
+- Any web browser can be the viewer: just open `http://<PC address>:3000`
+
+> **Safety:** never "port-forward" port 3000 on your router. Use Tailscale to connect from outside your home.
+
+## Build it yourself
+
+### Desktop (`cd desktop && npm install`)
+- **Windows installer:** `npm run build:win` → `dist/NeonJump-Setup-<version>.exe` (adds a desktop shortcut)
+- **macOS:** `npm run build:mac`
+- **Linux:** `npm run build:linux` (remote control needs an X11 session; on Ubuntu: `sudo apt install libxtst-dev libpng-dev`)
+
+### iPhone (on a Mac with Xcode)
+```bash
+cd mobile
+npm install
+npm run ios:setup      # creates the Xcode project and allows it to reach your PC
+npx cap open ios       # opens Xcode: pick your iPhone and press ▶
+```
+With a free Apple ID, the app has to be reinstalled from Xcode every 7 days.
+
+### Android
+```bash
+cd mobile && npm install && npm run android:setup && npx cap open android
+```
+
+## GitHub automatic builds
+Push to `main` to build all installers. Push a tag (`git tag v1.0.5 && git push origin v1.0.5`) to publish a GitHub Release with them attached.
+
+## Security
+NeonJump gives full control of a PC, so please read [SECURITY.md](SECURITY.md). In short: use a strong PIN, never port-forward port 3000, and use Tailscale for remote access.
+
+## License
+[MIT](LICENSE). Free to use, change and share, as long as the copyright notice stays.
