@@ -48,7 +48,7 @@ chmod +x NeonJump-<version>.AppImage
   ```
 - `.AppImage`: start it with `./NeonJump-<version>.AppImage --no-sandbox`. This turns the sandbox off, so the `.deb` is the safer choice.
 
-To share (be controlled from) a Linux PC, sign in to an X11 session: on Ubuntu's sign-in screen, click the gear button and choose **Ubuntu on Xorg**.
+To share (be controlled from) a Linux PC, it must be signed in to an X11 session, because NeonJump can only move the mouse and type through X11. On Ubuntu 24.04 and earlier, click the gear button on the sign-in screen and choose **Ubuntu on Xorg**. Ubuntu 25.10 and later (including Ubuntu 26.04 LTS) no longer offer an X11 session on the standard desktop, so there a Linux PC can still connect to other PCs but can't be controlled itself, unless it runs a desktop that still offers an X11 session.
 
 ## What's in this folder
 ```text
