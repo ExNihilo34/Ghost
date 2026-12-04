@@ -1,7 +1,10 @@
 # Once a week, Dependabot checks the parts the desktop and phone apps are
-# built from and opens a pull request when a newer version is out.
-# Nothing changes until a pull request is merged. Test big version jumps
-# (for example a new Electron version) on real devices before merging.
+# built from and opens a pull request when a fix or a new minor version is
+# out. Nothing changes until a pull request is merged.
+# Big version jumps (for example a new Electron or Capacitor version) are
+# skipped here: they need testing on real devices, so they are done by hand.
+# The phone app's Capacitor parts come in one pull request together, so
+# their versions stay in step.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -9,9 +12,19 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /mobile
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      capacitor:
+        patterns:
+          - "@capacitor/*"

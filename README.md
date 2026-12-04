@@ -132,7 +132,7 @@ To publish a new version:
 
 A secret scan (gitleaks) checks every push and pull request and flags any key or password it finds, so it can be removed and the key changed. It runs after the upload, so it can't stop the upload itself.
 
-Once a week, Dependabot (`.github/dependabot.yml`) checks the parts the desktop and phone apps are built from and may open pull requests to update them, at most two at a time for each app. Nothing changes until you merge one. Test big version jumps, such as a new Electron version, on real devices before merging.
+Once a week, Dependabot (`.github/dependabot.yml`) checks the parts the desktop and phone apps are built from and may open pull requests with fixes and new minor versions, at most two at a time for each app. The phone app's Capacitor parts come together in one pull request. Nothing changes until you merge one. Big version jumps, such as a new Electron or Capacitor version, are left out on purpose: they need testing on real devices, so they are done by hand.
 
 ## Known limitations
 - **Older Electron:** the PC app is built on Electron 32, which stopped getting security fixes in early 2025, including fixes to the Chromium parts that handle the screen video. Moving to a current Electron needs testing on real Windows, Mac and Linux PCs, so it is planned for a later release. Until then, use NeonJump only on a network you trust or through Tailscale, never port-forward port 3000, and quit it when you don't need it.

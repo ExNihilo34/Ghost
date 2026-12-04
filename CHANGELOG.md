@@ -16,7 +16,7 @@ All notable changes to NeonJump. Versions follow MAJOR.MINOR.FIX.
 ### Changed
 - Automatic builds use current tools (Node.js 24), run for pull requests, install the exact locked versions of everything, and run with read-only access except when publishing a release. A release now stops if its tag doesn't match the version number.
 - The secret scan is described accurately: it checks every push and pull request and flags any key it finds, but it can't stop an upload.
-- GitHub's Dependabot now checks the desktop and phone apps' parts once a week and suggests updates as pull requests to review (at most two open at a time for each app). Nothing is updated until a pull request is merged.
+- GitHub's Dependabot now checks the desktop and phone apps' parts once a week and suggests fixes and minor updates as pull requests to review (at most two open at a time for each app). Big version jumps, such as a new Electron, are left out because they need testing on real devices. Nothing is updated until a pull request is merged.
 - The desktop app now opens its own page at 127.0.0.1 instead of localhost, so another program on the PC can't stand in for it. Because of this, the Connect tab forgets the saved PC address, Machine ID and 'Use Cmd as Ctrl' choice once: enter them again after updating.
 
 ### Documentation
