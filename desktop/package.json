@@ -1,38 +1,45 @@
 {
-  "name": "neonjump-desktop",
-  "version": "1.0.4",
-  "description": "NeonJump — Free Cross-Platform Remote Desktop (Windows, macOS, Linux)",
+  "name": "ghost-desktop",
+  "productName": "Ghost",
+  "version": "1.1.0",
+  "description": "Ghost: control your PC from your phone or laptop, at home or away. Free and private.",
   "main": "main.js",
   "scripts": {
     "server": "node server.js",
     "start": "electron .",
-    "build:win": "electron-builder --win",
+    "build:win": "electron-builder --win dir -c.win.signAndEditExecutable=false && node ../tools/brand-exe.js && node ../tools/build-installer.js",
     "build:mac": "electron-builder --mac",
     "build:linux": "electron-builder --linux",
-    "build:all": "electron-builder --win --mac --linux",
-    "build:win:nsis": "electron-builder --win dir -c.win.signAndEditExecutable=false && cd installer && makensis neonjump.nsi"
+    "build:viewer": "node ../tools/build-viewer.js"
   },
   "dependencies": {
     "@nut-tree-fork/nut-js": "^4.2.0",
     "express": "^4.19.2",
+    "qrcode-generator": "^1.4.4",
     "ws": "^8.18.0"
   },
   "devDependencies": {
     "electron": "^32.2.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "resedit": "^1.7.2"
   },
   "build": {
-    "appId": "com.neonjump.desktop",
-    "productName": "NeonJump",
+    "appId": "com.ghost.desktop",
+    "productName": "Ghost",
     "directories": {
       "output": "dist"
     },
     "files": [
       "main.js",
-      "preload.js",
       "server.js",
+      "input.js",
+      "settings.js",
+      "tailscale.js",
+      "engine/**/*",
+      "dashboard/**/*",
       "public/**/*",
       "build/icon.png",
+      "build/tray-*.png",
       "package.json"
     ],
     "asarUnpack": [
@@ -41,23 +48,13 @@
     "win": {
       "target": [
         {
-          "target": "nsis",
+          "target": "dir",
           "arch": [
             "x64"
           ]
         }
       ],
-      "icon": "build/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": "always",
-      "createStartMenuShortcut": true,
-      "shortcutName": "NeonJump",
-      "runAfterFinish": true,
-      "artifactName": "NeonJump-Setup-${version}.${ext}"
+      "icon": "build/icon.ico"
     },
     "mac": {
       "category": "public.app-category.utilities",
@@ -72,12 +69,12 @@
         }
       ],
       "extendInfo": {
-        "NSScreenCaptureUsageDescription": "NeonJump needs Screen Recording access to share your screen."
+        "NSScreenCaptureUsageDescription": "Ghost needs Screen Recording access to share your screen."
       }
     },
     "linux": {
       "category": "Network",
-      "maintainer": "NeonJump <noreply@neonjump.local>",
+      "maintainer": "Ghost <noreply@ghost.invalid>",
       "target": [
         {
           "target": "AppImage",
@@ -95,6 +92,7 @@
     },
     "icon": "build/icon.png"
   },
-  "author": "NeonJump",
-  "homepage": "https://github.com/ExNihilo34/NeonJump"
+  "author": "Ghost",
+  "homepage": "https://github.com/ExNihilo34/NeonJump",
+  "license": "MIT"
 }

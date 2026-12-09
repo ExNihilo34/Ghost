@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="color-scheme" content="dark" />
+  <title>Ghost</title>
+  <link rel="stylesheet" href="../public/theme.css" />
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#ghost-mark"/></svg>
+      <span class="wordmark">GHOST</span>
+      <span id="version" class="version-tag"></span>
+    </div>
+    <div id="titleStatus" class="title-status mono" aria-live="polite"></div>
+  </header>
+
+  <!-- ============ First run: choose a PIN ============ -->
+  <main id="setup" class="setup" hidden>
+    <canvas id="setupRain" class="setup-rain" aria-hidden="true"></canvas>
+    <div class="setup-card panel">
+      <div class="setup-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#ghost-mark"/></svg></div>
+      <h1 class="caret">Welcome to Ghost</h1>
+      <p class="setup-lede">Two quick steps and you can use this PC from your phone or laptop, at home or away.</p>
+      <form id="setupForm" class="setup-form" autocomplete="off" novalidate>
+        <label class="field">
+          <span class="label"><span class="step">1</span>Name this PC</span>
+          <input id="setupName" class="input" type="text" maxlength="40" spellcheck="false" />
+          <span class="hint">Your devices show this name.</span>
+        </label>
+        <div class="field">
+          <span class="label"><span class="step">2</span>Choose a PIN</span>
+          <div class="pin-pair">
+            <div class="input-wrap">
+              <input id="setupPin" class="input" type="password" placeholder="PIN" autocomplete="new-password" />
+              <button class="icon-btn reveal" type="button" data-reveal="setupPin" aria-label="Show PIN"><svg><use href="#i-eye"/></svg></button>
+            </div>
+            <input id="setupPin2" class="input" type="password" placeholder="Same PIN again" autocomplete="new-password" />
+          </div>
+          <span id="setupHint" class="hint">At least 6 characters. Avoid easy ones like 123456. Anyone with this PIN and your address can control this PC.</span>
+          <span id="setupError" class="error-text" hidden></span>
+        </div>
+        <button id="setupGo" class="btn btn-primary btn-lg btn-block" type="submit">Start sharing this PC <svg><use href="#i-arrow-right"/></svg></button>
+      </form>
+    </div>
+  </main>
+
+  <!-- ============ Main dashboard ============ -->
+  <main id="dash" class="dash" hidden>
+    <section id="hero" class="hero panel">
+      <canvas id="heroRain" class="hero-rain" aria-hidden="true"></canvas>
+      <div class="hero-main">
+        <div id="heroState" class="hero-state mono"><span id="heroDot" class="dot"></span><span id="heroLabel"></span></div>
+        <h1 id="heroName" class="hero-name"></h1>
+        <p id="heroText" class="hero-text"></p>
+      </div>
+      <div class="hero-actions">
+        <button id="shareBtn" class="btn btn-lg" type="button"></button>
+      </div>
+    </section>
+
+    <section id="live" class="live panel" hidden>
+      <div class="live-icon" aria-hidden="true"><svg><use id="liveIcon" href="#i-phone"/></svg></div>
+      <div class="live-text">
+        <div class="live-title"><span class="live-badge mono">LIVE</span><span id="liveName"></span></div>
+        <div id="liveSub" class="live-sub"></div>
+        <div id="liveStats" class="live-stats mono"></div>
+      </div>
+      <button id="kickBtn" class="btn btn-danger" type="button"><svg><use href="#i-power"/></svg>Disconnect</button>
+    </section>
+
+    <div id="alert" class="alert" hidden></div>
+
+    <div class="cols">
+      <section class="col">
+        <h2 class="section-title">Connect from your devices</h2>
+        <div id="addresses" class="addr-list"></div>
+        <div id="tsCard" class="ts-card"></div>
+        <div class="how">
+          <div class="how-row"><span class="how-n mono">1</span><span>On your iPhone or Mac, open <b>Safari</b> or <b>Chrome</b> and go to an address above.</span></div>
+          <div class="how-row"><span class="how-n mono">2</span><span>Enter your PIN. Ghost remembers this PC for next time.</span></div>
+          <div class="how-row"><span class="how-n mono">3</span><span>On iPhone: <b>Share › Add to Home Screen</b> for a full-screen Ghost app.</span></div>
+        </div>
+      </section>
+
+      <section class="col">
+        <h2 class="section-title">This PC</h2>
+        <div class="rows">
+          <div class="row row-field">
+            <div class="row-text"><div class="row-title">Name</div><div class="row-sub">Shown on your devices.</div></div>
+            <input id="nameInput" class="input" type="text" maxlength="40" spellcheck="false" />
+          </div>
+          <div class="row">
+            <div class="row-text"><div class="row-title">PIN</div><div id="pinSub" class="row-sub">Needed to connect.</div></div>
+            <button id="pinBtn" class="btn btn-secondary btn-sm" type="button">Change PIN</button>
+          </div>
+          <form id="pinForm" class="row pin-form" hidden autocomplete="off" novalidate>
+            <div class="pin-pair">
+              <div class="input-wrap">
+                <input id="pinNew" class="input" type="password" placeholder="New PIN" autocomplete="new-password" />
+                <button class="icon-btn reveal" type="button" data-reveal="pinNew" aria-label="Show PIN"><svg><use href="#i-eye"/></svg></button>
+              </div>
+              <input id="pinNew2" class="input" type="password" placeholder="Same PIN again" autocomplete="new-password" />
+            </div>
+            <span id="pinError" class="error-text" hidden></span>
+            <div class="pin-actions">
+              <span class="hint">Changing it disconnects anyone connected.</span>
+              <button id="pinCancel" class="btn btn-quiet btn-sm" type="button">Cancel</button>
+              <button class="btn btn-primary btn-sm" type="submit">Save PIN</button>
+            </div>
+          </form>
+        </div>
+
+        <h2 class="section-title">Settings</h2>
+        <div id="prefs" class="rows"></div>
+      </section>
+    </div>
+
+    <footer class="foot">
+      <button id="releaseBtn" class="btn btn-quiet btn-sm" type="button"><svg><use href="#i-x"/></svg>Release stuck keys</button>
+      <button id="filesBtn" class="btn btn-quiet btn-sm" type="button"><svg><use href="#i-folder"/></svg>Received files</button>
+      <button id="viewerBtn" class="btn btn-quiet btn-sm" type="button"><svg><use href="#i-monitor"/></svg>Control another PC</button>
+      <button id="logsBtn" class="btn btn-quiet btn-sm" type="button"><svg><use href="#i-doc"/></svg>Logs</button>
+    </footer>
+  </main>
+
+  <div id="qrPop" class="qr-pop panel" hidden role="dialog" aria-label="QR code">
+    <div class="qr-box"><svg id="qrSvg" viewBox="0 0 10 10" shape-rendering="crispEdges"></svg></div>
+    <div id="qrText" class="qr-text mono"></div>
+    <div class="qr-hint">Point your iPhone’s camera here.</div>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="ghost-mark" viewBox="0 0 64 64">
+        <path fill="#00ff41" d="M14 27.5C14 17.5 22 9.5 32 9.5S50 17.5 50 27.5V49c0 3.2-2.6 5.6-5.4 4.4-1.4-.6-2.6-1.4-4-1.4-1.9 0-3 2.8-5.4 2.8-2.2 0-2.8-2.8-5-2.8s-3.2 2.8-5.4 2.8c-2.3 0-3.4-2.8-5.4-2.8-1.5 0-2.5 1.2-3.5 1.4-1.1.2-1.9-.8-1.9-2V27.5z"/>
+        <rect x="23" y="22" width="6" height="11" rx="1.5" fill="#001a07"/><rect x="35" y="22" width="6" height="11" rx="1.5" fill="#001a07"/>
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.6A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.7 3.4M6.4 6.5C3.9 8.2 2.5 12 2.5 12S6 18.5 12 18.5c1.8 0 3.3-.5 4.6-1.3M3 3l18 18M9.9 10a2.8 2.8 0 0 0 4 4"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.5V11"/><path d="M7 6.3a7.5 7.5 0 1 0 10 0"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.9l10-6.4a1 1 0 0 0 0-1.7l-10-6.4A1 1 0 0 0 8 5.6z"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6A2 2 0 0 0 13.5 4h-7.5a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
+      <symbol id="i-qr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2M14 18v2M17 17h3v3h-3z" stroke-linecap="round"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.5 5.4 3.5 8.5s-1.1 5.9-3.5 8.5c-2.4-2.6-3.5-5.4-3.5-8.5s1.1-5.9 3.5-8.5z"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4.5l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-3.5v-6h-6v6H5.5A1.5 1.5 0 0 1 4 19z"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+      <symbol id="i-laptop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/></symbol>
+      <symbol id="i-tablet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 18h2"/></symbol>
+      <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M9 13h6M9 16.5h4"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+    </defs>
+  </svg>
+
+  <script src="../public/rain.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

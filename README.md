@@ -1,118 +1,138 @@
-# NeonJump — Free Remote Desktop
+# Ghost: free, private remote desktop
 
-![version](https://img.shields.io/badge/version-1.0.4-FF5F1F) ![license](https://img.shields.io/badge/license-MIT-00F0FF)
+![version](https://img.shields.io/badge/version-1.1.0-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
 
-Control your Windows PC from the NeonJump app on your iPhone or Android phone, from your Mac, or from any computer's web browser.
-Styled in **Neon Orange (`#FF5F1F`)** and **Cyan (`#00F0FF`)**, built with Electron, WebRTC and Capacitor.
+See and control your Windows PC from your iPhone, iPad, Android phone, Mac, or any computer's web browser, at home or away.
+Green-on-black "digital rain" look, and it works much like Jump Desktop: a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending.
+Built with Electron, WebRTC and Capacitor. Ghost was called **NeonJump** until version 1.0.4.
 
 ## Download
-Get the latest installers from the [**Releases page**](../../releases/latest):
+Get the latest files from the [**Releases page**](../../releases/latest):
 
 | Device | File |
 | --- | --- |
-| Windows PC | `NeonJump-Setup-<version>.exe` |
-| Mac (Apple chip: M1, M2, M3…) | `NeonJump-<version>-arm64.dmg` |
-| Mac (Intel) | `NeonJump-<version>.dmg` |
-| Linux | `neonjump-desktop_<version>_amd64.deb` or `NeonJump-<version>.AppImage` (see [Install (Linux)](#install-linux)) |
-| Android | `app-debug.apk` |
-| iPhone | Build it yourself with Xcode (see below) |
+| Windows PC (the computer you control) | `Ghost-Setup-<version>.exe` |
+| Mac (Apple chip: M1, M2, M3…) | `Ghost-<version>-arm64.dmg` |
+| Mac (Intel) | `Ghost-<version>.dmg` |
+| Linux | `ghost-desktop_<version>_amd64.deb` or `Ghost-<version>.AppImage` (see [Install (Linux)](#install-linux)) |
+| Android | `Ghost-<version>-Android.apk` |
+| iPhone and iPad | Nothing to download: open the PC's address in Safari and add it to the Home Screen (see [SETUP-GUIDE.md](SETUP-GUIDE.md)). An app built with Xcode is optional. |
+| Any computer, without installing | `Ghost-Viewer-<version>.html`: the viewer in a single file. Double-click it to open it in your browser. |
 
-- **Mac:** the app isn't signed by Apple (that needs a paid Apple developer certificate). If macOS won't open it, go to **System Settings → Privacy & Security** and click **Open Anyway**. If it says the app is damaged, run `xattr -cr /Applications/NeonJump.app` in Terminal and open it again.
-- **Android:** `app-debug.apk` is a test ("debug") build, signed with a temporary key because the project has no permanent Android signing key yet. A newer version may refuse to install over an older one: uninstall NeonJump first, then install the new file. A debug build can be inspected by anyone who connects the phone to a computer with USB debugging on, so don't let it remember your PIN on a phone other people can get at. Install steps are in [SETUP-GUIDE.md](SETUP-GUIDE.md).
+- **Mac:** the app isn't signed by Apple (that needs a paid Apple developer certificate). If macOS won't open it, go to **System Settings → Privacy & Security** and click **Open Anyway**. If it says the app is damaged, run `xattr -cr /Applications/Ghost.app` in Terminal and open it again. To control a Mac from elsewhere, allow Ghost under **Screen Recording** and **Accessibility** in the same settings. To control your PC *from* a Mac, you don't need this app: use the browser or the one-file viewer.
+- **Android:** the `.apk` is a test ("debug") build, signed with a temporary key because the project has no permanent Android signing key yet. A newer version may refuse to install over an older one: uninstall Ghost first, then install the new file. A debug build can be inspected by anyone who connects the phone to a computer with USB debugging on, so don't let it remember your PIN on a phone other people can get at.
 
 ## Install (Windows, 3 steps)
-1. Download and double-click `NeonJump-Setup-<version>.exe`. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the app isn't signed with a paid certificate).
-2. Open NeonJump, choose a **PIN of at least 6 characters**, and click **Start Sharing**.
-3. On a Mac or another computer, open the address NeonJump shows in a web browser (for example `http://192.168.1.20:3000`) and type the Machine ID and PIN. On a phone, use the NeonJump app instead (see [SETUP-GUIDE.md](SETUP-GUIDE.md)): a phone's web browser can only watch and tap, with no typing, scrolling, dragging or right-click.
+1. Download and double-click `Ghost-Setup-<version>.exe`. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the app isn't signed with a paid certificate). If NeonJump is on the PC, the installer replaces it and Ghost keeps its PC name and PIN.
+2. The first time Ghost opens, **name this PC** and choose a **PIN of at least 6 characters**. If Windows asks whether Ghost may use networks, click **Allow**.
+3. On your Mac, iPhone or other device, open the address Ghost shows (for example `http://192.168.1.20:3000`) in a web browser, click your PC and type the PIN.
 
 The full walkthrough, including iPhone, Android and away-from-home use, is in [SETUP-GUIDE.md](SETUP-GUIDE.md).
 
 ## Install (Linux)
 On Ubuntu or Debian, the `.deb` is the easier choice. Open a Terminal in the folder you downloaded it to and run:
 ```bash
-sudo apt install ./neonjump-desktop_<version>_amd64.deb
+sudo apt install ./ghost-desktop_<version>_amd64.deb
 ```
-Then open **NeonJump** from the app menu, or run `neonjump-desktop` in a Terminal. (A note at the end of the install about a download being "unsandboxed" is harmless.)
+Then open **Ghost** from the app menu, or run `ghost-desktop` in a Terminal. (A note at the end of the install about a download being "unsandboxed" is harmless.)
 
 To use the `.AppImage` instead, first install FUSE 2, which AppImages need: `sudo apt install libfuse2t64` on Ubuntu 24.04 and later, `sudo apt install libfuse2` on Ubuntu 22.04. Then run:
 ```bash
-chmod +x NeonJump-<version>.AppImage
-./NeonJump-<version>.AppImage
+chmod +x Ghost-<version>.AppImage
+./Ghost-<version>.AppImage
 ```
 
-**Ubuntu 24.04 and later:** NeonJump may close straight away, with "The SUID sandbox helper binary was found, but is not configured correctly" in the Terminal. Ubuntu 24.04 blocks the way Electron's security sandbox normally starts.
-- `.deb`: run these two lines once, and again after each NeonJump update, then open NeonJump again:
+**Ubuntu 24.04 and later:** Ghost may close straight away, with "The SUID sandbox helper binary was found, but is not configured correctly" in the Terminal. Ubuntu 24.04 blocks the way Electron's security sandbox normally starts.
+- `.deb`: run these two lines once, and again after each Ghost update, then open Ghost again:
   ```bash
-  sudo chown root:root /opt/NeonJump/chrome-sandbox
-  sudo chmod 4755 /opt/NeonJump/chrome-sandbox
+  sudo chown root:root /opt/Ghost/chrome-sandbox
+  sudo chmod 4755 /opt/Ghost/chrome-sandbox
   ```
-- `.AppImage`: start it with `./NeonJump-<version>.AppImage --no-sandbox`. This turns the sandbox off, so the `.deb` is the safer choice.
+- `.AppImage`: start it with `./Ghost-<version>.AppImage --no-sandbox`. This turns the sandbox off, so the `.deb` is the safer choice.
 
-To share (be controlled from) a Linux PC, it must be signed in to an X11 session, because NeonJump can only move the mouse and type through X11. On Ubuntu 24.04 and earlier, click the gear button on the sign-in screen and choose **Ubuntu on Xorg**. Ubuntu 25.10 and later (including Ubuntu 26.04 LTS) no longer offer an X11 session on the standard desktop, so there a Linux PC can still connect to other PCs but can't be controlled itself, unless it runs a desktop that still offers an X11 session.
+To share (be controlled from) a Linux PC, it must be signed in to an X11 session, because Ghost can only move the mouse and type through X11. On Ubuntu 24.04 and earlier, click the gear button on the sign-in screen and choose **Ubuntu on Xorg**. Ubuntu 25.10 and later (including Ubuntu 26.04 LTS) no longer offer an X11 session on the standard desktop, so there a Linux PC can't be controlled, unless it runs a desktop that still offers one. The PC's sound can only be shared from Windows.
 
 ## What's in this folder
 ```text
-NeonJump/
+Ghost/
 ├── .github/workflows/build-all.yml   # Builds every installer on GitHub automatically
 ├── .github/workflows/secret-scan.yml # Checks every push and pull request for keys or passwords
 ├── .github/dependabot.yml            # Suggests updates to the apps' parts once a week
 ├── README.md · SETUP-GUIDE.md · SECURITY.md · CHANGELOG.md · LICENSE · VERSION
-├── desktop/                          # The PC app (Windows .exe; also macOS .dmg, Linux)
+├── desktop/                          # The PC app (Windows; also macOS and Linux)
+│   ├── main.js                       #   the app: tray icon, windows, start at sign-in, keep awake
+│   ├── server.js                     #   web server and connection set-up, PIN check, lockouts, heartbeat
+│   ├── input.js                      #   moves the mouse and types on the PC (nut-js), lets go of stuck keys
+│   ├── settings.js · tailscale.js    #   settings (PIN stored hashed), Tailscale status and secure link
+│   ├── engine/                       #   hidden window that captures the screen and streams it
+│   ├── dashboard/                    #   the Ghost window you see on the PC
+│   ├── public/                       #   the viewer your devices open (the PC serves it)
+│   ├── build/                        #   icons, tray icons and installer pictures
+│   └── installer/ghost.nsi           #   the Windows installer (per-user, replaces NeonJump)
 ├── mobile/                           # The phone app (iPhone via Xcode, Android .apk)
-└── tools/make-icon.js                # Draws the app icon
+└── tools/                            # Build helpers (see below)
 ```
 
 ### File by file
 
 | File | What it does |
 | --- | --- |
-| `desktop/main.js` | The PC app's main program: opens the NeonJump window, captures the screen and starts sharing. |
-| `desktop/server.js` | The small built-in server that introduces your phone and PC to each other; the screen video then flows directly between them, encrypted. On a home-Wi-Fi address this introduction, including your Machine ID and PIN, is not encrypted (see [SECURITY.md](SECURITY.md)). |
-| `desktop/preload.js` | The safe bridge between the NeonJump window and your PC. |
-| `desktop/public/index.html` | The NeonJump screen you see on the PC, and the page a browser opens to connect. |
+| `desktop/main.js` | The PC app's main program: the tray icon, the Ghost window, starting at sign-in, keeping the PC awake, and passing mouse and keyboard to `input.js`. |
+| `desktop/server.js` | The small built-in server. It serves the viewer, checks the PIN, locks a device out after 5 wrong tries, and introduces the device and the PC to each other. The picture and controls then flow directly between them, encrypted. On a home-Wi-Fi address this introduction, including the PIN, is not encrypted (see [SECURITY.md](SECURITY.md)). |
+| `desktop/input.js` | Moves the mouse and presses keys on the PC, and lets go of anything held down if a device goes quiet. |
+| `desktop/settings.js` | Saves the PC name, the PIN (hashed, never as plain text) and the settings, and carries them over from NeonJump. |
+| `desktop/tailscale.js` | Finds this PC's Tailscale address, and turns on the optional `https://` secure link. |
+| `desktop/engine/` | A hidden window that captures the screen and sound and streams them over WebRTC. |
+| `desktop/dashboard/` | The Ghost window on the PC: sharing on or off, addresses to connect from, PIN, settings, who is connected. |
+| `desktop/public/` | The viewer: the computer list, connecting, the toolbar, touch and keyboard, clipboard and files. |
+| `desktop/installer/ghost.nsi` | The Windows installer: installs for the current user (no admin prompt), replaces NeonJump, adds shortcuts and an uninstaller. |
+| `desktop/build/` | The app icon (`icon.png`, `icon.ico`, `icon.svg`), tray icons and the installer's pictures. |
 | `desktop/package.json` · `package-lock.json` | The app's name, version, build settings and the exact list of parts it's built from. |
-| `desktop/installer/neonjump.nsi` | Optional hand-made Windows installer (`npm run build:win:nsis`, needs NSIS). The installer on the Releases page is built by electron-builder from `package.json` instead. |
-| `desktop/build/icon.png` · `icon.ico` | `icon.png` is the app icon on every system. `icon.ico` is used only by the optional .nsi installer. |
-| `mobile/www/index.html` | The phone app's screen: type the address, Machine ID and PIN, then control your PC. |
+| `mobile/www/index.html` | The phone app's screen: the one-file viewer (made by `tools/build-viewer.js`). |
 | `mobile/capacitor.config.json` · `package.json` | Settings that turn that page into an iPhone and Android app. |
 | `mobile/scripts/patch-ios.js` | Run once after adding iOS: lets the iPhone app reach your PC on your private network. |
-| `mobile/assets/logo.png` | The NeonJump icon. The phone setup steps turn it into the app icon and start screen. |
-| `tools/make-icon.js` | Draws the NeonJump icon (neon orange ring, cyan arrow) as a PNG. |
+| `mobile/assets/logo.png` | The ghost logo. The phone setup steps turn it into the app icon and start screen. |
+| `tools/build-viewer.js` | Makes the one-file viewer, `Ghost-Viewer-<version>.html`, and copies it into the phone app. |
+| `tools/build-installer.js` | Makes the Windows installer with NSIS. |
+| `tools/brand-exe.js` | Gives `Ghost.exe` its icon, name and version, without needing Windows. |
+| `tools/make-icons.js` · `brand.js` | Draw every icon and installer picture from the ghost artwork. |
 | `SETUP-GUIDE.md` | The full step-by-step setup, including iPhone, Android and away-from-home use. |
 | `SECURITY.md` · `CHANGELOG.md` · `LICENSE` · `VERSION` | Security notes, what changed in each version, the MIT licence, and the current version number. |
 | `.gitignore` · `.gitattributes` | Keep private and generated files out of GitHub, and keep line endings consistent. |
 
 ## How it works (in one paragraph)
-The NeonJump app on your PC **shares** the screen. Your phone, Mac or browser **connects** to it using three things: the PC's **address**, its **Machine ID**, and your **PIN**. The picture travels directly between the two devices, encrypted. The Machine ID and PIN are **not** encrypted on the home-Wi-Fi address (such as `192.168.1.20:3000`), so only use that address on a network you trust; the Tailscale address (starting with `100.`) keeps everything encrypted. To use it away from home, install the free **Tailscale** app on every device. Your devices can then reach each other wherever they are, privately, with no router changes.
+Ghost on your PC runs a small web server (port 3000) and shares the screen. Your phone, Mac or browser opens the PC's **address**, and you type your **PIN**. The two then set up a **direct, encrypted WebRTC connection**: the picture and sound go one way; mouse, keyboard, clipboard and files go the other. Nothing passes through anyone else's server. The PIN itself is **not** encrypted on the home-Wi-Fi address (such as `http://192.168.1.20:3000`), so only use that address on a network you trust; the Tailscale address (starting with `100.`) keeps everything encrypted. To use it away from home, install the free **Tailscale** app on every device: your devices can then reach each other wherever they are, privately, with no router changes.
 
 ## Features
-- Peer-to-peer WebRTC screen streaming, with the PC's sound on Windows
-- PIN login: 6+ characters, a 15-minute lockout after 5 wrong tries, and only the PC itself can share
-- Starts with Windows, shares automatically, keeps the PC awake while sharing, and lives in the system tray
-- Multi-monitor switching, quality and FPS controls, clipboard sending (in a web browser, the Send Clipboard button asks you to paste the text; text copied on the PC only reaches the NeonJump apps)
-- Phone: tap = click, hold then drag = drag, two-finger tap = right-click, two-finger swipe = scroll, sticky Ctrl/Alt/Shift, arrow keys, auto-reconnect
-- Mac: ⌘ Cmd works as Ctrl, so ⌘C and ⌘V copy and paste on the PC
-- Any computer's web browser can be the viewer: just open `http://<PC address>:3000` (on a phone, use the app: a phone's browser can only watch and tap)
+- **Computers list** with live status (Ready, In use, Paused, Offline), the last picture, favorites and search
+- **Fast picture**: H.264 when available, frames shown the moment they arrive, and Auto, Sharp, Smooth or Data saver quality
+- **Touch like Jump Desktop**: tap, double-tap, tap-and-drag, hold or two-finger tap to right-click, two-finger scroll with momentum, pinch to zoom, three-finger tap for the keyboard, and a Touch or Trackpad mode
+- **Keyboard**: physical keys are sent as keys (shortcuts work), Mac ⌘ shortcuts are translated for Windows, and on the iPhone a row of PC keys (Esc, Tab, Ctrl, Alt, Shift, Win, arrows, F-keys) with sticky and locked modifiers
+- **Clipboard** both ways, **send files** to the PC (they land in Downloads › Ghost), the PC's **sound** (Windows), and **multiple monitors**
+- **Stays connected**: reconnects by itself after Wi-Fi blips, sleep, or a paused share; heartbeats on both sides; the PC lets go of held keys and buttons if a device goes quiet
+- **Safety**: a PIN of 6+ characters stored hashed, a 15-minute lockout after 5 wrong tries (per device and overall), one device at a time, only the PC itself can turn sharing on, and a notification on the PC when a device connects
 
 > **Safety:** never "port-forward" port 3000 on your router. Use Tailscale to connect from outside your home.
 
 ## Build it yourself
-First get the files: click **Code → Download ZIP** on this page and unzip it (or use `git clone`). The commands below start in that folder.
+First get the files: click **Code → Download ZIP** on this page and unzip it (or use `git clone`). The commands below start in that folder. You need **Node.js** (the LTS version, from nodejs.org).
 
 ### Desktop (`cd desktop && npm install`)
-- **Windows installer:** `npm run build:win` → `dist/NeonJump-Setup-<version>.exe` (adds a desktop shortcut)
-- **macOS:** `npm run build:mac`
-- **Linux:** `npm run build:linux` (remote control needs an X11 session; on Ubuntu: `sudo apt install libxtst-dev libpng-dev`)
+- **Windows installer:** `npm run build:win` → `dist/Ghost-Setup-<version>.exe`. Needs NSIS 3 for the last step: on Windows from nsis.sourceforge.io (or `choco install nsis`), on a Mac `brew install makensis`, on Ubuntu `sudo apt install nsis`. It also works on a Mac or Linux PC.
+- **macOS:** `npm run build:mac` (then allow Ghost under System Settings › Privacy & Security › Screen Recording and Accessibility)
+- **Linux:** `npm run build:linux` (remote control needs an X11 session; on Ubuntu first run `sudo apt install libxtst-dev libpng-dev`)
+- **One-file viewer:** `npm run build:viewer` → `dist/Ghost-Viewer-<version>.html` (also copied into `mobile/www/`)
+- **Try it without installing:** `npm start`
 
-### iPhone (on a Mac with Xcode)
-You need **Xcode** (Mac App Store), **Node.js** (the LTS version, from nodejs.org) and **CocoaPods**: install Homebrew from brew.sh, then run `brew install cocoapods`. If you ran `ios:setup` before installing CocoaPods, delete the `mobile/ios` folder and run it again.
+### iPhone app (optional, on a Mac with Xcode)
+Safari's **Add to Home Screen** gives you Ghost on the iPhone with no Xcode at all (see [SETUP-GUIDE.md](SETUP-GUIDE.md)). To build the app instead, you need **Xcode** (Mac App Store), **Node.js** and **CocoaPods**: install Homebrew from brew.sh, then run `brew install cocoapods`. If you ran `ios:setup` before installing CocoaPods, delete the `mobile/ios` folder and run it again.
 ```bash
 cd mobile
 npm install
-npm run ios:setup      # creates the Xcode project, adds the icon, and allows it to reach your PC
+npm run ios:setup      # builds the viewer, creates the Xcode project, adds the icon, and lets it reach your PC
 npx cap open ios       # opens Xcode: pick your iPhone and press ▶
 ```
-Before you press ▶, open **Signing & Capabilities** in Xcode, choose your Apple ID under **Team**, and change **Bundle Identifier** to a name only you use, for example `com.yourname.neonjump`. Apple lets each app ID belong to only one account, so the built-in `com.neonjump.mobile` may already be taken. If NeonJump already installs fine with the built-in ID, you can leave it: a new ID installs as a separate app.
+Before you press ▶, open **Signing & Capabilities** in Xcode, choose your Apple ID under **Team**, and change **Bundle Identifier** to a name only you use, for example `com.yourname.ghost`. Apple lets each app ID belong to only one account, so the built-in `com.ghost.mobile` may already be taken.
 
 On iOS 16 and later, the first run also needs **Developer Mode** on the iPhone (Settings → Privacy & Security → Developer Mode). With a free Apple ID, the app has to be reinstalled from Xcode every 7 days.
 
@@ -122,23 +142,29 @@ You need **Node.js** and **Android Studio**. The build uses Java 17, and newer A
 cd mobile && npm install && npm run android:setup && npx cap open android
 ```
 
+### Icons
+`node tools/make-icons.js` redraws every icon and installer picture from `tools/brand.js`. It needs Google Chrome and the `playwright-core` package (see the top of the file).
+
 ## GitHub automatic builds
-Every push to `main` and every pull request builds all the installers.
+Every push to `main` and every pull request builds the Windows installer, both Mac apps, the Linux packages, the Android app and the one-file viewer, and checks that the iPhone app builds. The files are under each run on the **Actions** tab.
 
 To publish a new version:
-1. Raise the version number everywhere it appears: `VERSION`, `desktop/package.json` and `mobile/package.json` (run `npm version X.Y.Z --no-git-tag-version` in `desktop` and in `mobile`, so each `package-lock.json` updates too), the badge at the top of this README, `SETUP-GUIDE.md`, and the first line of `desktop/main.js` and `desktop/server.js`.
+1. Raise the version number everywhere it appears: `VERSION`, `desktop/package.json` and `mobile/package.json` (run `npm version X.Y.Z --no-git-tag-version` in `desktop` and in `mobile`, so each `package-lock.json` updates too), `VERSION` at the top of `desktop/public/js/core.js`, the badge at the top of this README, and the title of `SETUP-GUIDE.md`. Then run `node tools/build-viewer.js` (it stops if the version numbers don't match) and commit `mobile/www/index.html` too.
 2. Add an entry to `CHANGELOG.md` and commit.
-3. Push a tag with the same number, for example `git tag v1.0.5 && git push origin v1.0.5`. This publishes a GitHub Release with the installers attached. The release step stops if the tag doesn't match the version files.
+3. Push a tag with the same number, for example `git tag v1.1.1 && git push origin v1.1.1`. This publishes a GitHub Release with the installers attached. The release step stops if the tag doesn't match the version files.
 
 A secret scan (gitleaks) checks every push and pull request and flags any key or password it finds, so it can be removed and the key changed. It runs after the upload, so it can't stop the upload itself.
 
 Once a week, Dependabot (`.github/dependabot.yml`) checks the parts the desktop and phone apps are built from and may open pull requests with fixes and new minor versions, at most two at a time for each app. The phone app's Capacitor parts come together in one pull request. Nothing changes until you merge one. Big version jumps, such as a new Electron or Capacitor version, are left out on purpose: they need testing on real devices, so they are done by hand.
 
 ## Known limitations
-- **Older Electron:** the PC app is built on Electron 32, which stopped getting security fixes in early 2025, including fixes to the Chromium parts that handle the screen video. Moving to a current Electron needs testing on real Windows, Mac and Linux PCs, so it is planned for a later release. Until then, use NeonJump only on a network you trust or through Tailscale, never port-forward port 3000, and quit it when you don't need it.
+- **The Windows sign-in and lock screen, Ctrl+Alt+Del, and admin prompts** ("Do you want to allow this app to make changes?") can't be seen or controlled, and windows that run as administrator, such as Task Manager, don't respond to clicks or typing. Windows keeps these away from normal apps.
+- Ghost can't **wake a sleeping or switched-off PC**, or **change the PC's screen resolution**. It keeps the PC awake while sharing is on.
+- **One device at a time:** a second device takes over, and the first is told.
+- **Older Electron:** the PC app is built on Electron 32, which stopped getting security fixes in early 2025, including fixes to the Chromium parts that handle the screen video. Moving to a current Electron needs testing on real Windows, Mac and Linux PCs, so it is planned for a later release. Until then, use Ghost only on a network you trust or through Tailscale, never port-forward port 3000, and quit it when you don't need it.
 
 ## Security
-NeonJump gives full control of a PC, so please read [SECURITY.md](SECURITY.md). In short: use a strong PIN, never port-forward port 3000, and use Tailscale for remote access and on any Wi-Fi you don't fully trust (on the home-Wi-Fi address the PIN is sent unencrypted).
+Ghost gives full control of a PC, so please read [SECURITY.md](SECURITY.md). In short: use a strong PIN, never port-forward port 3000, and use Tailscale for remote access and on any Wi-Fi you don't fully trust (on the home-Wi-Fi address the PIN is sent unencrypted).
 
 ## License
-[MIT](LICENSE). Free to use, change and share, as long as the copyright notice stays.
+[MIT](LICENSE). Free to use, change and share, as long as the copyright notice stays. The GhostMono font is under the SIL Open Font License ([desktop/public/fonts/OFL.txt](desktop/public/fonts/OFL.txt)).

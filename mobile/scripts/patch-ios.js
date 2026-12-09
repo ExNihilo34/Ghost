@@ -1,5 +1,5 @@
 // Run once after `npx cap add ios`. Lets the iPhone app talk to your PC:
-//  - allows plain (non-https) connections, which NeonJump uses on your private network
+//  - allows plain (non-https) connections, which Ghost uses on your private network
 //  - explains the "Local Network" permission iOS asks for
 const fs = require('fs');
 const path = require('path');
@@ -11,7 +11,7 @@ if (!fs.existsSync(plist)) {
 let xml = fs.readFileSync(plist, 'utf8');
 const additions = {
   NSAppTransportSecurity: '<dict>\n\t\t<key>NSAllowsArbitraryLoads</key>\n\t\t<true/>\n\t</dict>',
-  NSLocalNetworkUsageDescription: '<string>NeonJump connects to your computer on your network so you can control it.</string>'
+  NSLocalNetworkUsageDescription: '<string>Ghost connects to your computer on your network so you can see and control it.</string>'
 };
 let changed = false;
 for (const [key, value] of Object.entries(additions)) {
@@ -21,4 +21,4 @@ for (const [key, value] of Object.entries(additions)) {
   changed = true;
 }
 if (changed) fs.writeFileSync(plist, xml);
-console.log(changed ? 'Info.plist updated for NeonJump.' : 'Info.plist already set up.');
+console.log(changed ? 'Info.plist updated for Ghost.' : 'Info.plist already set up.');

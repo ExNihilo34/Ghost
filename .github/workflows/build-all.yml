@@ -1,4 +1,4 @@
-name: Build NeonJump (Win, Mac, Linux, Android, iOS)
+name: Build Ghost (Windows, Mac, Linux, Android, iOS)
 
 on:
   push:
@@ -50,6 +50,14 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: sudo apt-get update && sudo apt-get install -y libxtst-dev libpng-dev
 
+      # The Windows installer is made with NSIS (desktop/installer/ghost.nsi).
+      - name: Install NSIS
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          if (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") { Write-Host "NSIS is already installed" }
+          else { choco install nsis -y --no-progress }
+
       - name: Install desktop dependencies
         working-directory: desktop
         run: npm ci
@@ -61,8 +69,34 @@ jobs:
       - name: Upload ${{ matrix.name }} artifact
         uses: actions/upload-artifact@v7
         with:
-          name: NeonJump-${{ matrix.name }}
+          name: Ghost-${{ matrix.name }}
           path: ${{ matrix.artifacts }}
+          if-no-files-found: error
+
+  # The viewer in a single HTML file: works when opened straight from a Mac or PC.
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the one-file viewer
+        run: node tools/build-viewer.js
+      - name: Check the phone app has the current viewer
+        run: |
+          if ! git diff --quiet -- mobile/www/index.html; then
+            echo "::error::mobile/www/index.html is out of date. Run node tools/build-viewer.js and commit it."
+            exit 1
+          fi
+      - name: Upload the viewer
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ghost-Viewer
+          path: desktop/dist/Ghost-Viewer-*.html
+          if-no-files-found: error
 
   android:
     runs-on: ubuntu-latest
@@ -77,21 +111,22 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Install & sync Capacitor Android
+      - name: Install & set up Capacitor Android
         working-directory: mobile
         run: |
           npm ci
-          npx cap add android
-          npm run assets -- --android
-          npx cap sync android
+          npm run android:setup
       - name: Build Android APK
         working-directory: mobile/android
         run: ./gradlew assembleDebug
+      - name: Name the APK after the version
+        run: cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "Ghost-$(node -p "require('./mobile/package.json').version")-Android.apk"
       - name: Upload Android APK
         uses: actions/upload-artifact@v7
         with:
-          name: NeonJump-Android-APK
-          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: Ghost-Android-APK
+          path: Ghost-*-Android.apk
+          if-no-files-found: error
 
   ios:
     runs-on: macos-latest
@@ -102,22 +137,24 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Install & sync Capacitor iOS
+      - name: Install & set up Capacitor iOS
         working-directory: mobile
         run: |
           npm ci
-          npx cap add ios
-          npm run assets -- --ios
-          node scripts/patch-ios.js
-          npx cap sync ios
+          npm run ios:setup
       - name: Verify Unsigned iOS Build
         working-directory: mobile
         run: |
-          xcodebuild -workspace ios/App/App.xcworkspace             -scheme App             -configuration Release             -sdk iphoneos             CODE_SIGNING_ALLOWED=NO             build
+          xcodebuild -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            build
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ desktop, android ]
+    needs: [ desktop, android, viewer ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -142,4 +179,5 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
+          name: Ghost ${{ github.ref_name }}
           files: release-assets/*

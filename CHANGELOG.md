@@ -1,8 +1,40 @@
 # Changelog
 
-All notable changes to NeonJump. Versions follow MAJOR.MINOR.FIX.
+All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
-## Unreleased
+## 1.1.0 (2026-12-08)
+NeonJump is now **Ghost**: a new name, a new green-on-black "digital rain" look, and it works much like Jump Desktop. The PC app, the viewer and the phone apps were rebuilt from the ground up. Installing Ghost on a PC replaces NeonJump and keeps its PC name and PIN.
+
+### New
+- A list of your computers, each with a live status (Ready, In use, Paused, Offline) and a picture of its screen from last time, with favorites and search.
+- A clear "Connecting" screen that shows each step. If something fails, it says why in plain words, with **Try again** and **Edit computer** buttons.
+- Touch gestures like Jump Desktop: tap, double-tap, tap-and-drag, hold or two-finger tap to right-click, two-finger scroll that keeps gliding, pinch to zoom, three-finger tap for the keyboard, and a Touch or Trackpad mode.
+- A toolbar that tucks away: keyboard, mouse mode, Windows shortcuts, clipboard, send files (they land in Downloads › Ghost), picture quality and sound, monitors, full screen and disconnect.
+- On phones, a row of PC keys (Esc, Tab, Ctrl, Alt, Shift, Win, arrows, F1 to F12) with sticky and locked Ctrl, Alt and Shift. Mac shortcuts (⌘C, ⌘V, ⌘Z, ⌘← and ⌘→, ⌥⌫ and more) are translated for Windows.
+- Reconnects by itself after Wi-Fi drops or sleep. If sharing is paused on the PC, your device waits and picks up again as soon as it's resumed.
+- A new Ghost window on the PC: two-step setup, a big status panel, who's connected (with a Disconnect button), addresses with Copy and QR code, Tailscale help with an optional `https://` secure link, and settings.
+- The viewer as a single file (`Ghost-Viewer-<version>.html`) that works when opened straight from a Mac or PC, with no address to remember. It's also what the phone apps run.
+- New Windows installer: per-user (no admin prompt), black and green, replaces NeonJump, and starts Ghost again when it's done.
+
+### Fixed
+- The iPhone viewer had no pinch zoom and only basic touch, some taps didn't register, and double-taps didn't count as double-clicks on Windows.
+- Fast mouse movement could pile up and make the PC lag behind your hand, and a late movement could nudge the pointer right after a click. Late movements are now skipped.
+- The picture started blurry and was capped at 4 Mbps. It now starts sharp and can go higher. Sound no longer waits for the picture, which cut delay.
+- Sideways scrolling didn't work.
+- Letters typed on a phone were sent as text, so shortcuts like Ctrl+C didn't work. They're now sent as real keys.
+- The PIN was saved on the PC in plain text. It's now stored as a salted hash, and NeonJump's copy is deleted.
+- The PC hid its real network addresses from the connection set-up (a Chrome privacy feature), which made connections over Tailscale unreliable.
+- A short network hiccup wasn't noticed, so the picture could freeze instead of reconnecting. Both sides now check on each other, and the PC lets go of held keys and buttons if a device goes quiet.
+- Mac: clicking Ghost in the Dock after closing its window opens it again, and **Start Ghost when you sign in** works on a Mac too.
+
+### Changed
+- The "Machine ID" is gone: the address and PIN are enough. Devices still on the old NeonJump page are told to reload it.
+- The phone apps are new apps (`com.ghost.mobile`), with the ghost icon and a black start screen.
+- `npm run build:win` now makes the Ghost installer in one step on Windows, Mac or Linux (it needs NSIS). The Android app is named `Ghost-<version>-Android.apk`, and the one-file viewer is built and published with every release.
+
+## After 1.0.4 (NeonJump, never released on its own)
+These changes were made to NeonJump on GitHub after 1.0.4. Ghost 1.1.0 replaces that code: it includes these fixes, or does the same in its own way, except where Ghost works differently (for example, it has no Machine ID).
+
 ### Fixed
 - The PC's connection service no longer stops when a device sends it a broken message.
 - If another program is already using port 3000, NeonJump now says so and closes, instead of getting stuck at start-up or opening that program's page.

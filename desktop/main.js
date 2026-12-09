@@ -1,464 +1,710 @@
-// NeonJump 1.0.4 — desktop app (Electron main process).
+// Ghost: desktop app (Electron main process).
+//
+// Three parts work together:
+//   • the server (server.js) serves the viewer and checks PINs;
+//   • the engine (engine/), a hidden window, streams the screen over WebRTC;
+//   • the dashboard (dashboard/) is the window you see on the PC.
+'use strict';
+
 const {
   app, BrowserWindow, desktopCapturer, session, ipcMain, screen, clipboard,
-  Tray, Menu, nativeImage, powerSaveBlocker, shell, powerMonitor, dialog
+  Tray, Menu, nativeImage, powerSaveBlocker, shell, powerMonitor, Notification
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
-const { mouse, keyboard, Point, Button, Key } = require('@nut-tree-fork/nut-js');
 const { startServer } = require('./server');
+const { createInput } = require('./input');
+const { createStore, MIN_PIN_LENGTH } = require('./settings');
+const tailscale = require('./tailscale');
 
-const PORT = Number(process.env.NEONJUMP_PORT) || 3000;
+const APP_ID = 'com.ghost.desktop';
+const PORT = Number(process.env.GHOST_PORT) || 3000;
 const START_HIDDEN = process.argv.includes('--hidden');
+const VERSION = app.getVersion();
+const IS_WIN = process.platform === 'win32';
 
-mouse.config.autoDelayMs = 0;
-keyboard.config.autoDelayMs = 0;
+// Show this PC's real network addresses to WebRTC instead of private "*.local"
+// names. Those names can't be looked up over Tailscale, which made connections
+// from away from home unreliable.
+app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
+// Keep streaming at full speed while the dashboard is closed or minimised.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
 
-// ---------- Single instance ----------
+if (IS_WIN) app.setAppUserModelId(APP_ID);
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   return;
 }
 
-// ---------- Settings (saved in the user's AppData folder) ----------
-const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-const DEFAULT_SETTINGS = {
-  machineId: (os.hostname() || 'my-pc').toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 32),
-  pin: '',
-  autoHost: true,
-  startWithWindows: process.platform === 'win32' // a Mac/Linux copy is usually just a viewer
-};
-let settings = { ...DEFAULT_SETTINGS };
-
-function loadSettings() {
+// ---------- Log file (helps when something goes wrong) ----------
+const logDir = () => path.join(app.getPath('userData'), 'logs');
+function log(msg) {
+  const line = `${new Date().toISOString()} ${msg}`;
+  console.log(line);
   try {
-    settings = { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) };
-  } catch { settings = { ...DEFAULT_SETTINGS }; }
+    const file = path.join(logDir(), 'ghost.log');
+    fs.mkdirSync(logDir(), { recursive: true });
+    try { if (fs.statSync(file).size > 2 * 1024 * 1024) fs.renameSync(file, path.join(logDir(), 'ghost.old.log')); } catch { /* new file */ }
+    fs.appendFileSync(file, `${line}\n`);
+  } catch { /* logging must never break the app */ }
 }
+process.on('uncaughtException', (err) => log(`Uncaught: ${err && err.stack}`));
+process.on('unhandledRejection', (err) => log(`Unhandled: ${err && (err.stack || err)}`));
 
-function saveSettings(patch) {
-  const allowed = ['machineId', 'pin', 'autoHost', 'startWithWindows'];
-  for (const k of allowed) if (k in patch) settings[k] = patch[k];
-  settings.machineId = String(settings.machineId || '').trim().slice(0, 64);
-  settings.pin = String(settings.pin || '').trim().slice(0, 64);
-  settings.autoHost = !!settings.autoHost;
-  settings.startWithWindows = !!settings.startWithWindows;
-  try {
-    fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-    fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
-  } catch (err) { console.error('Could not save settings:', err.message); }
-  applyLoginItem();
-  return settings;
-}
-
-function applyLoginItem() {
-  if (process.platform !== 'win32' && process.platform !== 'darwin') return;
-  if (!app.isPackaged) return; // don't register the dev copy
-  app.setLoginItemSettings({ openAtLogin: settings.startWithWindows, args: ['--hidden'] });
-}
-
-// ---------- Window, tray, keep-awake ----------
-let mainWin = null;
-let tray = null;
-let quitting = false;
-let serverReady = false; // the window only ever loads NeonJump's own page
-let hosting = false;
-let keepAwakeId = null;
-let activeDisplayId = null;
-let lastClipboardText = '';
+// ---------- State ----------
+const store = createStore({ app, log });
 const hostToken = crypto.randomBytes(24).toString('hex');
+let serverHandle = null;
+let serverError = null;
+let tray = null;
+let dashWin = null;
+let engineWin = null;
+let viewerWin = null;
+let quitting = false;
+let wantSharing = false;       // the user wants this PC shared
+let sharing = false;           // the engine is connected and ready
+let liveSession = null;        // { sessionId, device, since, stats }
+let pcLocked = false;
+let activeDisplayId = null;
+let keepAwakeId = null;
+let screenAwakeId = null;
+let tsState = { installed: false };
+let tsJob = null;              // secure-link progress shown in the dashboard
+let firstCloseHintShown = false;
+let started = false;            // start-up finished
 
-const iconPath = () => path.join(__dirname, 'build', 'icon.png');
+const asset = (...p) => path.join(__dirname, ...p);
+const iconPath = () => asset('build', 'icon.png');
 
-function showWindow() {
-  if (!serverReady) return;
-  if (!mainWin || mainWin.isDestroyed()) return createWindow(true);
-  mainWin.show();
-  mainWin.focus();
+// ---------- Input ----------
+let lastClipboardText = '';
+function writeClipboard(text) {
+  if (typeof text !== 'string' || text.length > 1_000_000) return;
+  lastClipboardText = text;
+  clipboard.writeText(text);
 }
+const input = createInput({
+  screen,
+  getActiveDisplay,
+  setClipboard: writeClipboard,
+  onCopyShortcut: () => fastPollClipboard(),
+  log
+});
 
-function createTray() {
-  if (tray) return;
-  let img = nativeImage.createFromPath(iconPath());
-  if (!img.isEmpty()) img = img.resize({ width: 16, height: 16 });
-  tray = new Tray(img);
-  tray.setToolTip('NeonJump');
-  tray.on('click', showWindow);
-  updateTrayMenu();
-}
-
-function updateTrayMenu() {
-  if (!tray) return;
-  tray.setToolTip(hosting ? 'NeonJump — sharing this PC' : 'NeonJump');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: hosting ? 'Sharing this PC' : 'Not sharing', enabled: false },
-    { label: 'Open NeonJump', click: showWindow },
-    { label: 'Release stuck keys and mouse', click: () => queueInput(releaseAll) },
-    { type: 'separator' },
-    { label: 'Quit NeonJump', click: () => { quitting = true; app.quit(); } }
-  ]));
-}
-
-function setHosting(on) {
-  hosting = !!on;
-  if (hosting && keepAwakeId === null) {
-    keepAwakeId = powerSaveBlocker.start('prevent-app-suspension'); // PC won't go to sleep
-  } else if (!hosting && keepAwakeId !== null) {
-    powerSaveBlocker.stop(keepAwakeId);
-    keepAwakeId = null;
+// Safety net: if anything is held down and the remote device has gone quiet for
+// 4 seconds (it slept, lost its connection, or its tab closed), let go of
+// everything so this PC never stays stuck with a key or button pressed.
+setInterval(() => {
+  if (input.holding() && input.quietFor() > 4000) {
+    log('Remote device went quiet: releasing held keys and buttons');
+    input.releaseAll();
   }
-  updateTrayMenu();
-}
-
-function createWindow(show = true) {
-  mainWin = new BrowserWindow({
-    width: 1200,
-    height: 780,
-    show,
-    backgroundColor: '#070b12',
-    icon: iconPath(),
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      backgroundThrottling: false // keep sharing smoothly while minimised to the tray
-    }
-  });
-
-  // 127.0.0.1, not localhost: the window may try IPv6 (::1) first for localhost,
-  // where another program could be listening; NeonJump's server is on IPv4.
-  mainWin.loadURL(`http://127.0.0.1:${PORT}/`);
-
-  // Never let the app window wander off to other websites.
-  mainWin.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  mainWin.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(`http://127.0.0.1:${PORT}/`)) e.preventDefault();
-  });
-
-  // Closing the window keeps NeonJump running in the tray so the PC stays reachable.
-  mainWin.on('close', (e) => {
-    if (!quitting) {
-      e.preventDefault();
-      mainWin.hide();
-    }
-  });
-}
-
-function startClipboardWatch() {
-  lastClipboardText = clipboard.readText();
-  setInterval(() => {
-    if (!mainWin || mainWin.isDestroyed()) return;
-    const current = clipboard.readText();
-    if (current && current !== lastClipboardText) {
-      lastClipboardText = current;
-      mainWin.webContents.send('host-clipboard', current);
-    }
-  }, 800);
-}
+}, 1000);
 
 // ---------- Displays ----------
-async function getDisplayList() {
-  const displays = screen.getAllDisplays();
-  const sources = await desktopCapturer.getSources({ types: ['screen'] });
-  return displays.map((d, idx) => {
-    const matched = sources.find((s) => s.display_id === String(d.id)) || sources[idx];
-    return {
-      id: String(d.id),
-      sourceId: matched ? matched.id : null,
-      label: d.label || `Display ${idx + 1} (${d.bounds.width}x${d.bounds.height})`,
-      bounds: d.bounds
-    };
-  });
-}
-
 function getActiveDisplay() {
   const displays = screen.getAllDisplays();
   return displays.find((d) => String(d.id) === activeDisplayId) || screen.getPrimaryDisplay();
 }
 
+async function getDisplayList() {
+  const displays = screen.getAllDisplays();
+  const primaryId = screen.getPrimaryDisplay().id;
+  let sources = [];
+  try { sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); } catch { /* none */ }
+  return displays.map((d, idx) => {
+    const matched = sources.find((s) => s.display_id === String(d.id)) || sources[idx];
+    const w = Math.round(d.bounds.width * d.scaleFactor);
+    const h = Math.round(d.bounds.height * d.scaleFactor);
+    return {
+      id: String(d.id),
+      sourceId: matched ? matched.id : null,
+      label: d.label || `Display ${idx + 1}`,
+      primary: d.id === primaryId,
+      bounds: d.bounds,
+      pixels: { width: w, height: h },
+      index: idx + 1
+    };
+  });
+}
+
+// ---------- Addresses to connect to ----------
 function localAddresses() {
   const out = [];
   for (const [name, list] of Object.entries(os.networkInterfaces())) {
     for (const a of list || []) {
-      if (a.family !== 'IPv4' || a.internal) continue;
-      const tailscale = a.address.startsWith('100.') || /tailscale/i.test(name);
-      out.push({ address: `${a.address}:${PORT}`, kind: tailscale ? 'tailscale' : 'home' });
+      if (a.family !== 'IPv4' && a.family !== 4) continue;
+      if (a.internal || a.address.startsWith('169.254.')) continue;
+      const ts = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address) || /tailscale/i.test(name);
+      if (!ts && /vethernet|virtualbox|vmware|docker|wsl|hyper-v/i.test(name)) continue;
+      out.push({ kind: ts ? 'tailscale' : 'home', host: a.address, port: PORT, url: `http://${a.address}:${PORT}` });
     }
   }
-  return out.sort((a, b) => (a.kind === 'tailscale' ? -1 : 1) - (b.kind === 'tailscale' ? -1 : 1));
+  out.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'tailscale' ? -1 : 1));
+  return out;
 }
 
-// ---------- Remote input ----------
-const BUTTON_MAP = { 0: Button.LEFT, 1: Button.MIDDLE, 2: Button.RIGHT };
-const SPECIAL_KEYS = {
-  Enter: Key.Enter, Backspace: Key.Backspace, Tab: Key.Tab, Escape: Key.Escape,
-  ' ': Key.Space, ArrowUp: Key.Up, ArrowDown: Key.Down, ArrowLeft: Key.Left,
-  ArrowRight: Key.Right, Shift: Key.LeftShift, Control: Key.LeftControl,
-  Alt: Key.LeftAlt, AltGraph: Key.RightAlt, Meta: Key.LeftSuper, OS: Key.LeftSuper,
-  Delete: Key.Delete, Insert: Key.Insert, Home: Key.Home, End: Key.End,
-  PageUp: Key.PageUp, PageDown: Key.PageDown, CapsLock: Key.CapsLock,
-  PrintScreen: Key.Print, ContextMenu: Key.Menu
-};
-for (let i = 1; i <= 12; i++) SPECIAL_KEYS[`F${i}`] = Key[`F${i}`];
-for (const k of Object.keys(SPECIAL_KEYS)) if (SPECIAL_KEYS[k] === undefined) delete SPECIAL_KEYS[k];
-
-const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'OS']);
-const heldKeys = new Set();     // keys currently held down by the remote viewer
-const heldButtons = new Set();
-const lastPressAt = {};
-const ignoredPress = new Set();
-
-// A plain character typed while Ctrl/Alt/Win is held must be sent as a real key,
-// otherwise shortcuts like Ctrl+C don't work.
-function keyForChar(ch) {
-  if (/^[a-z]$/i.test(ch)) return Key[ch.toUpperCase()];
-  if (/^[0-9]$/.test(ch)) return Key[`Num${ch}`];
-  return undefined;
-}
-
-function shortcutModifierHeld() {
-  return ['Control', 'Alt', 'Meta', 'OS'].some((m) => heldKeys.has(m));
-}
-
-async function releaseAll() {
-  for (const k of [...heldKeys]) {
-    const key = SPECIAL_KEYS[k] ?? keyForChar(k);
-    heldKeys.delete(k);
-    if (key !== undefined) { try { await keyboard.releaseKey(key); } catch {} }
-  }
-  for (const b of [...heldButtons]) {
-    heldButtons.delete(b);
-    try { await mouse.releaseButton(BUTTON_MAP[b]); } catch {}
-  }
-}
-
-function toScreenPoint(nx, ny) {
-  const { x: ox, y: oy, width, height } = getActiveDisplay().bounds;
-  const dip = {
-    x: Math.round(ox + Math.max(0, Math.min(1, nx)) * (width - 1)),
-    y: Math.round(oy + Math.max(0, Math.min(1, ny)) * (height - 1))
+// ---------- State shared with the dashboard and tray ----------
+function stateSnapshot() {
+  const s = store.settings;
+  return {
+    version: VERSION,
+    platform: process.platform,
+    port: PORT,
+    name: s.machineName,
+    hasPin: store.hasPin(),
+    minPin: MIN_PIN_LENGTH,
+    prefs: {
+      autoShare: s.autoShare, startAtLogin: s.startAtLogin, keepAwake: s.keepAwake,
+      shareSound: s.shareSound, clipboardSync: s.clipboardSync, notifyOnConnect: s.notifyOnConnect
+    },
+    serverError,
+    wantSharing,
+    sharing,
+    pcLocked,
+    session: liveSession ? { device: liveSession.device, since: liveSession.since, stats: liveSession.stats || null } : null,
+    addresses: localAddresses(),
+    tailscale: { ...tsState, job: tsJob }
   };
-  // Windows display scaling (125%, 150%...): convert to real pixels.
-  if (process.platform === 'win32' && typeof screen.dipToScreenPoint === 'function') {
-    return screen.dipToScreenPoint(dip);
-  }
-  return dip;
 }
 
-let scrollRemainder = 0;
-async function scroll(deltaY) {
-  const d = Number(deltaY) || 0;
-  if (!d) return;
-  if (process.platform === 'linux') {
-    // X11 scrolls one notch per unit; browsers report ~100px per notch.
-    scrollRemainder += d / 100;
-    const notches = Math.trunc(scrollRemainder);
-    if (!notches) return;
-    scrollRemainder -= notches;
-    if (notches > 0) await mouse.scrollDown(Math.min(notches, 10));
-    else await mouse.scrollUp(Math.min(-notches, 10));
+let stateTimer = null;
+function pushState() {
+  clearTimeout(stateTimer);
+  stateTimer = setTimeout(() => {
+    if (dashWin && !dashWin.isDestroyed()) dashWin.webContents.send('state', stateSnapshot());
+    updateTray();
+  }, 30);
+}
+
+function engineConfig() {
+  const s = store.settings;
+  return {
+    token: hostToken,
+    port: PORT,
+    sharing: wantSharing && !serverError && store.hasPin(),
+    shareSound: IS_WIN && s.shareSound,
+    clipboardSync: s.clipboardSync,
+    version: VERSION,
+    name: s.machineName,
+    platform: process.platform
+  };
+}
+function pushEngineConfig() {
+  if (engineWin && !engineWin.isDestroyed()) engineWin.webContents.send('host:config', engineConfig());
+}
+
+function setWantSharing(on) {
+  wantSharing = !!on && store.hasPin() && !serverError;
+  pushEngineConfig();
+  applyKeepAwake();
+  pushState();
+}
+
+// ---------- Keep-awake ----------
+function applyKeepAwake() {
+  const s = store.settings;
+  const wantSystem = wantSharing && s.keepAwake;
+  if (wantSystem && keepAwakeId === null) keepAwakeId = powerSaveBlocker.start('prevent-app-suspension');
+  if (!wantSystem && keepAwakeId !== null) { powerSaveBlocker.stop(keepAwakeId); keepAwakeId = null; }
+  // While someone is connected, keep the screen on too, so the picture never freezes.
+  const wantScreen = !!liveSession;
+  if (wantScreen && screenAwakeId === null) screenAwakeId = powerSaveBlocker.start('prevent-display-sleep');
+  if (!wantScreen && screenAwakeId !== null) { powerSaveBlocker.stop(screenAwakeId); screenAwakeId = null; }
+}
+
+// ---------- Clipboard: this PC → the viewer ----------
+let clipTimer = null;
+let fastClipUntil = 0;
+function pollClipboard() {
+  if (!liveSession || !store.settings.clipboardSync) return;
+  let current = '';
+  try { current = clipboard.readText(); } catch { return; }
+  if (current && current !== lastClipboardText && current.length <= 1_000_000) {
+    lastClipboardText = current;
+    if (engineWin && !engineWin.isDestroyed()) engineWin.webContents.send('host:clipboard', current);
+  }
+}
+function startClipboardWatch() {
+  try { lastClipboardText = clipboard.readText(); } catch { /* ignore */ }
+  clearInterval(clipTimer);
+  clipTimer = setInterval(() => {
+    if (Date.now() > fastClipUntil) pollClipboard();
+  }, 500);
+}
+// Right after Ctrl+C reaches this PC, check quickly so the copy shows up on the viewer at once.
+function fastPollClipboard() {
+  fastClipUntil = Date.now() + 1500;
+  let n = 0;
+  const tick = () => {
+    pollClipboard();
+    if (++n < 25 && Date.now() < fastClipUntil) setTimeout(tick, 60);
+  };
+  setTimeout(tick, 40);
+}
+
+// ---------- Files sent from a viewer ----------
+const incoming = new Map();     // id -> { stream, path, name, size, received }
+function safeFileName(name) {
+  let n = path.basename(String(name || 'file')).replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').replace(/^[. ]+|[. ]+$/g, '').slice(0, 120);
+  if (!n || /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(n)) n = `file-${Date.now()}`;
+  return n;
+}
+function uniquePath(dir, name) {
+  const ext = path.extname(name);
+  const base = name.slice(0, name.length - ext.length);
+  let candidate = path.join(dir, name);
+  for (let i = 2; fs.existsSync(candidate) && i < 1000; i++) candidate = path.join(dir, `${base} (${i})${ext}`);
+  return candidate;
+}
+function handleFileOp(op) {
+  if (!op || typeof op !== 'object') return { ok: false };
+  if (!liveSession) return { ok: false, error: 'No session' };
+  if (op.op === 'start') {
+    const size = Number(op.size) || 0;
+    if (size > 8 * 1024 * 1024 * 1024) return { ok: false, error: 'Files up to 8 GB can be sent.' };
+    const dir = path.join(app.getPath('downloads'), 'Ghost');
+    fs.mkdirSync(dir, { recursive: true });
+    const target = uniquePath(dir, safeFileName(op.name));
+    const stream = fs.createWriteStream(target);
+    stream.on('error', (err) => log(`File write error: ${err.message}`));
+    incoming.set(String(op.id), { stream, path: target, name: path.basename(target), size, received: 0 });
+    return { ok: true, savedAs: path.basename(target) };
+  }
+  const job = incoming.get(String(op.id));
+  if (!job) return { ok: false, error: 'Unknown transfer' };
+  if (op.op === 'chunk') {
+    if (op.data instanceof Uint8Array || Buffer.isBuffer(op.data)) {
+      job.received += op.data.length;
+      job.stream.write(Buffer.from(op.data));
+    }
+    return { ok: true };
+  }
+  if (op.op === 'end') {
+    incoming.delete(String(op.id));
+    job.stream.end();
+    log(`Received file ${job.name} (${job.received} bytes)`);
+    notify(`Received ${job.name}`, `Saved in Downloads › Ghost${liveSession ? `, from ${liveSession.device.name}` : ''}.`, () => shell.showItemInFolder(job.path));
+    return { ok: true, savedAs: job.name, folder: 'Downloads › Ghost' };
+  }
+  if (op.op === 'abort') {
+    incoming.delete(String(op.id));
+    job.stream.destroy();
+    fs.rm(job.path, { force: true }, () => {});
+    return { ok: true };
+  }
+  return { ok: false };
+}
+function abortAllFiles() {
+  for (const id of [...incoming.keys()]) handleFileOp({ op: 'abort', id });
+}
+
+// ---------- Notifications ----------
+function notify(title, body, onClick) {
+  try {
+    if (!Notification.isSupported()) return;
+    const n = new Notification({ title, body, icon: iconPath(), silent: false });
+    n.on('click', onClick || showDashboard);
+    n.show();
+  } catch (err) { log(`Notification failed: ${err.message}`); }
+}
+
+// Toasts on Windows need the Start-menu shortcut to carry Ghost's app id.
+function tagStartMenuShortcut() {
+  if (!IS_WIN || !app.isPackaged) return;
+  const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Ghost', 'Ghost.lnk');
+  try {
+    if (!fs.existsSync(lnk)) return;
+    const current = shell.readShortcutLink(lnk);
+    if (current.appUserModelId === APP_ID) return;
+    shell.writeShortcutLink(lnk, 'update', { appUserModelId: APP_ID });
+  } catch (err) { log(`Could not tag shortcut: ${err.message}`); }
+}
+
+// ---------- Server events ----------
+function onServerEvent(evt) {
+  if (evt.type === 'viewer-joined') {
+    liveSession = { sessionId: evt.sessionId, device: evt.device, since: Date.now(), stats: null };
+    log(`Connected: ${evt.device.name} ${evt.device.browser || ''} from ${evt.device.address}`);
+    if (store.settings.notifyOnConnect) {
+      notify(`${evt.device.name} connected`, `${evt.device.name} can now see and control this PC. Open Ghost to disconnect it.`);
+    }
+    startClipboardWatch();
+  } else if (evt.type === 'viewer-left') {
+    if (liveSession && liveSession.sessionId === evt.sessionId) {
+      log(`Disconnected: ${liveSession.device.name}`);
+      liveSession = null;
+      input.releaseAll();
+      abortAllFiles();
+    }
+  }
+  applyKeepAwake();
+  pushState();
+}
+
+// ---------- Windows ----------
+function lockDownContents(win, allowedPrefix) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!allowedPrefix || !url.startsWith(allowedPrefix)) e.preventDefault();
+  });
+}
+
+function createEngine() {
+  engineWin = new BrowserWindow({
+    show: false,
+    width: 320,
+    height: 240,
+    skipTaskbar: true,
+    webPreferences: {
+      preload: asset('engine', 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      backgroundThrottling: false
+    }
+  });
+  lockDownContents(engineWin, null);
+  engineWin.loadFile(asset('engine', 'engine.html'));
+  engineWin.webContents.on('render-process-gone', (_e, details) => {
+    log(`Streaming engine stopped (${details.reason}); restarting`);
+    sharing = false;
+    pushState();
+    setTimeout(() => {
+      if (quitting) return;
+      try { engineWin.destroy(); } catch { /* ignore */ }
+      createEngine();
+    }, 1500);
+  });
+  engineWin.on('closed', () => { engineWin = null; });
+}
+
+function showDashboard() {
+  if (dashWin && !dashWin.isDestroyed()) {
+    if (dashWin.isMinimized()) dashWin.restore();
+    dashWin.show();
+    dashWin.focus();
     return;
   }
-  if (process.platform === 'win32') {
-    // Windows: 120 units = one wheel notch. Many apps ignore anything smaller, so
-    // add up small trackpad steps and only send whole notches.
-    scrollRemainder += d * 1.2;
-    const notches = Math.trunc(scrollRemainder / 120);
-    if (!notches) return;
-    scrollRemainder -= notches * 120;
-    const units = Math.min(Math.abs(notches), 10) * 120;
-    if (notches > 0) await mouse.scrollDown(units);
-    else await mouse.scrollUp(units);
-    return;
+  createDashboard(true);
+}
+
+function createDashboard(show = true) {
+  dashWin = new BrowserWindow({
+    width: 1040,
+    height: 720,
+    minWidth: 860,
+    minHeight: 600,
+    show: false,
+    title: 'Ghost',
+    backgroundColor: '#000000',
+    icon: iconPath(),
+    autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: process.platform === 'darwin' ? undefined : { color: '#030a06', symbolColor: '#9fd3ae', height: 43 },
+    trafficLightPosition: { x: 16, y: 16 },
+    webPreferences: {
+      preload: asset('dashboard', 'preload.js'),
+      contextIsolation: true,
+      sandbox: true
+    }
+  });
+  lockDownContents(dashWin, null);
+  dashWin.loadFile(asset('dashboard', 'index.html'));
+  dashWin.once('ready-to-show', () => { if (show) { dashWin.show(); dashWin.focus(); } });
+  dashWin.on('close', () => {
+    if (quitting || firstCloseHintShown) return;
+    firstCloseHintShown = true;
+    if (wantSharing) notify('Ghost is still running', 'This PC stays reachable. Find Ghost by the clock (you may need to click ^).');
+  });
+  dashWin.on('closed', () => { dashWin = null; });
+}
+
+// A viewer on this PC, for controlling another computer that runs Ghost.
+function openViewerWindow() {
+  if (viewerWin && !viewerWin.isDestroyed()) { viewerWin.show(); viewerWin.focus(); return; }
+  const base = `http://127.0.0.1:${PORT}/`;
+  viewerWin = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 640, minHeight: 480,
+    title: 'Ghost Viewer', backgroundColor: '#000000', icon: iconPath(), autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, sandbox: true }
+  });
+  lockDownContents(viewerWin, base);
+  viewerWin.loadURL(`${base}?local=1`);
+  viewerWin.on('closed', () => { viewerWin = null; });
+}
+
+// ---------- Tray ----------
+function trayImage(state) {
+  const img = nativeImage.createFromPath(asset('build', `tray-${state}.png`));
+  return img.isEmpty() ? nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }) : img;
+}
+
+function createTray() {
+  if (tray) return;
+  tray = new Tray(trayImage('off'));
+  tray.on('click', showDashboard);
+  tray.on('double-click', showDashboard);
+  updateTray();
+}
+
+function updateTray() {
+  if (!tray) return;
+  const state = liveSession ? 'live' : sharing ? 'on' : 'off';
+  tray.setImage(trayImage(state));
+  const headline = serverError ? 'Ghost needs attention'
+    : liveSession ? `${liveSession.device.name} is connected`
+      : sharing ? 'Sharing this PC'
+        : wantSharing ? 'Starting…'
+          : store.hasPin() ? 'Sharing paused' : 'Set a PIN to share this PC';
+  tray.setToolTip(`Ghost — ${headline}`);
+  const items = [
+    { label: headline, enabled: false },
+    { type: 'separator' },
+    { label: 'Open Ghost', click: showDashboard }
+  ];
+  if (store.hasPin() && !serverError) {
+    items.push(wantSharing
+      ? { label: 'Pause sharing', click: () => { if (liveSession && serverHandle) serverHandle.kickViewer('The PC paused sharing.', 'paused'); setWantSharing(false); } }
+      : { label: 'Resume sharing', click: () => setWantSharing(true) });
   }
-  // macOS: pixels.
-  const px = Math.max(-1200, Math.min(1200, Math.round(d)));
-  if (px > 0) await mouse.scrollDown(px);
-  else if (px < 0) await mouse.scrollUp(-px);
+  if (liveSession) items.push({ label: `Disconnect ${liveSession.device.name}`, click: () => serverHandle && serverHandle.kickViewer('The PC ended this session.') });
+  items.push(
+    { label: 'Release stuck keys and mouse', click: () => input.releaseAll() },
+    { type: 'separator' },
+    { label: 'Quit Ghost', click: () => { quitting = true; app.quit(); } }
+  );
+  tray.setContextMenu(Menu.buildFromTemplate(items));
 }
 
-// Inputs run one at a time, in order, so fast typing doesn't get scrambled.
-let inputQueue = Promise.resolve();
-function queueInput(fn) {
-  inputQueue = inputQueue.then(fn).catch((err) => console.error('Input injection error:', err.message));
+// ---------- Start at login ----------
+function applyLoginItem() {
+  if (!app.isPackaged || (!IS_WIN && process.platform !== 'darwin')) return;
+  const opts = { openAtLogin: !!store.settings.startAtLogin, args: ['--hidden'] };
+  if (IS_WIN) { opts.name = 'Ghost'; opts.path = process.execPath; }
+  try { app.setLoginItemSettings(opts); } catch (err) { log(`Login item: ${err.message}`); }
 }
 
-async function handleInput(evt) {
-  if (!evt || typeof evt !== 'object') return;
-  switch (evt.type) {
-    case 'mousemove': {
-      const p = toScreenPoint(Number(evt.x), Number(evt.y));
-      await mouse.setPosition(new Point(p.x, p.y));
-      break;
-    }
-    case 'mousedown': {
-      // Ignore a press while that button is already down, or one that repeats within
-      // 60 ms of the last press: Windows would turn either into a double-click.
-      const b = evt.button;
-      if (BUTTON_MAP[b] === undefined) break;
-      const now = Date.now();
-      if (heldButtons.has(b) || now - (lastPressAt[b] || 0) < 60) { ignoredPress.add(b); break; }
-      lastPressAt[b] = now;
-      heldButtons.add(b);
-      await mouse.pressButton(BUTTON_MAP[b]);
-      break;
-    }
-    case 'mouseup': {
-      const b = evt.button;
-      if (BUTTON_MAP[b] === undefined) break;
-      if (ignoredPress.delete(b)) break;
-      if (!heldButtons.delete(b)) break;
-      await mouse.releaseButton(BUTTON_MAP[b]);
-      break;
-    }
-    case 'wheel':
-      await scroll(evt.deltaY);
-      break;
-    case 'keydown': {
-      const k = String(evt.key || '');
-      if (SPECIAL_KEYS[k] !== undefined) {
-        heldKeys.add(k);
-        await keyboard.pressKey(SPECIAL_KEYS[k]);
-      } else if (k.length >= 1 && [...k].length === 1) {
-        const real = shortcutModifierHeld() ? keyForChar(k) : undefined;
-        if (real !== undefined) { heldKeys.add(k); await keyboard.pressKey(real); }
-        else await keyboard.type(k);
-      }
-      break;
-    }
-    case 'keyup': {
-      const k = String(evt.key || '');
-      const key = SPECIAL_KEYS[k] ?? (heldKeys.has(k) ? keyForChar(k) : undefined);
-      if (key !== undefined && heldKeys.has(k)) {
-        heldKeys.delete(k);
-        await keyboard.releaseKey(key);
-      }
-      // Some keyboards (e.g. Mac Cmd+key) never send keyup for the letter: clear it with the modifier.
-      if (MODIFIERS.has(k) && !shortcutModifierHeld()) {
-        for (const h of [...heldKeys]) {
-          if (!MODIFIERS.has(h) && keyForChar(h) !== undefined) {
-            heldKeys.delete(h);
-            await keyboard.releaseKey(keyForChar(h));
-          }
-        }
-      }
-      break;
-    }
-    case 'release-all':
-      ignoredPress.clear();
-      scrollRemainder = 0;
-      await releaseAll();
-      break;
-  }
+// ---------- Tailscale ----------
+async function refreshTailscale() {
+  try { tsState = await tailscale.getState(PORT); } catch (err) { tsState = { installed: false, error: err.message }; }
+  pushState();
+  return tsState;
 }
 
-// ---------- IPC from the window ----------
-ipcMain.handle('get-host-info', () => ({
-  token: hostToken,
-  settings,
-  platform: process.platform,
-  addresses: localAddresses(),
-  startHidden: START_HIDDEN
-}));
+// ---------- IPC: streaming engine ----------
+function fromEngine(e) { return engineWin && !engineWin.isDestroyed() && e.sender === engineWin.webContents; }
+function fromDash(e) { return dashWin && !dashWin.isDestroyed() && e.sender === dashWin.webContents; }
 
-ipcMain.handle('save-settings', (_, patch) => saveSettings(patch || {}));
-ipcMain.on('hosting-state', (_, on) => setHosting(on));
-
-ipcMain.handle('get-displays', async () => {
-  const list = await getDisplayList();
-  return { displays: list, activeId: activeDisplayId };
+ipcMain.handle('engine:hello', (e) => (fromEngine(e) ? engineConfig() : null));
+ipcMain.on('engine:status', (e, st) => {
+  if (!fromEngine(e) || !st || typeof st !== 'object') return;
+  sharing = !!st.ready;
+  if (liveSession && st.stats && typeof st.stats === 'object') liveSession.stats = st.stats;
+  pushState();
 });
-
-ipcMain.handle('select-display', async (_, displayId) => {
-  const exists = screen.getAllDisplays().some((d) => String(d.id) === String(displayId));
-  if (exists) activeDisplayId = String(displayId);
+ipcMain.on('engine:input', (e, evt) => {
+  if (!fromEngine(e) || !liveSession) return;
+  input.push(evt);
+});
+ipcMain.on('engine:clipboard', (e, text) => {
+  if (!fromEngine(e) || !liveSession || !store.settings.clipboardSync) return;
+  writeClipboard(text);
+});
+ipcMain.handle('engine:get-displays', async (e) => {
+  if (!fromEngine(e)) return null;
+  return { displays: await getDisplayList(), activeId: activeDisplayId };
+});
+ipcMain.handle('engine:select-display', (e, id) => {
+  if (!fromEngine(e)) return null;
+  if (screen.getAllDisplays().some((d) => String(d.id) === String(id))) activeDisplayId = String(id);
   return { activeId: activeDisplayId };
 });
+ipcMain.handle('engine:file', (e, op) => (fromEngine(e) ? handleFileOp(op) : { ok: false }));
+ipcMain.on('engine:log', (e, msg) => { if (fromEngine(e)) log(`[engine] ${String(msg).slice(0, 500)}`); });
 
-ipcMain.on('set-clipboard', (_, text) => {
-  if (typeof text === 'string' && text.length < 1_000_000 && text !== lastClipboardText) {
-    lastClipboardText = text;
-    clipboard.writeText(text);
+// ---------- IPC: dashboard ----------
+ipcMain.handle('dash:state', (e) => (fromDash(e) ? stateSnapshot() : null));
+ipcMain.handle('dash:set-pin', async (e, pin) => {
+  if (!fromDash(e)) return { ok: false };
+  const res = await store.setPin(pin);
+  if (res.ok) {
+    log('PIN changed');
+    // A new PIN signs out whoever is connected.
+    if (liveSession && serverHandle) serverHandle.kickViewer('The PIN on this PC was changed.');
+    if (!wantSharing && store.settings.autoShare) setWantSharing(true);
+    pushState();
   }
+  return res;
 });
-
-// Safety net: if anything is held down and the remote device has gone quiet for
-// 4 seconds (it went to sleep, lost its connection, or its browser tab closed),
-// let go of everything so the PC never stays stuck with a key or button pressed.
-let lastRemoteActivity = 0;
-setInterval(() => {
-  if ((heldKeys.size || heldButtons.size) && Date.now() - lastRemoteActivity > 4000) {
-    console.log('Remote device went quiet: releasing held keys and buttons');
-    queueInput(releaseAll);
+ipcMain.handle('dash:save', (e, patch) => {
+  if (!fromDash(e)) return null;
+  const before = { ...store.settings };
+  store.save(patch);
+  if (before.startAtLogin !== store.settings.startAtLogin) applyLoginItem();
+  if (before.keepAwake !== store.settings.keepAwake) applyKeepAwake();
+  if (before.shareSound !== store.settings.shareSound || before.machineName !== store.settings.machineName ||
+      before.clipboardSync !== store.settings.clipboardSync) pushEngineConfig();
+  pushState();
+  return stateSnapshot();
+});
+ipcMain.handle('dash:set-sharing', (e, on) => {
+  if (!fromDash(e)) return null;
+  if (!on && liveSession && serverHandle) serverHandle.kickViewer('The PC paused sharing.', 'paused');
+  setWantSharing(!!on);
+  return stateSnapshot();
+});
+ipcMain.handle('dash:kick', (e) => { if (fromDash(e) && serverHandle) serverHandle.kickViewer('The PC ended this session.'); return true; });
+ipcMain.handle('dash:release', (e) => { if (fromDash(e)) input.releaseAll(); return true; });
+ipcMain.handle('dash:copy', (e, text) => { if (fromDash(e) && typeof text === 'string') { lastClipboardText = text; clipboard.writeText(text.slice(0, 2000)); } return true; });
+ipcMain.handle('dash:qr', (e, text) => {
+  if (!fromDash(e)) return null;
+  try {
+    const qrcode = require('qrcode-generator');
+    const qr = qrcode(0, 'M');
+    qr.addData(String(text).slice(0, 300));
+    qr.make();
+    const n = qr.getModuleCount();
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    return { size: n, path: d };
+  } catch (err) { log(`QR failed: ${err.message}`); return null; }
+});
+ipcMain.handle('dash:open', (e, url) => {
+  if (fromDash(e) && typeof url === 'string' && /^https:\/\//i.test(url)) shell.openExternal(url);
+  return true;
+});
+ipcMain.handle('dash:open-logs', (e) => { if (fromDash(e)) shell.openPath(logDir()); return true; });
+ipcMain.handle('dash:open-downloads', (e) => {
+  if (!fromDash(e)) return true;
+  const dir = path.join(app.getPath('downloads'), 'Ghost');
+  fs.mkdirSync(dir, { recursive: true });
+  shell.openPath(dir);
+  return true;
+});
+ipcMain.handle('dash:open-viewer', (e) => { if (fromDash(e)) openViewerWindow(); return true; });
+ipcMain.handle('dash:tailscale', async (e, action) => {
+  if (!fromDash(e)) return null;
+  if (action === 'refresh') return refreshTailscale();
+  if (action === 'disable') {
+    const res = await tailscale.disableServe(PORT);
+    tsJob = res.ok ? null : { phase: 'error', error: res.error };
+    await refreshTailscale();
+    return res;
   }
-}, 1000);
-
-ipcMain.on('remote-input', (_, evt) => {
-  if (!hosting && evt?.type !== 'release-all') return;
-  lastRemoteActivity = Date.now();
-  if (evt?.type === 'ping') return; // "still here" signal from the viewer
-  queueInput(() => handleInput(evt));
+  if (action === 'enable') {
+    tsJob = { phase: 'starting' };
+    pushState();
+    tailscale.enableServe(PORT, async (u) => {
+      tsJob = u.phase === 'on' ? null : u;
+      if (u.phase === 'needs-approval' && u.enableUrl) shell.openExternal(u.enableUrl);
+      if (u.phase === 'on' || u.phase === 'error') await refreshTailscale();
+      pushState();
+    });
+    return true;
+  }
+  return null;
 });
 
 // ---------- Start-up ----------
-app.on('second-instance', showWindow);
-// macOS: clicking the Dock icon, or opening the app again, brings the window back.
-app.on('activate', () => { if (mainWin) showWindow(); });
+app.on('second-instance', showDashboard);
+// Mac: clicking Ghost in the Dock opens its window again (once start-up is done).
+app.on('activate', () => { if (started) showDashboard(); });
 
 app.whenReady().then(async () => {
-  loadSettings();
+  const { firstRun, migrated } = await store.load();
+  log(`Ghost ${VERSION} starting (${process.platform}${START_HIDDEN ? ', hidden' : ''})${firstRun ? ', first run' : ''}`);
   applyLoginItem();
-
-  const server = await startServer({ port: PORT, hostToken });
-  if (!server) {
-    // Never open the window on another program's page: it would get control of this PC.
-    console.error(`NeonJump could not start: port ${PORT} is busy.`);
-    dialog.showErrorBox('NeonJump',
-      `NeonJump could not start because another program is using port ${PORT}.\n\n` +
-      'Close that program, then open NeonJump again.');
-    quitting = true;
-    app.quit();
-    return;
-  }
-  serverReady = true;
-
+  tagStartMenuShortcut();
   activeDisplayId = String(screen.getPrimaryDisplay().id);
+
+  // Only Ghost's own pages run in this app, and they only need screen capture.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media' || permission === 'clipboard-sanitized-write'));
 
   session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     try {
-      const sources = await desktopCapturer.getSources({ types: ['screen'] });
+      const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
       const displays = screen.getAllDisplays();
       const idx = displays.findIndex((d) => String(d.id) === activeDisplayId);
-      const source =
-        sources.find((s) => s.display_id === activeDisplayId) ||
-        sources[idx >= 0 ? idx : 0] ||
-        sources[0];
-      // System-audio capture is only supported on Windows.
-      const audio = process.platform === 'win32' ? { audio: 'loopback' } : {};
-      callback(source ? { video: source, ...audio } : {});
-    } catch {
+      const source = sources.find((s) => s.display_id === activeDisplayId) || sources[idx >= 0 ? idx : 0] || sources[0];
+      if (!source) return callback({});
+      // This PC's sound can be shared on Windows only.
+      const audio = IS_WIN && request.audioRequested && store.settings.shareSound ? { audio: 'loopback' } : {};
+      callback({ video: source, ...audio });
+    } catch (err) {
+      log(`Screen capture failed: ${err.message}`);
       callback({});
     }
   });
 
-  // Let go of everything if the PC locks or goes to sleep.
+  const res = await startServer({
+    port: PORT,
+    hostToken,
+    verifyPin: (pin) => store.verifyPin(pin),
+    getInfo: () => ({ name: store.settings.machineName, version: VERSION, platform: process.platform }),
+    onEvent: onServerEvent,
+    publicDir: asset('public'),
+    log
+  });
+  if (res.server) serverHandle = res;
+  else serverError = res.error === 'EADDRINUSE'
+    ? `Another program is using port ${PORT}. If NeonJump (Ghost's old name) is still running, quit it from its icon by the clock, then restart Ghost.`
+    : `Ghost couldn't start its connection server (${res.error}).`;
+
+  wantSharing = store.settings.autoShare && store.hasPin() && !serverError;
+  applyKeepAwake();
+
+  // Let go of everything if this PC locks or goes to sleep, and tell the viewer.
   for (const ev of ['lock-screen', 'suspend', 'shutdown']) {
-    powerMonitor.on(ev, () => queueInput(releaseAll));
+    powerMonitor.on(ev, () => {
+      input.releaseAll();
+      if (ev === 'lock-screen') {
+        pcLocked = true;
+        if (engineWin && !engineWin.isDestroyed()) engineWin.webContents.send('host:state', { locked: true });
+        pushState();
+      }
+    });
   }
+  powerMonitor.on('unlock-screen', () => {
+    pcLocked = false;
+    if (engineWin && !engineWin.isDestroyed()) engineWin.webContents.send('host:state', { locked: false });
+    pushState();
+  });
+
+  // Screens added, removed or rearranged.
+  const onDisplays = () => {
+    if (!screen.getAllDisplays().some((d) => String(d.id) === activeDisplayId)) {
+      activeDisplayId = String(screen.getPrimaryDisplay().id);
+    }
+    if (engineWin && !engineWin.isDestroyed()) engineWin.webContents.send('host:displays-changed');
+  };
+  screen.on('display-added', onDisplays);
+  screen.on('display-removed', onDisplays);
+  screen.on('display-metrics-changed', onDisplays);
 
   createTray();
-  createWindow(!START_HIDDEN);
-  startClipboardWatch();
+  createEngine();
+  if (!START_HIDDEN || serverError || !store.hasPin()) createDashboard(true);
+  if (migrated && migrated.pin) {
+    notify('NeonJump is now Ghost', 'Your PC name and PIN were carried over. Everything works as before.');
+  }
+  refreshTailscale();
+  setInterval(refreshTailscale, 60 * 1000);
+  pushState();
+  started = true;
 });
 
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => {
+  quitting = true;
+  input.releaseAll();
+});
 
 app.on('window-all-closed', () => {
-  // Stay alive in the tray.
+  // Stay alive in the tray: the hidden engine keeps this PC reachable.
 });

@@ -1,12 +1,17 @@
 {
-  "appId": "com.neonjump.mobile",
-  "appName": "NeonJump",
+  "appId": "com.ghost.mobile",
+  "appName": "Ghost",
   "webDir": "www",
+  "backgroundColor": "#000000",
   "server": {
     "cleartext": true,
     "androidScheme": "http"
   },
   "ios": {
-    "contentInset": "always"
+    "contentInset": "never",
+    "backgroundColor": "#000000"
+  },
+  "android": {
+    "backgroundColor": "#000000"
   }
 }

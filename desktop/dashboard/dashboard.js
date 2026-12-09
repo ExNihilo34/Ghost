@@ -1,0 +1,435 @@
+// Ghost: the window on the PC. Shows whether this PC can be reached, how to
+// connect, who is connected, and the PC's settings.
+'use strict';
+
+(() => {
+  const api = window.ghost;
+  const $ = (id) => document.getElementById(id);
+  let st = null;
+  let heroRain = null;
+  let setupRain = null;
+  let qrFor = null;
+  let pinFormOpen = false;
+  let lastTsJob = null;
+
+  document.body.classList.add(api.platform);
+
+  // ---------- small helpers ----------
+  function h(tag, attrs, ...children) {
+    const el = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+        else if (v === true) el.setAttribute(k, '');
+        else el.setAttribute(k, String(v));
+      }
+    }
+    for (const c of children.flat()) {
+      if (c == null || c === false) continue;
+      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+  function icon(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `#${name}`);
+    svg.append(use);
+    return svg;
+  }
+  function toast(message, kind = 'ok') {
+    const box = $('toasts');
+    const t = h('div', { class: `toast ${kind}`, role: 'status' }, icon(kind === 'ok' ? 'i-check' : 'i-alert'), h('span', null, message));
+    box.append(t);
+    while (box.children.length > 3) box.firstElementChild.remove();
+    setTimeout(() => { t.classList.add('leaving'); setTimeout(() => t.remove(), 200); }, kind === 'error' ? 5000 : 2400);
+  }
+  function since(ts) {
+    const m = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+    if (m < 1) return 'just now';
+    if (m < 60) return `for ${m} min`;
+    const hrs = Math.floor(m / 60);
+    return `for ${hrs} h ${m % 60} min`;
+  }
+  function rate(kbps) {
+    if (kbps == null) return null;
+    return kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbit/s` : `${kbps} kbit/s`;
+  }
+  function wireReveal(root) {
+    for (const b of root.querySelectorAll('[data-reveal]')) {
+      b.addEventListener('click', () => {
+        const input = $(b.dataset.reveal);
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        b.replaceChildren(icon(show ? 'i-eye-off' : 'i-eye'));
+        b.setAttribute('aria-label', show ? 'Hide PIN' : 'Show PIN');
+      });
+    }
+  }
+
+  // ---------- rendering ----------
+  function render(next) {
+    if (!next) return;
+    st = next;
+    $('version').textContent = `v${st.version}`;
+    const needSetup = !st.hasPin && !st.serverError;
+    $('setup').hidden = !needSetup;
+    $('dash').hidden = needSetup;
+    if (needSetup) renderSetup();
+    else renderDash();
+    rainFor(needSetup);
+  }
+
+  function rainFor(setup) {
+    if (!window.GhostRain) return;
+    if (setup) {
+      if (!setupRain) setupRain = window.GhostRain.create($('setupRain'), { size: 15, density: 0.5, fps: 20 });
+      setupRain.start();
+      if (heroRain) heroRain.stop();
+      return;
+    }
+    if (setupRain) setupRain.stop();
+    if (!heroRain) heroRain = window.GhostRain.create($('heroRain'), { size: 13, density: 0.5, fps: 18 });
+    // Anything moving on this screen is streamed too: keep still while someone is connected.
+    if (st.session || st.serverError) heroRain.stop(); else heroRain.start();
+  }
+
+  function renderSetup() {
+    const name = $('setupName');
+    if (!name.dataset.filled) { name.value = st.name || ''; name.dataset.filled = '1'; }
+    $('titleStatus').replaceChildren(h('span', null, 'SET UP'));
+  }
+
+  function heroModel() {
+    if (st.serverError) {
+      return { kind: 'error', dot: 'error', label: 'Needs attention', text: st.serverError, button: null, title: 'NOT SHARING' };
+    }
+    if (st.session) {
+      return {
+        kind: 'live', dot: 'online', label: 'Connected',
+        text: `${st.session.device.name} can see and control this PC right now.`,
+        button: 'pause', title: `LIVE · ${st.session.device.name.toUpperCase()}`
+      };
+    }
+    if (st.wantSharing && st.sharing) {
+      return {
+        kind: 'on', dot: 'online', label: 'Ready for connections',
+        text: 'Your devices can connect with an address below and your PIN.',
+        button: 'pause', title: 'SHARING'
+      };
+    }
+    if (st.wantSharing) {
+      return { kind: 'starting', dot: 'checking', label: 'Starting', text: 'Getting this PC ready to share…', button: 'pause', title: 'STARTING' };
+    }
+    return {
+      kind: 'paused', dot: 'paused', label: 'Sharing paused',
+      text: 'Nobody can connect until you resume sharing.', button: 'resume', title: 'PAUSED'
+    };
+  }
+
+  function renderDash() {
+    const m = heroModel();
+    const hero = $('hero');
+    hero.className = `hero panel ${m.kind}`;
+    $('heroDot').className = `dot ${m.dot}`;
+    $('heroLabel').textContent = m.label;
+    $('heroName').textContent = st.name;
+    $('heroText').textContent = m.text;
+    const btn = $('shareBtn');
+    btn.hidden = !m.button;
+    if (m.button === 'pause') {
+      btn.className = 'btn btn-lg btn-secondary';
+      btn.replaceChildren(icon('i-pause'), 'Pause sharing');
+    } else if (m.button === 'resume') {
+      btn.className = 'btn btn-lg btn-primary';
+      btn.replaceChildren(icon('i-play'), 'Resume sharing');
+    }
+    $('titleStatus').replaceChildren(h('span', { class: `dot ${m.dot}` }), h('span', null, m.title));
+
+    renderLive();
+    renderAlert();
+    renderAddresses();
+    renderTailscale();
+    renderThisPc();
+  }
+
+  function renderLive() {
+    const s = st.session;
+    $('live').hidden = !s;
+    if (!s) return;
+    const kind = s.device.kind;
+    $('liveIcon').setAttribute('href', kind === 'phone' ? '#i-phone' : kind === 'tablet' ? '#i-tablet' : '#i-laptop');
+    $('liveName').textContent = `${s.device.name}${s.device.browser ? ` · ${s.device.browser}` : ''}`;
+    $('liveSub').textContent = `Connected ${since(s.since)}${s.device.address ? `, from ${s.device.address}` : ''}`;
+    const x = s.stats || {};
+    const chips = [
+      x.width ? `${x.width}×${x.height}` : null,
+      x.fps != null ? `${x.fps} fps` : null,
+      rate(x.kbps),
+      x.codec ? `${x.codec.toUpperCase()}${x.encoder ? (/hardware|mediafoundation|nvenc|qsv|amf/i.test(x.encoder) ? ' · hardware' : '') : ''}` : null,
+      x.rtt != null ? `${x.rtt} ms` : null
+    ].filter(Boolean);
+    $('liveStats').replaceChildren(...chips.map((c) => h('span', null, c)));
+  }
+
+  function renderAlert() {
+    const el = $('alert');
+    let msg = null;
+    if (st.session && st.pcLocked) {
+      msg = { kind: 'warn', text: [h('b', null, 'This PC is locked. '), `${st.session.device.name} sees the lock screen, but Windows doesn’t let remote apps type there. Unlock it here to carry on.`] };
+    } else if (st.wantSharing && !st.sharing && st.hasPin && !st.serverError && st._startedAt && Date.now() - st._startedAt > 15000) {
+      msg = { kind: 'warn', text: ['Ghost is taking a while to start sharing. If it stays like this, quit Ghost from its icon by the clock and open it again.'] };
+    }
+    el.hidden = !msg;
+    if (!msg) return;
+    el.className = `alert ${msg.kind === 'error' ? 'error' : ''}`;
+    el.replaceChildren(icon('i-alert'), h('div', null, msg.text));
+  }
+
+  function addressRows() {
+    const rows = [];
+    const ts = st.addresses.filter((a) => a.kind === 'tailscale');
+    const home = st.addresses.filter((a) => a.kind !== 'tailscale');
+    for (const a of ts) rows.push({ kind: 'Anywhere', tag: 'Tailscale', icon: 'i-globe', url: a.url, primary: true });
+    if (st.tailscale && st.tailscale.serveUrl) rows.push({ kind: 'Anywhere', tag: 'Secure link', icon: 'i-lock', url: st.tailscale.serveUrl, primary: !ts.length });
+    for (const a of home) rows.push({ kind: 'At home', tag: 'Wi-Fi or cable', icon: 'i-home', url: a.url, primary: !ts.length && rows.length === 0 });
+    return rows;
+  }
+
+  function renderAddresses() {
+    const box = $('addresses');
+    const rows = addressRows();
+    const key = JSON.stringify(rows);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    if (!rows.length) {
+      box.replaceChildren(h('div', { class: 'addr-empty' }, 'This PC isn’t on a network right now. Connect it to Wi-Fi or a network cable.'));
+      return;
+    }
+    box.replaceChildren(...rows.map((r) => h('div', { class: `addr${r.primary ? ' primary' : ''}` },
+      h('div', { class: 'addr-icon' }, icon(r.icon)),
+      h('div', { class: 'addr-text' },
+        h('div', { class: 'addr-kind' }, r.kind, h('span', { class: 'tag' }, `· ${r.tag}`)),
+        h('div', { class: 'addr-url', title: r.url }, r.url)),
+      h('div', { class: 'addr-actions' },
+        h('button', { class: 'icon-btn', type: 'button', title: 'Copy', 'aria-label': `Copy ${r.url}`, onclick: () => { api.copy(r.url); toast('Address copied'); } }, icon('i-copy')),
+        h('button', { class: 'icon-btn', type: 'button', title: 'Show QR code', 'aria-label': `QR code for ${r.url}`, onclick: (e) => showQr(r.url, e.currentTarget) }, icon('i-qr'))))));
+  }
+
+  function renderTailscale() {
+    const card = $('tsCard');
+    const t = st.tailscale || {};
+    const job = t.job || null;
+    const key = JSON.stringify({ i: t.installed, r: t.running, s: t.serveUrl, j: job });
+    if (card.dataset.key === key) return;
+    card.dataset.key = key;
+    const head = (ic, title, pill) => h('div', { class: 'ts-head' }, icon(ic), h('span', null, title), pill ? h('span', { class: 'pill' }, pill) : null);
+    if (!t.installed) {
+      card.replaceChildren(
+        head('i-globe', 'Use Ghost away from home'),
+        h('div', null, 'Install ', h('b', null, 'Tailscale'), ' (free) on this PC and on your iPhone and Mac, and sign in with the same account on each. This PC then gets an address that works from anywhere, privately.'),
+        h('div', { class: 'ts-actions' },
+          h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => api.open('https://tailscale.com/download') }, icon('i-external'), 'Get Tailscale'),
+          h('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => refreshTs() }, 'Check again')));
+      return;
+    }
+    if (!t.running) {
+      card.replaceChildren(
+        head('i-globe', 'Tailscale isn’t connected'),
+        h('div', null, 'Tailscale is installed but not signed in or turned off. Open Tailscale from the icon by the clock and connect it.'),
+        h('div', { class: 'ts-actions' }, h('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => refreshTs() }, 'Check again')));
+      return;
+    }
+    if (t.serveUrl && !job) {
+      card.replaceChildren(
+        head('i-lock', 'Secure link is on', 'https'),
+        h('div', null, 'Your Tailscale devices can also open Ghost at the secure link above. Browsers allow automatic clipboard sync and keeping your phone’s screen on there.'),
+        h('div', { class: 'ts-actions' },
+          h('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => tsAction('disable') }, 'Turn off')));
+      return;
+    }
+    const body = [];
+    let actions;
+    if (job && job.phase === 'starting') {
+      body.push(h('div', null, 'Setting up your secure link… this can take a minute the first time.'));
+      actions = h('div', { class: 'ts-actions' }, h('span', { class: 'spinner' }), h('span', { class: 'hint' }, 'Working'));
+    } else if (job && job.phase === 'needs-approval') {
+      body.push(h('div', null, 'Tailscale needs your OK first. A page opened in your browser: turn on HTTPS there, then come back. Ghost finishes by itself.'));
+      actions = h('div', { class: 'ts-actions' },
+        job.enableUrl ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => api.open(job.enableUrl) }, icon('i-external'), 'Open that page again') : null,
+        h('span', { class: 'spinner' }));
+    } else {
+      body.push(h('div', null, 'An https address that only your own Tailscale devices can open. With it, the clipboard syncs by itself and your phone’s screen stays on while connected.'));
+      if (job && job.phase === 'error') body.push(h('div', { class: 'error-text' }, job.error || 'That didn’t work. Try again in a moment.'));
+      actions = h('div', { class: 'ts-actions' },
+        h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => tsAction('enable') }, job && job.phase === 'error' ? 'Try again' : 'Turn on secure link'));
+    }
+    card.replaceChildren(head('i-lock', 'Secure link', 'optional'), ...body, actions);
+  }
+
+  async function tsAction(action) {
+    await api.tailscale(action);
+  }
+  async function refreshTs() {
+    await api.tailscale('refresh');
+    toast('Checked Tailscale');
+  }
+
+  const PREFS = [
+    { key: 'autoShare', title: 'Share when Ghost starts', sub: 'Otherwise, resume sharing by hand each time.' },
+    { key: 'startAtLogin', title: 'Start Ghost when you sign in', sub: 'So this PC is reachable after a restart.', only: ['win32', 'darwin'] },
+    { key: 'keepAwake', title: 'Keep this PC awake', sub: 'Stops it from going to sleep while sharing is on.' },
+    { key: 'shareSound', title: 'Share this PC’s sound', sub: 'Play its sound on the connected device.', only: 'win32' },
+    { key: 'clipboardSync', title: 'Share clipboard', sub: 'Copy on one device, paste on the other.' },
+    { key: 'notifyOnConnect', title: 'Tell me when a device connects', sub: 'Shows a notification on this PC.' }
+  ];
+
+  function renderThisPc() {
+    const name = $('nameInput');
+    if (document.activeElement !== name) name.value = st.name;
+    $('pinSub').textContent = 'Each device asks for it once. Keep it private.';
+    $('pinForm').hidden = !pinFormOpen;
+    $('pinBtn').hidden = pinFormOpen;
+
+    const box = $('prefs');
+    const key = JSON.stringify(st.prefs);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.replaceChildren(...PREFS.filter((p) => !p.only || [].concat(p.only).includes(st.platform)).map((p) => {
+      const input = h('input', { type: 'checkbox', role: 'switch', 'aria-label': p.title });
+      input.checked = !!st.prefs[p.key];
+      input.addEventListener('change', async () => {
+        await api.save({ [p.key]: input.checked });
+        toast(input.checked ? `${p.title}: on` : `${p.title}: off`);
+      });
+      return h('div', { class: 'row' },
+        h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, p.title), h('div', { class: 'row-sub' }, p.sub)),
+        h('span', { class: 'switch' }, input, h('span', { class: 'track' })));
+    }));
+  }
+
+  // ---------- QR code ----------
+  async function showQr(url, anchor) {
+    const pop = $('qrPop');
+    if (!pop.hidden && qrFor === url) { hideQr(); return; }
+    const qr = await api.qr(url);
+    if (!qr) { toast('Couldn’t make a QR code', 'error'); return; }
+    qrFor = url;
+    const svg = $('qrSvg');
+    svg.setAttribute('viewBox', `0 0 ${qr.size} ${qr.size}`);
+    svg.replaceChildren();
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', qr.path);
+    svg.append(path);
+    $('qrText').textContent = url;
+    pop.hidden = false;
+    const r = anchor.getBoundingClientRect();
+    const pw = pop.offsetWidth;
+    const ph = pop.offsetHeight;
+    let x = r.right - pw;
+    let y = r.bottom + 8;
+    if (y + ph > window.innerHeight - 10) y = r.top - ph - 8;
+    pop.style.left = `${Math.max(10, x)}px`;
+    pop.style.top = `${Math.max(54, y)}px`;
+  }
+  function hideQr() { $('qrPop').hidden = true; qrFor = null; }
+  document.addEventListener('pointerdown', (e) => {
+    if ($('qrPop').hidden) return;
+    if ($('qrPop').contains(e.target) || (e.target.closest && e.target.closest('.addr-actions'))) return;
+    hideQr();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideQr(); if (pinFormOpen) closePinForm(); } });
+  $('dash').addEventListener('scroll', hideQr);
+
+  // ---------- PIN ----------
+  async function savePin(pin, pin2, errorEl) {
+    errorEl.hidden = true;
+    if (!pin) { errorEl.textContent = 'Type a PIN.'; errorEl.hidden = false; return false; }
+    if (pin !== pin2) { errorEl.textContent = 'The two PINs don’t match.'; errorEl.hidden = false; return false; }
+    const res = await api.setPin(pin);
+    if (!res || !res.ok) { errorEl.textContent = (res && res.error) || 'That PIN can’t be used.'; errorEl.hidden = false; return false; }
+    return true;
+  }
+
+  function closePinForm() {
+    pinFormOpen = false;
+    $('pinNew').value = '';
+    $('pinNew2').value = '';
+    $('pinError').hidden = true;
+    $('pinForm').hidden = true;
+    $('pinBtn').hidden = false;
+  }
+
+  $('pinBtn').addEventListener('click', () => {
+    pinFormOpen = true;
+    $('pinForm').hidden = false;
+    $('pinBtn').hidden = true;
+    $('pinNew').focus();
+  });
+  $('pinCancel').addEventListener('click', closePinForm);
+  $('pinForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (await savePin($('pinNew').value.trim(), $('pinNew2').value.trim(), $('pinError'))) {
+      closePinForm();
+      toast('PIN changed');
+    }
+  });
+
+  // ---------- first run ----------
+  $('setupForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const go = $('setupGo');
+    go.disabled = true;
+    try {
+      const name = $('setupName').value.trim();
+      if (name && name !== st.name) await api.save({ machineName: name });
+      if (await savePin($('setupPin').value.trim(), $('setupPin2').value.trim(), $('setupError'))) {
+        if (!st.wantSharing) await api.setSharing(true);
+        toast('All set. This PC is ready.');
+      }
+    } finally {
+      go.disabled = false;
+    }
+  });
+  for (const id of ['setupPin', 'setupPin2', 'pinNew', 'pinNew2']) {
+    $(id).addEventListener('input', () => { $('setupError').hidden = true; $('pinError').hidden = true; });
+  }
+
+  // ---------- other controls ----------
+  $('shareBtn').addEventListener('click', async () => {
+    const pause = st.wantSharing;
+    await api.setSharing(!pause);
+    toast(pause ? 'Sharing paused' : 'Sharing resumed');
+  });
+  $('kickBtn').addEventListener('click', async () => { await api.kick(); toast('Disconnected'); });
+  $('nameInput').addEventListener('change', async () => {
+    const v = $('nameInput').value.trim();
+    if (!v) { $('nameInput').value = st.name; return; }
+    if (v !== st.name) { await api.save({ machineName: v }); toast('Name saved'); }
+  });
+  $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+  $('releaseBtn').addEventListener('click', async () => { await api.release(); toast('Released all keys and buttons'); });
+  $('filesBtn').addEventListener('click', () => api.openDownloads());
+  $('viewerBtn').addEventListener('click', () => api.openViewer());
+  $('logsBtn').addEventListener('click', () => api.openLogs());
+  wireReveal(document);
+
+  // Keep "connected for 5 min" fresh, and notice a slow start.
+  setInterval(() => { if (st && st.session) renderLive(); }, 30000);
+  setInterval(() => { if (st && st.wantSharing && !st.sharing && !$('dash').hidden) renderAlert(); }, 5000);
+
+  let startedAt = Date.now();
+  api.onState((next) => {
+    if (next && next.wantSharing && !next.sharing) next._startedAt = startedAt;
+    else startedAt = Date.now();
+    render(next);
+  });
+  api.state().then((first) => {
+    if (first && first.wantSharing && !first.sharing) first._startedAt = startedAt;
+    render(first);
+    if (first && !first.hasPin) setTimeout(() => $('setupName').focus(), 200);
+  });
+})();

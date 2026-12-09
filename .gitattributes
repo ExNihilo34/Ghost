@@ -3,3 +3,5 @@
 *.nsi text eol=crlf
 *.png binary
 *.ico binary
+*.bmp binary
+*.woff2 binary

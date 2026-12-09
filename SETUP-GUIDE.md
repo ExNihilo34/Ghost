@@ -1,68 +1,142 @@
-# NeonJump 1.0.4: setup guide
+# Ghost 1.1.0: setup guide
 
-About 20 minutes the first time. Do the steps in order.
+Ghost lets you see and use your Windows PC from your iPhone, Android phone or Mac, at home or away. It's the new version of NeonJump: a new name, a new green-on-black look, and it now works much like Jump Desktop (a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending).
 
-## 1. Install NeonJump on your PC (5 min)
-1. Double-click **NeonJump-Setup-1.0.4.exe**.
-2. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**. It appears because the app isn't signed with a paid certificate.
-3. Click through the installer. It puts a **NeonJump** shortcut on your desktop and in the Start menu, then opens the app.
-4. If Windows Firewall asks, tick **Private networks** and click **Allow**.
+Setting it up takes about 10 minutes. The files are on the [Releases page](../../releases/latest).
 
-## 2. Set it up on the PC (2 min)
-1. In NeonJump, under **Share this PC**:
-   - **Machine ID** is your PC's name. You can keep it.
-   - **PIN**: choose one with **at least 6 characters**. Don't reuse an important password.
-   - Leave **Start with Windows** and **Share automatically** ticked.
-2. Click **Start Sharing**. The badge turns orange, and the page lists your PC's **address**, for example `192.168.1.20:3000`.
-3. You can close the window. NeonJump keeps running in the system tray, the little icons by the clock. Right-click its icon to quit.
+---
 
-The PC must be **on and signed in to Windows**. NeonJump keeps it from going to sleep while sharing. It can't get past the Windows lock or sign-in screen.
+## 1. Install Ghost on the PC (3 minutes)
 
-## 3. Try it from the MacBook, at home (2 min)
-1. On the MacBook, open **Safari or Chrome** and go to `http://` followed by the PC's address, for example `http://192.168.1.20:3000`.
-2. Type the **Machine ID** and **PIN**, then click **Connect**.
-3. Click inside the picture to control the PC. ⌘C and ⌘V work as copy and paste on the PC. Press **Sound** to hear the PC.
+1. On the PC, double-click **Ghost-Setup-1.1.0.exe**.
+2. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**. This appears because Ghost isn't signed with a paid certificate. It doesn't mean anything is wrong.
+3. Click **Install**. If NeonJump is on the PC, it's closed and removed for you, and Ghost keeps your PC name and PIN.
+4. If Windows asks whether Ghost may use networks, click **Allow**. Your other devices can't reach the PC without this.
+5. Ghost opens. The first time, it asks you to:
+   - **Name this PC**, for example *Office PC*. Your devices show this name.
+   - **Choose a PIN** of at least 6 characters. Avoid easy ones like 123456, and don't reuse an important password. Anyone with your PIN and the PC's address can control it.
 
-On this home-Wi-Fi address (any address not starting with `100.`, for example `192.168…` or `10.0…`), the Machine ID and PIN are sent **unencrypted**, so anyone who can watch your Wi-Fi could capture them. Use it only on a network you trust. The Tailscale address from step 6 encrypts everything, so you can use it at home too.
+You can close the Ghost window. Ghost keeps running and shows a **ghost icon by the clock** (you may need to click the small **^** arrow to see it):
 
-## 4. Put the app on your iPhone (15 min, uses the MacBook)
-1. Install **Xcode** from the Mac App Store. It's free but large.
-2. Install **Node.js** (the LTS version) from nodejs.org.
-3. Install **CocoaPods**, which the iPhone app needs to build: install **Homebrew** by following the one-line instructions on brew.sh, then open **Terminal** and run `brew install cocoapods`.
-4. On the Mac, open the NeonJump GitHub page, click **Code → Download ZIP**, and unzip it if Safari hasn't already (the folder is called **NeonJump-main**). Open **Terminal**, type `cd ` (with a space), drag the **mobile** folder from it onto the Terminal window, and press Enter. Then run:
-   ```
-   npm install
-   npm run ios:setup
-   npx cap open ios
-   ```
-   If you ran these before installing CocoaPods, delete the **ios** folder inside **mobile** and run them again.
-5. In Xcode, click **App** in the left column, then **Signing & Capabilities**. Tick **Automatically manage signing** and choose your Apple ID under **Team**. If no team is listed, use **Add Account**.
-   - On the same page, change **Bundle Identifier** to a name only you use, for example `com.yourname.neonjump` (letters, numbers, dots and hyphens only). Apple lets each app ID belong to only one account, so the built-in `com.neonjump.mobile` may already be taken, and Xcode would then say it "cannot be registered to your development team". You only need to do this once: it stays set unless you delete the **ios** folder. If NeonJump already installs fine with the built-in ID, you can leave it: a new ID installs as a separate app, without your saved PC address and Machine ID.
-6. Plug in your iPhone, choose it at the top of Xcode, and press **▶**.
-   - The first time, Xcode may say **Developer Mode** is off (iPhones on iOS 16 and later). On the iPhone, go to **Settings → Privacy & Security → Developer Mode** (it appears once the iPhone has been plugged into the Mac with Xcode open), turn it on and let the iPhone restart. When it asks, tap **Turn On** and enter your passcode. Then press **▶** in Xcode again.
-7. On the iPhone, go to **Settings → General → VPN & Device Management**, tap your Apple ID, and choose **Trust**. Then open NeonJump.
-8. When the iPhone asks to find devices on your **Local Network**, tap **Allow**.
-9. Enter the PC address, Machine ID and PIN, then tap **Connect to PC**.
+| Icon | Meaning |
+|---|---|
+| Green ghost | Sharing: your devices can connect |
+| Bright ghost with a dot | A device is connected right now |
+| Grey ghost | Sharing is paused: nobody can connect |
 
-**On the phone:** tap to click. Hold still for half a second, then drag, to drag. Two-finger tap to right-click. Swipe with two fingers to scroll. **Keyboard** opens typing. **Ctrl**, then a letter, does shortcuts such as Ctrl, then C, to copy.
+Right-click the icon to pause sharing, disconnect a device, release stuck keys, or quit.
 
-With a free Apple ID, repeat step 6 every 7 days, or the app stops opening.
+The PC has to be **on and signed in to Windows**. Ghost keeps it from going to sleep while sharing is on.
 
-## 5. Put the app on an Android phone (3 min)
-1. On the phone, open the NeonJump **Releases** page on GitHub, download **app-debug.apk**, and tap it.
+---
+
+## 2. Connect from your Mac (2 minutes)
+
+1. In Ghost on the PC, look under **Connect from your devices** and copy the address, for example `http://192.168.1.20:3000`.
+2. On the Mac, open **Safari** or **Chrome** and go to that address.
+3. Click your PC, type your PIN, and leave **Remember on this device** on (only on devices that are yours alone).
+
+**Using it**
+
+- Your mouse, trackpad and keyboard work as usual.
+- Mac shortcuts are translated for Windows: **⌘C, ⌘V, ⌘X, ⌘Z, ⌘A** become Ctrl shortcuts, **⌘← / ⌘→** go to the start and end of a line, and **⌥⌫** deletes a word.
+- Move the pointer to the **top edge** to show the toolbar. It has Windows shortcuts (Start menu, Task Manager and more), clipboard, sending files, picture quality and sound, full screen, and disconnect.
+- Copy on the PC, and paste on the Mac (and the other way round).
+
+**Another way:** double-click **Ghost-Viewer-1.1.0.html** on the Mac. It's the same viewer in a single file, so you don't need to remember the address. Click **Add computer** and type the address once.
+
+> **Home Wi-Fi only:** on an address like `http://192.168.1.20:3000`, your PIN and the set-up of each connection are sent **unencrypted**. Anyone who can watch or tamper with that network could capture them and take control of the PC. Only use it on Wi-Fi you trust. The Tailscale address from step 5 encrypts everything, so you can use it at home too.
+
+---
+
+## 3. Connect from your iPhone (3 minutes)
+
+1. Open **Safari** and go to the address from step 2.
+2. Tap the **Share** button, then **Add to Home Screen**. Ghost now has its own icon and opens full screen, like an app.
+3. Open Ghost from the home screen, tap your PC, and type your PIN.
+
+**Gestures** (like Jump Desktop):
+
+| Do this | To |
+|---|---|
+| Tap | Click |
+| Double-tap | Double-click |
+| Tap, then tap again and drag | Drag (select text, move windows) |
+| Touch and hold | Right-click |
+| Two-finger tap | Right-click |
+| Two-finger drag | Scroll |
+| Pinch | Zoom in and out (then drag with one finger to look around) |
+| Three-finger tap | Show or hide the keyboard |
+
+**The toolbar:** tap the small tab at the top of the screen to show it.
+
+- **Keyboard**: opens the iPhone keyboard plus a row of PC keys (Esc, Tab, Ctrl, Alt, Shift, Win, arrows, F1 to F12). Tap Ctrl once for one shortcut, or twice to keep it held.
+- **Hand / trackpad**: switches between **Touch** (tap exactly where you want to click) and **Trackpad** (drag anywhere to move a pointer, like a laptop trackpad).
+- **⌘**: Windows shortcuts such as Start menu, Switch apps, Task Manager and Lock.
+- **Clipboard**: copy text from the PC to your iPhone, or send text to the PC.
+- **Upload**: send photos or files to the PC. They land in **Downloads › Ghost** on the PC.
+- **Sliders**: picture quality (Auto, Sharp, Smooth, Data saver) and sound.
+- **Power**: disconnect.
+
+Turn the iPhone sideways for a bigger picture.
+
+Prefer a real app? You can build one with Xcode on a Mac: see **Build it yourself → iPhone app** in the [README](README.md). It works the same way.
+
+---
+
+## 4. Connect from an Android phone (3 minutes)
+
+1. On the phone, open the Ghost **Releases** page on GitHub, download **Ghost-1.1.0-Android.apk**, and tap it.
 2. If Android says your browser isn't allowed to install unknown apps, tap **Settings**, turn on **Allow from this source**, and go back.
 3. If Google Play Protect warns about the app, tap **More details**, then **Install anyway**. It warns because the app doesn't come from the Play Store.
-4. Open NeonJump, enter the PC address, Machine ID and PIN, then tap **Connect to PC**.
+4. Open Ghost, tap **Add computer**, type the PC's address from step 2, then tap your PC and type your PIN. The gestures and toolbar are the same as on the iPhone.
 
-This is a test build, signed with a temporary key. If a newer version won't install over the old one, uninstall NeonJump first, then install the new file.
+This is a test build, signed with a temporary key. If a newer version won't install over the old one, uninstall Ghost first, then install the new file. (Chrome's **Add to Home screen** on the PC's address works too, with no download.)
 
-## 6. Use it away from home with Tailscale (5 min)
-1. Make a free account at **tailscale.com**. Install Tailscale on the **PC**, the **MacBook** and the **phone**, and sign in to the same account on all of them.
-2. On the PC, right-click the NeonJump icon by the clock, choose **Quit NeonJump**, then open NeonJump again from the Start menu. The page now also shows an address starting with **100.** and marked "Tailscale". Use that address on the MacBook and the phone. It works from anywhere, including on mobile data.
-3. Keep Tailscale switched on on the phone when you're out.
+---
 
-## If something goes wrong
-- **"PC not found"**: NeonJump on the PC isn't sharing. Open it from the tray and click Start Sharing.
-- **"Can't reach the PC"**: the PC is off or asleep, or (away from home) Tailscale is off on one of the devices.
-- **"Too many wrong PINs"**: wait 15 minutes.
-- **Admin windows don't respond to clicks** (Task Manager, "allow changes" prompts): Windows blocks remote control of those for normal apps. Do them in person.
+## 5. Use it away from home (5 minutes, once)
+
+At home, your devices find the PC over your Wi-Fi. Away from home, use **Tailscale**, a free app that links your own devices privately. No router settings needed.
+
+1. Install **Tailscale** on the PC, the phone and the Mac, from [tailscale.com/download](https://tailscale.com/download) or the App Store.
+2. Sign in with the **same account** on all of them.
+3. In Ghost on the PC, a new address appears marked **Anywhere · Tailscale**, within a minute. It starts with `http://100.`.
+4. On the phone and the Mac, add that address in Ghost: **Add computer** (the + button), paste the address, save. It works on any Wi-Fi or on mobile data, as long as Tailscale is on.
+
+**Optional: secure link.** In Ghost on the PC, the Tailscale card offers **Turn on secure link**. It gives an `https://` address that only your Tailscale devices can open. With it, the clipboard syncs by itself and your iPhone screen stays on while connected. Tailscale may ask you to turn on HTTPS once, in a page it opens.
+
+---
+
+## If you used NeonJump before
+
+- The installer removes NeonJump. Ghost keeps your PC name and PIN, so you don't have to set anything again.
+- Your devices use the **same address** as before. Your saved computers carry over in the browser.
+- On the iPhone, delete the old **NeonJump** home-screen icon and add Ghost again (step 3), to get the new name and icon. The Ghost phone apps are new apps: uninstall the NeonJump app when Ghost works.
+- If an old page says *"This PC now runs Ghost… Reload this page"*, reload it.
+- Windows may ask once more whether Ghost may use networks. Click **Allow**.
+
+---
+
+## If something doesn't work
+
+| What you see | What to do |
+|---|---|
+| **Can't reach** your PC | Check the PC is on and the ghost icon is by the clock. Away from home, check Tailscale is on, on both devices. |
+| **Sharing is paused** | On the PC, open Ghost and click **Resume sharing**. Your device reconnects by itself. |
+| **Wrong PIN** | After 5 wrong tries, that device waits 15 minutes. |
+| A key or mouse button seems stuck | Right-click the ghost icon › **Release stuck keys and mouse**. On your device: tap the dot at the left of the toolbar › **Release stuck keys and mouse**. |
+| **In use** on your computer list | Another device is connected. Connect anyway to take over. |
+| The picture is blurry | Sliders › **Sharp**. On a slow connection, **Data saver**. |
+| No sound | Sliders › turn on **Sound from the PC**. On the PC, Ghost's **Share sound** setting must be on too. |
+| A window ignores clicks and typing | It's running as administrator (Task Manager is one). Windows keeps those away from normal apps: use it at the PC. |
+
+---
+
+## What Ghost can't do (yet)
+
+- **The Windows sign-in or lock screen, Ctrl+Alt+Del, and admin ("Do you want to allow…") prompts** can't be seen or controlled. Windows hides these from normal apps. If you lock the PC remotely, someone has to unlock it at the PC.
+- It can't **wake a sleeping or switched-off PC**. Ghost keeps the PC awake while sharing is on.
+- It can't **change the PC's screen resolution**. With several monitors, pick one from the toolbar.
+- **One device at a time.** A second device takes over, and the first is told.
+- On the iPhone over a plain `http://` address, copying from the PC needs one tap (**Copy here**), and the screen may dim after a while. The secure link (step 5) fixes both.
