@@ -186,6 +186,22 @@ jobs:
               exit 1
             fi
           done
+      - name: Write the release notes from the changelog
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v h="## $v" '(index($0, h " ") == 1 || $0 == h) { p = 1; next } /^## / { p = 0 } p' CHANGELOG.md > changes.md
+          if [ "$(grep -c . changes.md)" -lt 2 ]; then
+            echo "::error::CHANGELOG.md has no section for $v. Add one first."
+            exit 1
+          fi
+          {
+            echo "**Which file?** Windows PC: \`Ghost-Setup-$v.exe\` · Mac with an Apple chip: \`Ghost-$v-arm64.dmg\` · Intel Mac: \`Ghost-$v.dmg\` · Linux: the \`.deb\` or \`.AppImage\` · Android: \`Ghost-$v-Android.apk\` · Any computer, nothing to install: \`Ghost-Viewer-$v.html\` · iPhone: open your PC's address in Safari and add it to the Home Screen."
+            echo
+            cat changes.md
+            echo
+            echo "---"
+            echo "How to install: see the [setup guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/SETUP-GUIDE.md)."
+          } > release-notes.md
       - name: Download all build artifacts
         uses: actions/download-artifact@v8
         with:
@@ -195,4 +211,5 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           name: Ghost ${{ github.ref_name }}
+          body_path: release-notes.md
           files: release-assets/*
