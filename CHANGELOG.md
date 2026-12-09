@@ -31,6 +31,7 @@ NeonJump is now **Ghost**: a new name, a new green-on-black "digital rain" look,
 - The "Machine ID" is gone: the address and PIN are enough. Devices still on the old NeonJump page are told to reload it.
 - The phone apps are new apps (`com.ghost.mobile`), with the ghost icon and a black start screen.
 - `npm run build:win` now makes the Ghost installer in one step on Windows, Mac or Linux (it needs NSIS). The Android app is named `Ghost-<version>-Android.apk`, and the one-file viewer is built and published with every release.
+- Automatic builds still check every push and pull request, but keep the finished files only for releases and for builds started by hand (for 3 days), and the secret scan no longer stores a report file. Keeping every file from every build had filled GitHub's storage, which stopped the builds.
 
 ## After 1.0.4 (NeonJump, never released on its own)
 These changes were made to NeonJump on GitHub after 1.0.4. Ghost 1.1.0 replaces that code: it includes these fixes, or does the same in its own way, except where Ghost works differently (for example, it has no Machine ID).

@@ -146,7 +146,9 @@ cd mobile && npm install && npm run android:setup && npx cap open android
 `node tools/make-icons.js` redraws every icon and installer picture from `tools/brand.js`. It needs Google Chrome and the `playwright-core` package (see the top of the file).
 
 ## GitHub automatic builds
-Every push to `main` and every pull request builds the Windows installer, both Mac apps, the Linux packages, the Android app and the one-file viewer, and checks that the iPhone app builds. The files are under each run on the **Actions** tab.
+Every push to `main` and every pull request checks that the Windows installer, both Mac apps, the Linux packages, the Android app, the one-file viewer and the iPhone app all build. To save GitHub's storage, which is small and fills up fast, those builds don't keep the finished files.
+
+To get the files without publishing a release, open the **Actions** tab, choose **Build Ghost**, and click **Run workflow**. The files are attached to that run, at the bottom of its page, for 3 days.
 
 To publish a new version:
 1. Raise the version number everywhere it appears: `VERSION`, `desktop/package.json` and `mobile/package.json` (run `npm version X.Y.Z --no-git-tag-version` in `desktop` and in `mobile`, so each `package-lock.json` updates too), `VERSION` at the top of `desktop/public/js/core.js`, the badge at the top of this README, and the title of `SETUP-GUIDE.md`. Then run `node tools/build-viewer.js` (it stops if the version numbers don't match) and commit `mobile/www/index.html` too.

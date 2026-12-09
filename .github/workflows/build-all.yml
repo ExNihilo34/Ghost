@@ -12,6 +12,17 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request stops the older build.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every push and pull request checks that everything builds. The finished files are
+# kept only for releases (tags) and for builds started by hand (Actions > Run workflow),
+# for 3 days: GitHub's storage for them is small and fills up fast.
+env:
+  KEEP_FILES: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
+
 jobs:
   desktop:
     strategy:
@@ -54,9 +65,7 @@ jobs:
       - name: Install NSIS
         if: matrix.os == 'windows-latest'
         shell: pwsh
-        run: |
-          if (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") { Write-Host "NSIS is already installed" }
-          else { choco install nsis -y --no-progress }
+        run: if (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") { Write-Host "NSIS is already installed" } else { choco install nsis -y --no-progress }
 
       - name: Install desktop dependencies
         working-directory: desktop
@@ -67,11 +76,13 @@ jobs:
         run: ${{ matrix.cmd }}
 
       - name: Upload ${{ matrix.name }} artifact
+        if: env.KEEP_FILES == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: Ghost-${{ matrix.name }}
           path: ${{ matrix.artifacts }}
           if-no-files-found: error
+          retention-days: 3
 
   # The viewer in a single HTML file: works when opened straight from a Mac or PC.
   viewer:
@@ -92,11 +103,13 @@ jobs:
             exit 1
           fi
       - name: Upload the viewer
+        if: env.KEEP_FILES == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: Ghost-Viewer
           path: desktop/dist/Ghost-Viewer-*.html
           if-no-files-found: error
+          retention-days: 3
 
   android:
     runs-on: ubuntu-latest
@@ -122,11 +135,13 @@ jobs:
       - name: Name the APK after the version
         run: cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "Ghost-$(node -p "require('./mobile/package.json').version")-Android.apk"
       - name: Upload Android APK
+        if: env.KEEP_FILES == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: Ghost-Android-APK
           path: Ghost-*-Android.apk
           if-no-files-found: error
+          retention-days: 3
 
   ios:
     runs-on: macos-latest
