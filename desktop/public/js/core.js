@@ -1,7 +1,15 @@
 // Ghost viewer: environment, storage, and the small UI kit every screen uses.
 'use strict';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
+// Is version a ("1.10.0") newer than version b ("1.9.3")?
+function isNewerVersion(a, b) {
+  const x = String(a || '').split('.').map(Number);
+  const y = String(b || '').split('.').map(Number);
+  if (x.length !== 3 || y.length !== 3 || x.concat(y).some((n) => !Number.isFinite(n))) return false;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
 const DEFAULT_PORT = 3000;
 
 // ---------- Where the viewer is running ----------

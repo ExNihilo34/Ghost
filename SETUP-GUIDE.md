@@ -1,4 +1,4 @@
-# Ghost 1.1.0: setup guide
+# Ghost 1.2.0: setup guide
 
 Ghost lets you see and use your Windows PC from your iPhone, Android phone or Mac, at home or away. It's the new version of NeonJump: a new name, a new green-on-black look, and it now works much like Jump Desktop (a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending).
 
@@ -8,7 +8,7 @@ Setting it up takes about 10 minutes. The files are on the [Releases page](../..
 
 ## 1. Install Ghost on the PC (3 minutes)
 
-1. On the PC, double-click **Ghost-Setup-1.1.0.exe**.
+1. On the PC, double-click **Ghost-Setup-1.2.0.exe**.
 2. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**. This appears because Ghost isn't signed with a paid certificate. It doesn't mean anything is wrong.
 3. Click **Install**. If NeonJump is on the PC, it's closed and removed for you, and Ghost keeps your PC name and PIN.
 4. If Windows asks whether Ghost may use networks, click **Allow**. Your other devices can't reach the PC without this.
@@ -43,7 +43,7 @@ The PC has to be **on and signed in to Windows**. Ghost keeps it from going to s
 - Move the pointer to the **top edge** to show the toolbar. It has Windows shortcuts (Start menu, Task Manager and more), clipboard, sending files, picture quality and sound, full screen, and disconnect.
 - Copy on the PC, and paste on the Mac (and the other way round).
 
-**Another way:** double-click **Ghost-Viewer-1.1.0.html** on the Mac. It's the same viewer in a single file, so you don't need to remember the address. Click **Add computer** and type the address once.
+**Another way:** double-click **Ghost-Viewer-1.2.0.html** on the Mac. It's the same viewer in a single file, so you don't need to remember the address. Click **Add computer** and type the address once.
 
 > **Home Wi-Fi only:** on an address like `http://192.168.1.20:3000`, your PIN and the set-up of each connection are sent **unencrypted**. Anyone who can watch or tamper with that network could capture them and take control of the PC. Only use it on Wi-Fi you trust. The Tailscale address from step 5 encrypts everything, so you can use it at home too.
 
@@ -86,7 +86,7 @@ Prefer a real app? You can build one with Xcode on a Mac: see **Build it yoursel
 
 ## 4. Connect from an Android phone (3 minutes)
 
-1. On the phone, open the Ghost **Releases** page on GitHub, download **Ghost-1.1.0-Android.apk**, and tap it.
+1. On the phone, open the Ghost **Releases** page on GitHub, download **Ghost-1.2.0-Android.apk**, and tap it.
 2. If Android says your browser isn't allowed to install unknown apps, tap **Settings**, turn on **Allow from this source**, and go back.
 3. If Google Play Protect warns about the app, tap **More details**, then **Install anyway**. It warns because the app doesn't come from the Play Store.
 4. Open Ghost, tap **Add computer**, type the PC's address from step 2, then tap your PC and type your PIN. The gestures and toolbar are the same as on the iPhone.
@@ -107,6 +107,10 @@ At home, your devices find the PC over your Wi-Fi. Away from home, use **Tailsca
 **Optional: secure link.** In Ghost on the PC, the Tailscale card offers **Turn on secure link**. It gives an `https://` address that only your Tailscale devices can open. With it, the clipboard syncs by itself and your iPhone screen stays on while connected. Tailscale may ask you to turn on HTTPS once, in a page it opens.
 
 ---
+
+## Updates
+
+Ghost on a Windows PC updates itself: it checks for a new version every few hours and installs it while nobody is connected. If you're connected when an update is waiting, the viewer offers **Update now**; your device reconnects by itself about a minute later. You can see and control this in the Ghost window under **Settings › Updates**. The one-file viewer and the phone apps don't update themselves: download the new ones from the Releases page when you like.
 
 ## If you used NeonJump before
 

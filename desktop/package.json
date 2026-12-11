@@ -1,7 +1,7 @@
 {
   "name": "ghost-desktop",
   "productName": "Ghost",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Ghost: control your PC from your phone or laptop, at home or away. Free and private.",
   "main": "main.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "build:win": "electron-builder --win dir -c.win.signAndEditExecutable=false && node ../tools/brand-exe.js && node ../tools/build-installer.js",
     "build:mac": "electron-builder --mac",
     "build:linux": "electron-builder --linux",
-    "build:viewer": "node ../tools/build-viewer.js"
+    "build:viewer": "node ../tools/build-viewer.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@nut-tree-fork/nut-js": "^4.2.0",
@@ -35,6 +36,7 @@
       "input.js",
       "settings.js",
       "tailscale.js",
+      "updater.js",
       "engine/**/*",
       "dashboard/**/*",
       "public/**/*",

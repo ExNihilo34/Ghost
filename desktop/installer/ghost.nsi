@@ -7,6 +7,7 @@
 Unicode true
 ManifestDPIAware true
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
 
 !ifndef VERSION
   ; Read the version from package.json, unless given with -DVERSION=...
@@ -75,8 +76,10 @@ Function WelcomeShow
   SendMessage $0 ${WM_SETTEXT} 0 "STR:&Install"
 FunctionEnd
 
+; No /T: when Ghost updates itself, this installer was started by Ghost, and /T would close it too.
+; Every Ghost process has the same name, so /IM alone still closes them all.
 !macro CloseApp NAME
-  nsExec::Exec 'taskkill /IM "${NAME}" /T /F'
+  nsExec::Exec 'taskkill /IM "${NAME}" /F'
   Pop $0
 !macroend
 
@@ -130,7 +133,12 @@ Section "Ghost" SecMain
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
 
   ; Start Ghost straight away, so an update done from a remote session reconnects by itself.
-  Exec '"$INSTDIR\${EXE}"'
+  ; A quiet install (/S) is Ghost updating itself: start it in the tray, without opening its window.
+  ${If} ${Silent}
+    Exec '"$INSTDIR\${EXE}" --hidden'
+  ${Else}
+    Exec '"$INSTDIR\${EXE}"'
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"

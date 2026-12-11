@@ -284,10 +284,66 @@
     { key: 'keepAwake', title: 'Keep this PC awake', sub: 'Stops it from going to sleep while sharing is on.' },
     { key: 'shareSound', title: 'Share this PC’s sound', sub: 'Play its sound on the connected device.', only: 'win32' },
     { key: 'clipboardSync', title: 'Share clipboard', sub: 'Copy on one device, paste on the other.' },
-    { key: 'notifyOnConnect', title: 'Tell me when a device connects', sub: 'Shows a notification on this PC.' }
+    { key: 'notifyOnConnect', title: 'Tell me when a device connects', sub: 'Shows a notification on this PC.' },
+    { key: 'autoUpdate', title: 'Update Ghost by itself', sub: 'Installs new versions while nobody is connected.', only: 'win32' }
   ];
 
+  function ago(ts) {
+    if (!ts) return '';
+    const m = Math.round((Date.now() - ts) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+  }
+
+  function renderUpdate() {
+    const card = $('updCard');
+    const u = st.update || {};
+    const key = JSON.stringify([u.phase, u.latest, u.error, Math.round((u.progress || 0) * 20), u.checkedAt && ago(u.checkedAt), st.prefs.autoUpdate]);
+    if (card.dataset.key === key) return;
+    card.dataset.key = key;
+    const head = (ic, title, pill) => h('div', { class: 'ts-head' }, icon(ic), h('span', null, title), pill ? h('span', { class: 'pill' }, pill) : null);
+    const checkBtn = (label = 'Check now') => h('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: async () => { const r = await api.update('check'); if (r && r.phase === 'up-to-date' && !r.error) toast('Ghost is up to date'); } }, label);
+    let parts;
+    switch (u.phase) {
+      case 'checking':
+        parts = [head('i-info', 'Checking for updates…'), h('div', { class: 'ts-actions' }, h('span', { class: 'spinner' }))];
+        break;
+      case 'downloading':
+        parts = [head('i-info', `Getting Ghost ${u.latest}…`), h('div', { class: 'upd-bar' }, h('i', { style: `width: ${Math.round((u.progress || 0) * 100)}%` }))];
+        break;
+      case 'ready':
+        parts = [head('i-info', `Ghost ${u.latest} is ready`, 'update'),
+          h('div', null, st.prefs.autoUpdate
+            ? 'It installs by itself once nobody has been connected for a few minutes. Ghost restarts and devices reconnect on their own.'
+            : 'Click Update now. Ghost restarts and devices reconnect on their own.'),
+          u.error ? h('div', { class: 'error-text' }, u.error) : null,
+          h('div', { class: 'ts-actions' },
+            h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => api.update('install') }, 'Update now'),
+            u.page ? h('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => api.update('page') }, icon('i-external'), 'What’s new') : null)];
+        break;
+      case 'installing':
+        parts = [head('i-info', `Installing Ghost ${u.latest}…`), h('div', null, 'Ghost closes and opens again in a moment.')];
+        break;
+      case 'manual':
+        parts = [head('i-info', `Ghost ${u.latest} is out`, 'update'), h('div', null, 'Download it and install it over this one. Your settings are kept.'),
+          h('div', { class: 'ts-actions' }, h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => api.update('page') }, icon('i-external'), 'Download'))];
+        break;
+      case 'error':
+        parts = [head('i-alert', 'Couldn’t check for updates'), h('div', { class: 'error-text' }, u.error || 'Ghost tries again later.'), h('div', { class: 'ts-actions' }, checkBtn('Try again'))];
+        break;
+      case 'dev':
+        parts = [head('i-info', 'Updates'), h('div', null, 'This copy of Ghost wasn’t installed with the installer, so it doesn’t update itself.')];
+        break;
+      default:
+        parts = [head('i-check', `Ghost ${st.version}`, u.phase === 'up-to-date' ? 'up to date' : null),
+          h('div', null, u.checkedAt ? `Checked ${ago(u.checkedAt)}. Ghost checks for new versions every few hours.` : 'Ghost checks for new versions every few hours.'),
+          u.error ? h('div', { class: 'hint' }, u.error) : null,
+          h('div', { class: 'ts-actions' }, checkBtn())];
+    }
+    card.replaceChildren(...parts.filter(Boolean));
+  }
+
   function renderThisPc() {
+    renderUpdate();
     const name = $('nameInput');
     if (document.activeElement !== name) name.value = st.name;
     $('pinSub').textContent = 'Each device asks for it once. Keep it private.';

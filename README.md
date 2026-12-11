@@ -1,6 +1,6 @@
 # Ghost: free, private remote desktop
 
-![version](https://img.shields.io/badge/version-1.1.0-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
+![version](https://img.shields.io/badge/version-1.2.0-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
 
 See and control your Windows PC from your iPhone, iPad, Android phone, Mac, or any computer's web browser, at home or away.
 Green-on-black "digital rain" look, and it works much like Jump Desktop: a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending.

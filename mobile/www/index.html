@@ -1027,7 +1027,15 @@ body:has(#keybar:not([hidden])) .toasts { bottom: calc(var(--kb-covered, 0px) + 
 // Ghost viewer: environment, storage, and the small UI kit every screen uses.
 'use strict';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
+// Is version a ("1.10.0") newer than version b ("1.9.3")?
+function isNewerVersion(a, b) {
+  const x = String(a || '').split('.').map(Number);
+  const y = String(b || '').split('.').map(Number);
+  if (x.length !== 3 || y.length !== 3 || x.concat(y).some((n) => !Number.isFinite(n))) return false;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
 const DEFAULT_PORT = 3000;
 
 // ---------- Where the viewer is running ----------
@@ -2462,6 +2470,8 @@ class Session {
       case 'auth-ok':
         this.sessionId = m.sessionId;
         this.pausedOnPc = false;
+        this.pcVersion = String(m.version || '');
+        this.pcUpdate = typeof m.update === 'string' && m.update ? m.update : null;
         if (m.name && !this.c.name) { this.c.name = m.name; saveComputers(); }
         if (this.rememberPin && this.pin && this.c.pin !== this.pin) { this.c.pin = this.pin; saveComputers(); }
         this.c.pinKind = /\D/.test(this.pin) ? 'text' : 'digits';
@@ -2627,6 +2637,7 @@ class Session {
     connectScreen.hide(true);
     view.onLive(wasLost);
     this.startWatch();
+    this.mentionUpdates(wasLost);
   }
 
   onPeerState() {
@@ -2822,7 +2833,46 @@ class Session {
     this.retryTimer = setTimeout(() => this.connect(), delay);
   }
 
+  // A newer Ghost is waiting on the PC, or this viewer is older than the PC's.
+  mentionUpdates(wasLost) {
+    if (wasLost && this.updatingPc) {
+      this.updatingPc = false;
+      if (this.pcVersion !== this.versionBeforeUpdate) toast(`${displayName(this.c)} now runs Ghost ${this.pcVersion}`, { type: 'ok', id: 'update' });
+      else toast('The update didn’t install. Ghost on the PC says why, and tries again later.', { type: 'warn', id: 'update' });
+      return;
+    }
+    if (wasLost) return;
+    if (this.pcUpdate) {
+      toast(`Ghost ${this.pcUpdate} is ready for this PC`, {
+        type: 'info', icon: 'i-info', id: 'update', duration: 9000,
+        action: { label: 'Update now', onClick: () => this.updatePc() }
+      });
+    } else if (isNewerVersion(this.pcVersion, VERSION) && !/^https?:$/.test(location.protocol)) {
+      // The one-file viewer and the phone app don't update with the PC.
+      toast(`The PC runs Ghost ${this.pcVersion}, this viewer is ${VERSION}. Open the PC’s address in your browser for the newest viewer.`, { type: 'info', id: 'viewer-old', duration: 8000 });
+    }
+  }
+
+  updatePc() {
+    if (!this.pcUpdate) return;
+    this.updatingPc = true;
+    this.versionBeforeUpdate = this.pcVersion;
+    this.signal({ type: 'update-now' });
+    toast(`Updating Ghost on ${displayName(this.c)}… it reconnects by itself in about a minute.`, { type: 'info', spinner: true, id: 'update', duration: 60000 });
+  }
+
   kicked(reason, message) {
+    if (reason === 'updating') {
+      // Ghost is installing its update on the PC: wait for it, then carry on by itself.
+      if (!this.updatingPc) this.versionBeforeUpdate = this.pcVersion;
+      this.updatingPc = true;
+      this.pausedOnPc = true;
+      if (this.everLive) {
+        toast(message || 'Ghost is updating on the PC. It reconnects by itself.', { type: 'info', spinner: true, id: 'update', duration: 60000 });
+        return this.lose('paused');
+      }
+      return this.fail('paused');
+    }
     if (reason === 'paused') {
       // Sharing was paused on the PC: wait for it to come back, then carry on by itself.
       this.pausedOnPc = true;
@@ -3476,6 +3526,7 @@ const view = {
       menuItem({ icon: 'i-chart', label: 'Show connection stats', checked: this.hudOn, onClick: () => { saveSettings({ showStats: !settings.showStats }); this.applyStatsVisibility(); } }),
       IS_TOUCH_DEVICE && this.layout.zoom > 1.01 ? menuItem({ icon: 'i-fit', label: 'Zoom out to fit', onClick: () => { this.layout.zoom = 1; this.relayout(); } }) : null,
       menuItem({ icon: 'i-x', label: 'Release stuck keys and mouse', onClick: () => { window.ghostInput.releaseAll(); toast('Released all keys and buttons', { type: 'ok', id: 'released' }); } }),
+      s.pcUpdate ? menuItem({ icon: 'i-info', label: `Update this PC to Ghost ${s.pcUpdate}`, sub: 'Reconnects by itself in about a minute', onClick: () => s.updatePc() }) : null,
       menuSep(),
       menuItem({ icon: 'i-power', label: 'Disconnect', danger: true, onClick: () => s.end('user') })
     ];

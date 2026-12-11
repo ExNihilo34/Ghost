@@ -326,6 +326,7 @@ const view = {
       menuItem({ icon: 'i-chart', label: 'Show connection stats', checked: this.hudOn, onClick: () => { saveSettings({ showStats: !settings.showStats }); this.applyStatsVisibility(); } }),
       IS_TOUCH_DEVICE && this.layout.zoom > 1.01 ? menuItem({ icon: 'i-fit', label: 'Zoom out to fit', onClick: () => { this.layout.zoom = 1; this.relayout(); } }) : null,
       menuItem({ icon: 'i-x', label: 'Release stuck keys and mouse', onClick: () => { window.ghostInput.releaseAll(); toast('Released all keys and buttons', { type: 'ok', id: 'released' }); } }),
+      s.pcUpdate ? menuItem({ icon: 'i-info', label: `Update this PC to Ghost ${s.pcUpdate}`, sub: 'Reconnects by itself in about a minute', onClick: () => s.updatePc() }) : null,
       menuSep(),
       menuItem({ icon: 'i-power', label: 'Disconnect', danger: true, onClick: () => s.end('user') })
     ];
