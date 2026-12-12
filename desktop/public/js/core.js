@@ -1,7 +1,7 @@
 // Ghost viewer: environment, storage, and the small UI kit every screen uses.
 'use strict';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 // Is version a ("1.10.0") newer than version b ("1.9.3")?
 function isNewerVersion(a, b) {
   const x = String(a || '').split('.').map(Number);
@@ -97,7 +97,10 @@ function cleanComputer(c) {
     favorite: !!c.favorite,
     lastUsed: Number(c.lastUsed) || 0,
     created: Number(c.created) || Date.now(),
-    auto: !!c.auto
+    auto: !!c.auto,
+    // Network card addresses of the PC (for waking it), and the zoom last used on this device.
+    macs: Array.isArray(c.macs) ? c.macs.filter((m) => /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(m)).slice(0, 4) : [],
+    view: c.view && Number.isFinite(c.view.zoom) ? { zoom: Number(c.view.zoom), cx: Number(c.view.cx) || 0.5, cy: Number(c.view.cy) || 0.5 } : null
   };
 }
 
@@ -371,6 +374,8 @@ function toast(message, opts = {}) {
       if (s) text.textContent = s;
       const sp = t.querySelector('.spinner');
       if (sp) sp.replaceWith(icon('i-check'));
+      const act = t.querySelector('.toast-action');
+      if (act) act.remove();          // nothing left to cancel
       if (bar) bar.parentElement.remove();
       t.className = 'toast ok';
       arm(ms);

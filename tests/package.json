@@ -1,0 +1,11 @@
+{
+  "name": "ghost-tests",
+  "private": true,
+  "description": "Checks Ghost's viewer in a real browser: keys, touch gestures, pinch.",
+  "scripts": {
+    "test": "node --test viewer/*.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

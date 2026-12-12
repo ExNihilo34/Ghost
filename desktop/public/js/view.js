@@ -41,6 +41,8 @@ const view = {
   open(s) {
     this.s = s;
     this.locked = false;
+    this.displayMode = null;
+    this.sizeMenuOpen = false;
     this.remoteClip = '';
     this.pendingClip = null;
     this.layout.zoom = 1;
@@ -95,6 +97,7 @@ const view = {
     keepAwake.on();
     this.applyStatsVisibility();
     if (!wasLost) {
+      this.restoreView();
       this.toolbar.expand(3500);
       this.firstTips();
     } else {
@@ -177,6 +180,39 @@ const view = {
     const L = this.layout;
     $('canvas').style.transform = `translate3d(${L.tx}px, ${L.ty}px, 0) scale(${L.scale})`;
     if (window.ghostInput) window.ghostInput.onLayout();
+    this.rememberView();
+  },
+
+  // Phones and tablets: remember the zoom and the spot you were looking at, per PC.
+  rememberView() {
+    if (!IS_TOUCH_DEVICE || !this.s || !this.s.live || this.restoringView) return;
+    clearTimeout(this.viewTimer);
+    this.viewTimer = setTimeout(() => {
+      const s = this.s;
+      if (!s || !s.live) return;
+      const L = this.layout;
+      const c = this.toRemote(L.sw / 2, L.availH / 2);
+      const next = L.zoom > 1.02 ? { zoom: Math.round(L.zoom * 100) / 100, cx: clamp(c.x, 0, 1), cy: clamp(c.y, 0, 1) } : null;
+      if (JSON.stringify(next) === JSON.stringify(s.c.view || null)) return;
+      s.c.view = next;
+      saveComputers();
+    }, 600);
+  },
+
+  restoreView() {
+    const s = this.s;
+    const saved = s && s.c.view;
+    if (!IS_TOUCH_DEVICE || !saved || !(saved.zoom > 1.02)) return;
+    this.restoringView = true;
+    const L = this.layout;
+    L.zoom = saved.zoom;
+    this.relayout();
+    // Put the remembered spot back in the middle of the screen.
+    L.tx = L.sw / 2 - saved.cx * L.vw * L.scale;
+    L.ty = L.availH / 2 - saved.cy * L.vh * L.scale;
+    this.clampPan();
+    this.applyTransform();
+    this.restoringView = false;
   },
 
   // Computers: when the picture is bigger than the window, the view follows the mouse.
@@ -275,7 +311,7 @@ const view = {
       case 'displays': this.displaysMenu(btn); break;
       case 'keys': this.shortcutsMenu(btn); break;
       case 'clipboard': this.clipboardMenu(btn); break;
-      case 'files': $('filePick').click(); this.toolbar.arm(2500); break;
+      case 'files': this.filesMenu(btn); break;
       case 'quality': this.qualityMenu(btn); break;
       case 'scale':
         saveSettings({ scale: settings.scale === 'actual' ? 'fit' : 'actual' });
@@ -292,6 +328,78 @@ const view = {
   },
 
   menuClosed() { this.toolbar.arm(IS_TOUCH_DEVICE ? 2500 : 1500); },
+
+  filesMenu(anchor) {
+    const s = this.s;
+    const canPull = !!(s.hostInfo && s.hostInfo.pull);
+    if (!canPull) { $('filePick').click(); this.toolbar.arm(2500); return; }
+    openMenu(anchor, [
+      menuTitle('Files'),
+      menuItem({ icon: 'i-upload', label: 'Send files to the PC', sub: 'They land in Downloads › Ghost', onClick: () => $('filePick').click() }),
+      menuItem({ icon: 'i-download', label: 'Get files from the PC', sub: 'Pick them in a window on the PC', onClick: () => s.files.requestFromPc() })
+    ], { onClose: () => this.menuClosed() });
+  },
+
+  // ---------- the PC's screen size (resolution) ----------
+  deviceScreen() {
+    // This device's screen in pixels, capped so text on the PC stays readable on a phone.
+    const k = Math.min(window.devicePixelRatio || 1, 2);
+    return { width: Math.round(window.innerWidth * k), height: Math.round(window.innerHeight * k) };
+  },
+
+  screenSizeMenu(anchor) {
+    const s = this.s;
+    this.sizeAnchor = anchor;
+    const m = this.displayMode;
+    const items = [menuTitle('Screen size on the PC')];
+    if (!m) {
+      items.push(h('div', { class: 'menu-row' }, h('span', { class: 'spinner' }), h('span', { class: 'grow faint' }, 'Asking the PC…')));
+      s.send({ type: 'display-mode', op: 'list' });
+    } else if (m.supported === false) {
+      items.push(h('div', { class: 'menu-foot' }, 'Changing the screen size works when the PC runs Windows.'));
+    } else if (!m.modes || !m.modes.length) {
+      items.push(h('div', { class: 'menu-foot' }, m.error || 'The PC didn’t list its screen sizes.'));
+    } else {
+      const fit = this.deviceScreen();
+      items.push(menuItem({
+        icon: 'i-fit', label: IS_TOUCH_DEVICE ? 'Fit this phone or tablet' : 'Fit this screen',
+        sub: 'Picks the PC screen size closest to this device',
+        onClick: () => this.askDisplayMode({ op: 'fit', width: fit.width, height: fit.height })
+      }));
+      items.push(menuSep());
+      for (const mode of m.modes) {
+        items.push(menuItem({
+          label: `${mode.width} × ${mode.height}`,
+          checked: mode.width === m.width && mode.height === m.height,
+          onClick: () => this.askDisplayMode({ op: 'set', width: mode.width, height: mode.height })
+        }));
+      }
+      if (m.changed) items.push(menuSep(), menuItem({ icon: 'i-monitor', label: 'Back to the PC’s normal size', onClick: () => this.askDisplayMode({ op: 'reset' }) }));
+      items.push(h('div', { class: 'menu-foot' }, 'Ghost puts the PC’s screen back when you disconnect.'));
+    }
+    openMenu(anchor, items, { force: true, onClose: () => { this.sizeMenuOpen = false; this.menuClosed(); } });
+    this.sizeMenuOpen = true;
+  },
+
+  askDisplayMode(msg) {
+    this.s.send({ type: 'display-mode', ...msg });
+    toast('Changing the PC’s screen size…', { type: 'info', spinner: true, id: 'display', duration: 6000 });
+  },
+
+  onDisplayMode(m) {
+    this.displayMode = m;
+    if (m.op === 'list') {
+      // The menu was waiting for this list: show it filled in.
+      if (this.sizeMenuOpen && this.sizeAnchor && this.sizeAnchor.isConnected) this.screenSizeMenu(this.sizeAnchor);
+      return;
+    }
+    const t = document.querySelector('.toast[data-toast="display"]');
+    if (t) t.remove();
+    if (!m.ok) { toast(m.error || 'The PC couldn’t change its screen size.', { type: 'error', id: 'display' }); return; }
+    toast(m.op === 'reset' ? 'The PC’s screen is back to normal' : m.same ? `The PC is already at ${m.width} × ${m.height}` : `The PC’s screen is now ${m.width} × ${m.height}`, { type: 'ok', id: 'display' });
+    this.layout.zoom = 1;
+    requestAnimationFrame(() => this.relayout());
+  },
 
   paintModeIcon() {
     const use = $('modeIcon');
@@ -322,7 +430,13 @@ const view = {
         statCell('Picture', st.width ? `${st.width}×${st.height}` : '–'),
         statCell('Frames', st.fps != null ? `${st.fps} fps` : '–'),
         statCell('Speed', st.kbps != null ? formatRate(st.kbps) : (hs.kbps != null ? formatRate(hs.kbps) : '–'))),
+      hs.pc ? h('div', { class: 'menu-stats mono' },
+        statCell('PC processor', hs.pc.cpu != null ? `${hs.pc.cpu} %` : '–'),
+        statCell('PC memory', hs.pc.memTotal ? `${Math.round((hs.pc.memUsed / hs.pc.memTotal) * 100)} %` : '–'),
+        statCell('Disk free', hs.pc.diskFree != null ? formatBytes(hs.pc.diskFree) : '–'),
+        statCell('PC on for', hs.pc.uptime != null ? formatUptime(hs.pc.uptime) : '–')) : null,
       menuSep(),
+      ...this.wakeItems(),
       menuItem({ icon: 'i-chart', label: 'Show connection stats', checked: this.hudOn, onClick: () => { saveSettings({ showStats: !settings.showStats }); this.applyStatsVisibility(); } }),
       IS_TOUCH_DEVICE && this.layout.zoom > 1.01 ? menuItem({ icon: 'i-fit', label: 'Zoom out to fit', onClick: () => { this.layout.zoom = 1; this.relayout(); } }) : null,
       menuItem({ icon: 'i-x', label: 'Release stuck keys and mouse', onClick: () => { window.ghostInput.releaseAll(); toast('Released all keys and buttons', { type: 'ok', id: 'released' }); } }),
@@ -331,6 +445,16 @@ const view = {
       menuItem({ icon: 'i-power', label: 'Disconnect', danger: true, onClick: () => s.end('user') })
     ];
     openMenu(anchor, items, { onClose: () => this.menuClosed(), className: 'menu-status' });
+  },
+
+  // Other saved computers that this PC can wake over the home network.
+  wakeItems() {
+    const s = this.s;
+    const others = computers.filter((c) => c.id !== s.c.id && c.macs && c.macs.length);
+    return others.slice(0, 4).map((c) => menuItem({
+      icon: 'i-power', label: `Wake ${displayName(c)}`, sub: `Asks ${displayName(s.c)} to wake it on the home network`,
+      onClick: () => { for (const mac of c.macs) s.signal({ type: 'wake', mac }); }
+    }));
   },
 
   displaysMenu(anchor) {
@@ -406,6 +530,9 @@ const view = {
           s.send({ type: 'quality', preset: q.value });
         }
       }));
+    }
+    if (!s.hostInfo || s.hostInfo.platform === 'win32') {
+      items.push(menuItem({ icon: 'i-monitor', label: 'Screen size on the PC…', sub: 'Make the PC’s screen fit this device', keepOpen: true, onClick: () => { closeMenu(); this.screenSizeMenu(anchor); } }));
     }
     items.push(menuSep(), menuTitle('Sound'));
     const hasSound = !s.hostInfo || s.hostInfo.sound !== false;
@@ -526,7 +653,7 @@ const view = {
     return {
       kind: 'warn', icon: 'i-lock',
       title: 'The PC is locked',
-      text: 'Windows keeps its lock screen out of reach of remote apps. Unlock the PC in person, then carry on here.',
+      text: 'Windows doesn’t let any app show or type on its lock and sign-in screens, so Ghost can’t unlock it from here. Someone at the PC needs to sign in; this picture comes back by itself the moment they do. To avoid this, don’t lock the PC before you leave (Ghost still asks for your PIN).',
       actions: [{ label: 'Disconnect', onClick: () => this.s && this.s.end('user') }]
     };
   },
@@ -606,12 +733,19 @@ const view = {
     keepAwake.on();
     const paused = s.pausedOnPc;
     const long = s.retry > 3;
+    const away = paused ? null : s.pcAway;
     this.notice({
       spinner: true,
-      title: paused ? `Sharing is paused on ${displayName(s.c)}` : `Reconnecting to ${displayName(s.c)}…`,
+      icon: away ? 'i-power' : undefined,
+      title: paused ? `Sharing is paused on ${displayName(s.c)}`
+        : away === 'sleep' ? `${displayName(s.c)} went to sleep`
+          : away === 'shutdown' ? `${displayName(s.c)} is shutting down or restarting`
+            : `Reconnecting to ${displayName(s.c)}…`,
       text: paused
         ? 'Waiting for it to resume. On the PC: ghost icon by the clock › Resume sharing.'
-        : long ? 'Still trying. Check that the PC is on and, if you’re away from home, that Tailscale is on.' : 'The connection dropped for a moment.',
+        : away === 'sleep' ? 'A sleeping PC can’t be reached. Ghost keeps trying and reconnects by itself when the PC wakes: press a key on it, or use Wake in the menu of another PC on the same network. To stop it sleeping, turn on “Keep this PC awake” in Ghost on the PC.'
+          : away === 'shutdown' ? 'If it’s restarting, Ghost comes back once someone has signed in to Windows. This reconnects by itself.'
+            : long ? 'Still trying. Check that the PC is on and, if you’re away from home, that Tailscale is on.' : 'The connection dropped for a moment.',
       actions: [
         { label: 'Disconnect', onClick: () => s.end('user') },
         long || paused ? { label: 'Try now', primary: true, onClick: () => { clearTimeout(s.retryTimer); s.connect(); } } : null
@@ -717,6 +851,12 @@ function statCell(k, v) {
 function formatRate(kbps) {
   if (kbps == null) return '–';
   return kbps >= 1000 ? `${(kbps / 1000).toFixed(kbps >= 10000 ? 0 : 1)} Mbit/s` : `${kbps} kbit/s`;
+}
+
+function formatUptime(sec) {
+  if (sec < 3600) return `${Math.max(1, Math.round(sec / 60))} min`;
+  if (sec < 172800) return `${Math.round(sec / 3600)} h`;
+  return `${Math.round(sec / 86400)} days`;
 }
 
 function truncate(s, n) {

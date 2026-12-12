@@ -266,12 +266,20 @@ class Session {
         this.pausedOnPc = false;
         this.pcVersion = String(m.version || '');
         this.pcUpdate = typeof m.update === 'string' && m.update ? m.update : null;
+        this.pcAway = null;
+        if (Array.isArray(m.macs) && m.macs.length && JSON.stringify(m.macs) !== JSON.stringify(this.c.macs || [])) {
+          this.c.macs = m.macs.filter((x) => /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(x)).slice(0, 4);
+          saveComputers();
+        }
         if (m.name && !this.c.name) { this.c.name = m.name; saveComputers(); }
         if (this.rememberPin && this.pin && this.c.pin !== this.pin) { this.c.pin = this.pin; saveComputers(); }
         this.c.pinKind = /\D/.test(this.pin) ? 'text' : 'digits';
         this.setStage('stream');
         this.armStep(20000, () => this.fail('no-stream'));
         this.createPeer();
+        return;
+      case 'wake-sent':
+        toast('Wake-up signal sent. Give it half a minute to start.', { type: 'ok', id: 'wake', duration: 5000 });
         return;
       case 'offer':
         if (m.sessionId && m.sessionId !== this.sessionId) return;
@@ -402,7 +410,12 @@ class Session {
         if (typeof m.text === 'string') view.onRemoteClipboard(m.text);
         break;
       case 'host-state':
+        // The PC says it is about to sleep or shut down: remember why the picture stops.
+        this.pcAway = m.away === 'sleep' || m.away === 'shutdown' ? m.away : null;
         view.onHostState(m);
+        break;
+      case 'display-mode':
+        view.onDisplayMode(m);
         break;
       case 'host-stats':
         this.hostStats = m;
@@ -784,7 +797,8 @@ function failText(kind, c, detail) {
       return {
         title: `Can’t reach ${name}`,
         tips: [
-          'Check that the PC is on and Ghost is running: look for the ghost icon by the clock.',
+          'Check that the PC is on and awake (not asleep), and that Ghost is running: look for the ghost icon by the clock.',
+          'Just restarted the PC? Ghost starts once someone has signed in to Windows.',
           'Away from home? Turn on Tailscale on this device and on the PC.',
           `Check the address: ${prettyAddress(c.addr)}`
         ],
@@ -824,7 +838,13 @@ function failText(kind, c, detail) {
     case 'refused':
       return { title: `${name} said no`, tips: [detail || 'Try again in a moment.'] };
     case 'no-answer':
-      return { title: `${name} isn’t answering`, tips: ['Ghost on the PC may be busy starting up. Try again in a few seconds.'] };
+      return {
+        title: `${name} isn’t answering`,
+        tips: [
+          'Ghost on the PC may be busy starting up. Try again in a few seconds.',
+          'If the PC has just been turned on, sign in to Windows first: Ghost starts after you sign in.'
+        ]
+      };
     case 'no-stream':
     default:
       return {
@@ -838,7 +858,16 @@ function failText(kind, c, detail) {
   }
 }
 
-// ---------- Sending files to the PC ----------
+// Hands a finished file to the browser, which saves it (or asks where to).
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: name, style: 'display:none' });
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
+}
+
+// ---------- Sending files to the PC, and getting files from it ----------
 class FileSender {
   constructor(s) {
     this.s = s;
@@ -876,11 +905,75 @@ class FileSender {
   }
 
   onMessage(data) {
-    if (typeof data !== 'string') return;
+    if (typeof data !== 'string') return this.onPullChunk(data);
     let m;
     try { m = JSON.parse(data); } catch { return; }
+    if (typeof m.type === 'string' && m.type.startsWith('pull-')) return this.onPull(m);
     const w = this.waiters.get(`${m.id}:${m.type}`);
     if (w) w(m);
+  }
+
+  // ---------- Getting files from the PC ----------
+  // The files are picked in a window on the PC (you see and use it through the picture).
+  requestFromPc() {
+    if (!this.s.live) { toast('Connect first.', { type: 'warn' }); return; }
+    if (this.pull || this.pullAsked) { toast('Pick the files in the window on the PC.', { type: 'info', id: 'pull-ask' }); return; }
+    this.pullAsked = true;
+    this.s.send({ type: 'file-pull' });
+    toast('A file window opened on the PC. Pick the files there and press Send.', { type: 'info', icon: 'i-download', id: 'pull-ask', duration: 9000 });
+  }
+
+  onPull(m) {
+    const ask = document.querySelector('.toast[data-toast="pull-ask"]');
+    if (ask) ask.remove();
+    switch (m.type) {
+      case 'pull-none':
+        this.pullAsked = false;
+        if (m.error) toast(m.error, { type: 'error' });
+        return;
+      case 'pull-skip':
+        toast(`${m.name} is too big (${formatBytes(m.size)}). ${m.error || ''}`.trim(), { type: 'warn', duration: 7000 });
+        return;
+      case 'pull-start': {
+        this.pullAsked = false;
+        const job = { id: String(m.id), name: String(m.name || 'file'), size: Number(m.size) || 0, parts: [], got: 0, lastPaint: 0 };
+        job.toast = toast(`Getting ${job.name}`, {
+          spinner: true, progress: true, duration: 0, id: `file-${job.id}`,
+          action: { label: 'Cancel', onClick: () => { this.s.send({ type: 'file-pull-cancel' }); } }
+        });
+        this.pull = job;
+        return;
+      }
+      case 'pull-end': {
+        const job = this.pull;
+        this.pull = null;
+        if (!job || job.id !== String(m.id)) return;
+        if (job.got !== job.size) { job.toast.fail(`${job.name} arrived incomplete. Try again.`); return; }
+        saveBlob(new Blob(job.parts, { type: 'application/octet-stream' }), job.name);
+        job.toast.done(IS_TOUCH_DEVICE ? `${job.name} is ready: your browser asks where to save it` : `${job.name} is in this device’s Downloads`, 6000);
+        return;
+      }
+      case 'pull-abort': {
+        const job = this.pull;
+        this.pull = null;
+        if (job) { job.toast.dismiss(); toast(`Stopped getting ${job.name}`, { type: 'info', icon: 'i-x' }); }
+        return;
+      }
+      default:
+    }
+  }
+
+  onPullChunk(data) {
+    const job = this.pull;
+    if (!job || !(data instanceof ArrayBuffer)) return;
+    job.parts.push(data);
+    job.got += data.byteLength;
+    const now = performance.now();
+    if (now - job.lastPaint > 120 || job.got >= job.size) {
+      job.lastPaint = now;
+      job.toast.progress(job.size ? job.got / job.size : 1);
+      job.toast.text(`Getting ${job.name} · ${formatBytes(job.got)} of ${formatBytes(job.size)}`);
+    }
   }
 
   async sendOne(file) {
@@ -937,6 +1030,8 @@ class FileSender {
   }
 
   abortAll() {
+    if (this.pull) { this.pull.toast.dismiss(); this.pull = null; }
+    this.pullAsked = false;
     if (this.current) this.current.cancelled = true;
     this.queue = [];
     for (const [key, fn] of [...this.waiters]) {

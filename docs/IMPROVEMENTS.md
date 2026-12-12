@@ -5,18 +5,21 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
 
 ## Ideas
 
-- Keep the last working version on the PC and go back to it by itself if a new version
-  doesn't start (a safety net for self-updates).
-- Wake-on-LAN: wake the PC from sleep from the computer list.
-- Let the viewer change the PC's screen resolution to fit the iPhone or Mac.
-- Show the PC's CPU, memory and temperature in the status menu.
-- Smoother picture on weak connections: lower the frame rate before the sharpness.
-- Remember the zoom and position on the iPhone per PC.
-- A "copy a file from the PC" button (today files only go to the PC).
-- Clearer help when the PC is asleep, locked, or on the Windows sign-in screen.
-- Tests for the viewer's input handling (keys, trackpad gestures, pinch).
+- Show the PC's temperature (needs a way that works without admin rights).
+- One-tap wake from the iPhone app (the Capacitor phone app could send the wake-up packet itself on home Wi-Fi; a web page can't).
+- Remember the PC screen size chosen per device and apply it on connect.
+- Get a whole folder from the PC as one zip.
+- Paste a picture from the iPhone clipboard to the PC.
+- A "what changed" note in the viewer after the PC updates.
+- Two devices watching at once (second one view-only).
+- End-to-end test of a full session (Electron + viewer) in the build.
 
 ## Done
 
 - 2026-12-11, 1.2.0: Ghost updates itself on Windows, and improves itself weekly through
   pull requests that Jake approves.
+- 2026-12-12, 1.3.0: all nine first ideas at once, at Jake's request: update safety net (roll back by itself),
+  Wake-on-LAN (from another Ghost PC, plus saved network card addresses), fit the PC's screen to the device,
+  PC health in the status menu, frame rate before sharpness on weak connections, zoom remembered per PC,
+  files from the PC, clearer asleep/locked/sign-in help, and browser tests for keys, gestures and pinch.
+  Temperature was left out (needs admin rights).

@@ -8,7 +8,7 @@
 
 const {
   app, BrowserWindow, desktopCapturer, session, ipcMain, screen, clipboard,
-  Tray, Menu, nativeImage, powerSaveBlocker, shell, powerMonitor, Notification
+  Tray, Menu, nativeImage, powerSaveBlocker, shell, powerMonitor, Notification, dialog
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -19,6 +19,9 @@ const { createInput } = require('./input');
 const { createStore, MIN_PIN_LENGTH } = require('./settings');
 const tailscale = require('./tailscale');
 const { createUpdater } = require('./updater');
+const { createHealth } = require('./health');
+const { createDisplayModes, bestFit, menuModes } = require('./displaymode');
+const wol = require('./wake');
 
 const APP_ID = 'com.ghost.desktop';
 const PORT = Number(process.env.GHOST_PORT) || 3000;
@@ -78,6 +81,8 @@ let tsJob = null;              // secure-link progress shown in the dashboard
 let firstCloseHintShown = false;
 let started = false;            // start-up finished
 let updater = null;
+const health = createHealth();
+let displayModes = null;        // set up once the app is ready
 let updateState = { phase: 'idle' };
 
 const asset = (...p) => path.join(__dirname, ...p);
@@ -308,6 +313,101 @@ function abortAllFiles() {
   for (const id of [...incoming.keys()]) handleFileOp({ op: 'abort', id });
 }
 
+// ---------- Files fetched by a viewer ----------
+// The person picks the files in a normal Windows "Open" window on this PC (they see
+// it through the live picture), so a viewer can never browse this PC's files by itself.
+const outgoing = new Map();     // id -> { fd, name, size }
+let pickingFiles = false;
+const MAX_PULL_BYTES = 2 * 1024 * 1024 * 1024;
+async function handlePullOp(op) {
+  if (!op || typeof op !== 'object' || !liveSession) return { ok: false, error: 'No session' };
+  if (op.op === 'pick') {
+    if (pickingFiles) return { ok: false, error: 'The file window is already open on the PC.' };
+    pickingFiles = true;
+    try {
+      // GHOST_UPDATE_TEST=1 with GHOST_TEST_PICK lets a test stand in for the file window.
+      const res = process.env.GHOST_UPDATE_TEST === '1' && process.env.GHOST_TEST_PICK
+        ? { canceled: false, filePaths: process.env.GHOST_TEST_PICK.split(path.delimiter) }
+        : await dialog.showOpenDialog({
+        title: `Send files to ${liveSession.device.name}`,
+        buttonLabel: 'Send',
+        defaultPath: app.getPath('documents'),
+        properties: ['openFile', 'multiSelections', 'dontAddToRecent']
+      });
+      if (res.canceled || !res.filePaths.length || !liveSession) return { ok: true, files: [] };
+      const files = [];
+      for (const file of res.filePaths.slice(0, 20)) {
+        try {
+          const st = fs.statSync(file);
+          if (!st.isFile()) continue;
+          if (st.size > MAX_PULL_BYTES) { files.push({ name: path.basename(file), size: st.size, tooBig: true }); continue; }
+          const id = crypto.randomBytes(8).toString('hex');
+          outgoing.set(id, { fd: fs.openSync(file, 'r'), name: path.basename(file), size: st.size });
+          files.push({ id, name: path.basename(file), size: st.size });
+        } catch (err) { log(`Could not open ${path.basename(file)}: ${err.message}`); }
+      }
+      return { ok: true, files };
+    } finally { pickingFiles = false; }
+  }
+  const job = outgoing.get(String(op.id));
+  if (!job) return { ok: false, error: 'Unknown transfer' };
+  if (op.op === 'read') {
+    const length = Math.max(0, Math.min(Number(op.length) || 0, 256 * 1024));
+    const buf = Buffer.alloc(length);
+    const n = await new Promise((resolve, reject) => fs.read(job.fd, buf, 0, length, Number(op.offset) || 0, (err, bytes) => (err ? reject(err) : resolve(bytes))));
+    return { ok: true, data: new Uint8Array(buf.buffer, buf.byteOffset, n) };
+  }
+  if (op.op === 'close') {
+    outgoing.delete(String(op.id));
+    try { fs.closeSync(job.fd); } catch { /* closed */ }
+    if (op.done) log(`Sent file ${job.name} (${job.size} bytes) to ${liveSession ? liveSession.device.name : 'the viewer'}`);
+    return { ok: true };
+  }
+  return { ok: false };
+}
+function closeAllPulls() {
+  for (const [id, job] of [...outgoing]) { outgoing.delete(id); try { fs.closeSync(job.fd); } catch { /* closed */ } }
+}
+
+// ---------- Screen size (resolution) for the connected device ----------
+// Which Windows screen is the one being shown?
+async function activeWindowsDisplay() {
+  const res = await displayModes.list();
+  if (!res || !res.ok || !Array.isArray(res.displays) || !res.displays.length) return { error: (res && res.error) || 'Windows didn’t list its screens.' };
+  const d = getActiveDisplay();
+  let px = d.bounds;
+  try { px = screen.dipToScreenRect(null, d.bounds); } catch { /* not on Windows */ }
+  const hit = res.displays.find((w) => Math.abs(w.x - px.x) <= 2 && Math.abs(w.y - px.y) <= 2)
+    || (d.id === screen.getPrimaryDisplay().id ? res.displays.find((w) => w.primary) : null)
+    || (res.displays.length === 1 ? res.displays[0] : null);
+  return hit ? { display: hit } : { error: 'Ghost couldn’t tell which screen this is.' };
+}
+async function handleDisplayMode(op) {
+  if (!displayModes || !displayModes.supported) return { ok: false, supported: false };
+  if (!liveSession || !op || typeof op !== 'object') return { ok: false };
+  const found = await activeWindowsDisplay();
+  if (!found.display) return { ok: false, supported: true, error: found.error };
+  const w = found.display;
+  const info = () => ({ supported: true, width: w.width, height: w.height, changed: displayModes.isChanged(w.device), modes: menuModes(w.modes) });
+  if (op.op === 'list') return { ok: true, ...info() };
+  let res;
+  if (op.op === 'reset') res = await displayModes.reset(w.device);
+  else {
+    const target = op.op === 'fit' ? bestFit(w.modes, { width: Number(op.width) || 0, height: Number(op.height) || 0 })
+      : w.modes.find((m) => m.width === Number(op.width) && m.height === Number(op.height));
+    if (!target) return { ok: false, ...info(), error: 'This screen has no size like that.' };
+    if (target.width === w.width && target.height === w.height) return { ok: true, ...info(), same: true };
+    res = await displayModes.set(w.device, target.width, target.height);
+  }
+  const after = await activeWindowsDisplay();
+  const now = after.display || w;
+  return { ok: !!(res && res.ok), supported: true, error: res && !res.ok ? (res.error || 'Windows refused this screen size.') : undefined,
+    width: now.width, height: now.height, changed: displayModes.isChanged(now.device), modes: menuModes(now.modes) };
+}
+function restoreDisplays() {
+  if (displayModes && displayModes.hasChanges()) displayModes.restoreAll().catch((err) => log(`Screen restore failed: ${err.message}`));
+}
+
 // ---------- Notifications ----------
 function notify(title, body, onClick) {
   try {
@@ -339,6 +439,10 @@ function onServerEvent(evt) {
       notify(`${evt.device.name} connected`, `${evt.device.name} can now see and control this PC. Open Ghost to disconnect it.`);
     }
     startClipboardWatch();
+  } else if (evt.type === 'wake') {
+    // The connected device asked this PC to wake another computer on the home network.
+    wol.wake(evt.mac).then(() => log(`Sent a wake-up packet to ${wol.cleanMac(evt.mac)}`), (err) => log(`Wake-up failed: ${err.message}`));
+    return;
   } else if (evt.type === 'update-now') {
     // The connected device asked to update this PC (it reconnects by itself afterwards).
     if (updater && updateState.phase === 'ready') {
@@ -352,6 +456,8 @@ function onServerEvent(evt) {
       liveSession = null;
       input.releaseAll();
       abortAllFiles();
+      closeAllPulls();
+      restoreDisplays();
     }
   }
   applyKeepAwake();
@@ -540,6 +646,9 @@ ipcMain.handle('engine:select-display', (e, id) => {
   return { activeId: activeDisplayId };
 });
 ipcMain.handle('engine:file', (e, op) => (fromEngine(e) ? handleFileOp(op) : { ok: false }));
+ipcMain.handle('engine:pull', (e, op) => (fromEngine(e) ? handlePullOp(op).catch((err) => ({ ok: false, error: err.message })) : { ok: false }));
+ipcMain.handle('engine:health', (e) => (fromEngine(e) && liveSession ? health.read() : null));
+ipcMain.handle('engine:display-mode', (e, op) => (fromEngine(e) ? handleDisplayMode(op).catch((err) => { log(`Screen size: ${err.message}`); return { ok: false, error: 'That didn’t work.' }; }) : { ok: false }));
 ipcMain.on('engine:log', (e, msg) => { if (fromEngine(e)) log(`[engine] ${String(msg).slice(0, 500)}`); });
 
 // ---------- IPC: dashboard ----------
@@ -643,6 +752,7 @@ app.whenReady().then(async () => {
   applyLoginItem();
   tagStartMenuShortcut();
   activeDisplayId = String(screen.getPrimaryDisplay().id);
+  displayModes = createDisplayModes({ dir: path.join(app.getPath('userData'), 'helpers'), log });
 
   // Only Ghost's own pages run in this app, and they only need screen capture.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media' || permission === 'clipboard-sanitized-write'));
@@ -669,7 +779,8 @@ app.whenReady().then(async () => {
     verifyPin: (pin) => store.verifyPin(pin),
     getInfo: () => ({
       name: store.settings.machineName, version: VERSION, platform: process.platform,
-      update: updateState.phase === 'ready' ? updateState.latest : null
+      update: updateState.phase === 'ready' ? updateState.latest : null,
+      macs: wol.localMacs().map((m) => m.mac)
     }),
     onEvent: onServerEvent,
     publicDir: asset('public'),
@@ -687,6 +798,9 @@ app.whenReady().then(async () => {
   for (const ev of ['lock-screen', 'suspend', 'shutdown']) {
     powerMonitor.on(ev, () => {
       input.releaseAll();
+      // Tell the connected device why the picture is about to stop.
+      if (ev !== 'lock-screen' && engineWin && !engineWin.isDestroyed()) engineWin.webContents.send('host:state', { locked: pcLocked, away: ev === 'suspend' ? 'sleep' : 'shutdown' });
+      if (ev !== 'lock-screen') log(ev === 'suspend' ? 'This PC is going to sleep' : 'This PC is shutting down');
       if (ev === 'lock-screen') {
         pcLocked = true;
         if (engineWin && !engineWin.isDestroyed()) engineWin.webContents.send('host:state', { locked: true });
@@ -694,6 +808,10 @@ app.whenReady().then(async () => {
       }
     });
   }
+  powerMonitor.on('resume', () => {
+    log('This PC woke up');
+    if (engineWin && !engineWin.isDestroyed()) engineWin.webContents.send('host:state', { locked: pcLocked, away: null });
+  });
   powerMonitor.on('unlock-screen', () => {
     pcLocked = false;
     if (engineWin && !engineWin.isDestroyed()) engineWin.webContents.send('host:state', { locked: false });
@@ -725,7 +843,28 @@ app.whenReady().then(async () => {
 });
 
 // ---------- Updates ----------
+// The installer waits for this file after a quiet update. If it doesn't appear, the
+// installer puts the previous Ghost back (see installer/ghost.nsi).
+function markStartedOk() {
+  try { fs.writeFileSync(path.join(app.getPath('userData'), 'started-ok'), `${VERSION}\n`); }
+  catch (err) { log(`Could not write the started-ok file: ${err.message}`); }
+}
+// Left by the installer when a new version didn't start and it went back to this one.
+function readFailedUpdate() {
+  try {
+    const v = fs.readFileSync(path.join(app.getPath('userData'), 'update-failed.txt'), 'utf8').trim();
+    return /^\d+\.\d+\.\d+$/.test(v) ? v : null;
+  } catch { return null; }
+}
+
 function startUpdater() {
+  markStartedOk();
+  const failed = readFailedUpdate();
+  if (failed && failed !== VERSION && store.settings.failedUpdateTold !== failed) {
+    log(`Ghost ${failed} did not start after its update; this PC went back to ${VERSION}`);
+    notify(`Ghost ${failed} didn’t start`, `So Ghost went back to ${VERSION}, which works. It will skip ${failed} and wait for the next version.`);
+    store.noteFailedUpdate(failed);
+  }
   const before = store.noteVersion(VERSION);
   if (before && before !== VERSION) {
     log(`Updated from Ghost ${before} to ${VERSION}`);
@@ -740,6 +879,8 @@ function startUpdater() {
     autoInstall: () => !!store.settings.autoUpdate,
     // Only needed if Ghost's GitHub repo is private: a read-only key.
     getToken: () => process.env.GHOST_UPDATE_TOKEN || '',
+    // A version that failed to start here is not tried again.
+    skipVersion: () => readFailedUpdate(),
     isBusy: () => !!liveSession || incoming.size > 0,
     beforeInstall: () => {
       if (liveSession && serverHandle) serverHandle.kickViewer('Ghost is updating on this PC. It reconnects by itself in about a minute.', 'updating');
@@ -759,6 +900,8 @@ function startUpdater() {
 app.on('before-quit', () => {
   quitting = true;
   input.releaseAll();
+  closeAllPulls();
+  restoreDisplays();
 });
 
 app.on('window-all-closed', () => {

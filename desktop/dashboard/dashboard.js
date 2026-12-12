@@ -297,7 +297,7 @@
   function renderUpdate() {
     const card = $('updCard');
     const u = st.update || {};
-    const key = JSON.stringify([u.phase, u.latest, u.error, Math.round((u.progress || 0) * 20), u.checkedAt && ago(u.checkedAt), st.prefs.autoUpdate]);
+    const key = JSON.stringify([u.phase, u.latest, u.error, u.skipped, Math.round((u.progress || 0) * 20), u.checkedAt && ago(u.checkedAt), st.prefs.autoUpdate]);
     if (card.dataset.key === key) return;
     card.dataset.key = key;
     const head = (ic, title, pill) => h('div', { class: 'ts-head' }, icon(ic), h('span', null, title), pill ? h('span', { class: 'pill' }, pill) : null);
@@ -336,6 +336,7 @@
       default:
         parts = [head('i-check', `Ghost ${st.version}`, u.phase === 'up-to-date' ? 'up to date' : null),
           h('div', null, u.checkedAt ? `Checked ${ago(u.checkedAt)}. Ghost checks for new versions every few hours.` : 'Ghost checks for new versions every few hours.'),
+          u.skipped ? h('div', { class: 'hint' }, `Ghost ${u.skipped} didn’t start on this PC, so Ghost went back to this version and is waiting for the next one.`) : null,
           u.error ? h('div', { class: 'hint' }, u.error) : null,
           h('div', { class: 'ts-actions' }, checkBtn())];
     }
