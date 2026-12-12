@@ -36,6 +36,9 @@ with a plan and do a smaller step of it.
 **Always:**
 - Run every check: `for f in desktop/*.js desktop/public/js/*.js desktop/dashboard/*.js desktop/engine/*.js tools/*.js; do node --check "$f"; done`
   and `node --test desktop/test/*.test.js`. Add a test for what you changed when you can.
+  For the viewer (keys, touch, pinch): `cd tests && npm ci && npx playwright install chromium && npm test`.
+  The Windows build also installs Ghost for real and checks the update roll-back (`tools/smoke-windows.ps1`):
+  if your change touches the installer or start-up, wait for that job on your pull request.
 - When it changes what you see, try it: run Ghost in Electron under `xvfb-run` with
   `GHOST_PORT` set and look at the PC window and the viewer (Mac size and iPhone size)
   with Playwright.

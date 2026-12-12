@@ -21,11 +21,22 @@ ManifestDPIAware true
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ghost"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define APPROVED_KEY "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+; Safety net for quiet updates (see the "Ghost" section): Ghost writes STARTED_FILE when it has
+; started; if it doesn't appear, the previous version is put back and FAILED_FILE names the bad one.
+!define STARTED_FILE "$APPDATA\Ghost\started-ok"
+!define FAILED_FILE "$APPDATA\Ghost\update-failed.txt"
+!define PREVIOUS_DIR "$INSTDIR.previous"
+!ifndef START_WAIT_ROUNDS
+  !define START_WAIT_ROUNDS 45   ; x 2 seconds = 90 seconds for the new Ghost to start
+!endif
 
 Name "${APP}"
 Caption "${APP} ${VERSION} Setup"
 UninstallCaption "Uninstall ${APP}"
-OutFile "..\dist\Ghost-Setup-${VERSION}.exe"
+!ifndef OUTFILE
+  !define OUTFILE "..\dist\Ghost-Setup-${VERSION}.exe"
+!endif
+OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\Ghost"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -108,6 +119,20 @@ Section "Ghost" SecMain
   !insertmacro RemoveNeonJump
   Sleep 1000
 
+  ; Safety net, part 1. A quiet install (/S) is Ghost updating itself, often with nobody at
+  ; the PC. Set the working version aside first, so it can be put back if the new one won't start.
+  StrCpy $R0 "0"
+  RMDir /r "${PREVIOUS_DIR}"
+  ${If} ${Silent}
+  ${AndIf} ${FileExists} "$INSTDIR\${EXE}"
+    ReadRegStr $R1 HKCU "${UNINST_KEY}" "DisplayVersion"
+    ClearErrors
+    Rename "$INSTDIR" "${PREVIOUS_DIR}"
+    ${IfNot} ${Errors}
+      StrCpy $R0 "1"
+    ${EndIf}
+  ${EndIf}
+
   SetOutPath "$INSTDIR"
   ; Start clean, so no file from an older version is left behind.
   RMDir /r "$INSTDIR\resources"
@@ -134,10 +159,44 @@ Section "Ghost" SecMain
 
   ; Start Ghost straight away, so an update done from a remote session reconnects by itself.
   ; A quiet install (/S) is Ghost updating itself: start it in the tray, without opening its window.
+  Delete "${STARTED_FILE}"
   ${If} ${Silent}
     Exec '"$INSTDIR\${EXE}" --hidden'
   ${Else}
+    ; Installed by hand: a version that failed before gets a fresh chance.
+    Delete "${FAILED_FILE}"
     Exec '"$INSTDIR\${EXE}"'
+  ${EndIf}
+
+  ; Safety net, part 2. Wait for the new Ghost to say it has started. If it doesn't,
+  ; put the previous version back and start that, so this PC stays reachable.
+  ${If} $R0 == "1"
+    StrCpy $R2 0
+    ${Do}
+      Sleep 2000
+      ${If} ${FileExists} "${STARTED_FILE}"
+        ${ExitDo}
+      ${EndIf}
+      IntOp $R2 $R2 + 1
+    ${LoopUntil} $R2 >= ${START_WAIT_ROUNDS}
+    ${If} ${FileExists} "${STARTED_FILE}"
+      RMDir /r "${PREVIOUS_DIR}"
+      Delete "${FAILED_FILE}"
+    ${Else}
+      !insertmacro CloseApp "${EXE}"
+      Sleep 1500
+      SetOutPath "$TEMP"
+      RMDir /r "$INSTDIR"
+      Rename "${PREVIOUS_DIR}" "$INSTDIR"
+      FileOpen $R3 "${FAILED_FILE}" w
+      FileWrite $R3 "${VERSION}"
+      FileClose $R3
+      ${If} $R1 != ""
+        WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "$R1"
+      ${EndIf}
+      Exec '"$INSTDIR\${EXE}" --hidden'
+      SetErrorLevel 3
+    ${EndIf}
   ${EndIf}
 SectionEnd
 
@@ -153,5 +212,6 @@ Section "Uninstall"
   DeleteRegValue HKCU "${APPROVED_KEY}" "electron.app.Ghost"
   DeleteRegKey HKCU "${UNINST_KEY}"
   RMDir /r "$INSTDIR"
+  RMDir /r "${PREVIOUS_DIR}"
   ; Settings (PC name, PIN) stay in %APPDATA%\Ghost, so a reinstall picks up where you left off.
 SectionEnd

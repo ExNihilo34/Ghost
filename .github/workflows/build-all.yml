@@ -158,6 +158,12 @@ jobs:
         working-directory: desktop
         run: ${{ matrix.cmd }}
 
+      # Real Windows: install Ghost, update it quietly, and check that a broken update is rolled back.
+      - name: Try the installer and the update safety net on Windows
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: ./tools/smoke-windows.ps1
+
       - name: Add the ${{ matrix.name }} files to the release
         if: needs.plan.outputs.release == 'true'
         shell: bash
@@ -192,6 +198,12 @@ jobs:
         run: |
           for f in desktop/*.js desktop/public/js/*.js desktop/dashboard/*.js desktop/engine/*.js tools/*.js; do node --check "$f"; done
           node --test desktop/test/*.test.js
+      - name: Check keys, touch gestures and pinch in a real browser
+        working-directory: tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
       - name: Build the one-file viewer
         run: node tools/build-viewer.js
       - name: Check the phone app has the current viewer

@@ -2,6 +2,26 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 1.3.0 (2026-12-12)
+Nine improvements from Ghost's idea list, all at once.
+
+### New
+- **A safety net for updates.** When Ghost updates itself, the installer now sets the working version aside, starts the new one and waits for it to say "I'm running". If it doesn't within 90 seconds, the previous version is put back and started, so the PC stays reachable, and Ghost skips the bad version. This is tried for real on Windows with every build.
+- **Get files from the PC.** The files button now offers **Get files from the PC**: an "Open" window appears on the PC, you pick files there through the live picture, and they download to your iPhone or Mac (up to 2 GB each). Sending files to the PC works as before.
+- **Fit the PC's screen to your device** (Windows). Picture menu › **Screen size on the PC…**: **Fit this phone or tablet** picks the PC resolution closest to your device's shape, or choose a size yourself. Ghost puts the screen back when you disconnect.
+- **PC health** in the status menu (tap the PC's name): processor, memory, free disk space and how long the PC has been on.
+- **Wake-on-LAN.** A PC running Ghost can wake another computer on the same home network: connect to it, open the status menu and choose **Wake …**. Each PC's network card address is saved in your computer list (**How to wake it**) for use with any Wake-on-LAN app or router. A phone's browser can't send the wake-up signal itself, so there is no one-tap wake from outside the house.
+- **Zoom is remembered** per PC on phones and tablets, including the spot you were looking at.
+
+### Better
+- **Weak connections:** on the Automatic setting Ghost now lowers the frame rate first (60 → 30 → 20 → 15) and keeps the picture sharp, so text stays readable, then steps back up once the connection has been fine for 10 seconds.
+- **Clearer help when the PC can't be reached.** If the PC goes to sleep, shuts down or restarts while you're connected, Ghost tells your device why before the picture stops, keeps trying, and reconnects when it's back. The locked-PC message now explains what to do, and the "can't reach" tips mention sleep and signing in after a restart.
+- Finished file transfers no longer show a leftover Cancel button.
+
+### Under the hood
+- 30 automatic checks run on every build: 13 drive the real viewer in a browser (taps, double-taps, press-and-hold, two-finger scroll, pinch, trackpad mode, Mac shortcuts, stuck-key release) and 17 cover updates, wake-up packets, screen sizes, weak-connection handling and PC health.
+- Not included: the PC's temperature. Windows only gives it to programs with admin rights, and Ghost deliberately runs without them.
+
 ## 1.2.0 (2026-12-11)
 Ghost now keeps itself up to date, and gets a little better every week.
 

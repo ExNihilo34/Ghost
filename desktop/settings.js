@@ -162,6 +162,8 @@ function createStore({ app, log = console.log }) {
       return before;
     },
 
+    noteFailedUpdate(v) { settings.failedUpdateTold = v; persist(); },
+
     hasPin() { return !!settings.pinHash; },
 
     async verifyPin(pin) {

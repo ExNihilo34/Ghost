@@ -53,6 +53,7 @@ function pickAsset(assets, version, platform, arch) {
  * @param {() => boolean} o.isPackaged  only installed copies update themselves
  * @param {() => boolean} o.autoInstall  the "Update automatically" setting
  * @param {() => string} o.getToken   optional GitHub key (for a private repo)
+ * @param {() => string|null} [o.skipVersion]  a version that failed to start here
  * @param {() => boolean} o.isBusy    is a device connected right now?
  * @param {() => void} o.beforeInstall  called just before the installer starts
  * @param {(state) => void} o.onChange
@@ -156,7 +157,12 @@ function createUpdater(o) {
         const latest = String(rel.tag_name || '').replace(/^v/, '');
         const base = { checkedAt: Date.now(), page: String(rel.html_url || ''), notes: String(rel.body || '').slice(0, 4000) };
         if (rel.draft || rel.prerelease || !isNewer(latest, o.version)) {
-          set({ ...base, phase: 'up-to-date', latest: parseVersion(latest) ? latest : null });
+          set({ ...base, phase: 'up-to-date', latest: parseVersion(latest) ? latest : null, skipped: null });
+          return snapshot();
+        }
+        // This exact version already failed to start on this PC: wait for the next one.
+        if (o.skipVersion && o.skipVersion() === latest) {
+          set({ ...base, phase: 'up-to-date', latest: null, skipped: latest });
           return snapshot();
         }
         const asset = pickAsset(rel.assets, latest, o.platform, o.arch);

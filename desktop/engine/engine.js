@@ -29,6 +29,7 @@
   let ready = false;
   let peer = null;
   let pcLocked = false;
+  let pcAway = null;            // 'sleep' or 'shutdown' while this PC is going away
 
   function send(obj) {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
@@ -119,6 +120,10 @@
       this.pendingIce = [];
       this.fileChain = Promise.resolve();
       this.fileId = null;
+      this.pulling = false;
+      this.pullCancelled = false;
+      this.adapt = window.ghostAdapt.create();
+      this.adaptFps = null;
     }
 
     async start() {
@@ -214,6 +219,8 @@
         sound: !!this.audioTx,
         clipboard: !!cfg.clipboardSync,
         files: true,
+        pull: true,
+        health: true,
         quality: this.quality
       });
       if (pcLocked) this.sendControl({ type: 'host-state', locked: true });
@@ -247,6 +254,8 @@
         params.encodings[0].scaleResolutionDownBy = this.scaleFor(sender.track, q);
         params.degradationPreference = q.degradation;
         await sender.setParameters(params);
+        this.adapt = window.ghostAdapt.create();
+        this.adaptFps = null;
       } catch (err) {
         // Older engines don't take degradationPreference: try again without it.
         try {
@@ -307,8 +316,63 @@
         case 'audio':
           if (this.audioTx && this.audioTx.sender.track) this.audioTx.sender.track.enabled = !!msg.enabled;
           break;
+        case 'file-pull':
+          this.pullFiles().catch((err) => { log(`Send file failed: ${err.message}`); this.pulling = false; });
+          break;
+        case 'file-pull-cancel':
+          this.pullCancelled = true;
+          break;
+        case 'display-mode':
+          this.displayMode(msg).catch((err) => log(`Screen size failed: ${err.message}`));
+          break;
         default:
       }
+    }
+
+    // Change (or list) this PC's screen size for the connected device.
+    async displayMode(msg) {
+      const op = msg.op === 'fit' || msg.op === 'set' || msg.op === 'reset' ? msg.op : 'list';
+      const res = await host.displayMode({ op, width: Number(msg.width) || 0, height: Number(msg.height) || 0 });
+      this.sendControl({ type: 'display-mode', op, ...(res || { ok: false }) });
+      if (res && res.ok && op !== 'list') await this.sendDisplays();
+    }
+
+    // Files from this PC to the viewer. The person picks them in a window on this PC.
+    async pullFiles() {
+      if (this.pulling) return;
+      this.pulling = true;
+      this.pullCancelled = false;
+      try {
+        const picked = await host.pull({ op: 'pick' });
+        if (!picked || !picked.ok) { this.sendFileMsg({ type: 'pull-none', error: (picked && picked.error) || 'The PC couldn’t open its file window.' }); return; }
+        if (!picked.files.length) { this.sendFileMsg({ type: 'pull-none' }); return; }
+        const ch = this.files;
+        for (const f of picked.files) {
+          if (f.tooBig) { this.sendFileMsg({ type: 'pull-skip', name: f.name, size: f.size, error: 'Files up to 2 GB can be sent.' }); continue; }
+          if (this.closed || this.pullCancelled || !ch || ch.readyState !== 'open') { await host.pull({ op: 'close', id: f.id }); continue; }
+          this.sendFileMsg({ type: 'pull-start', id: f.id, name: f.name, size: f.size });
+          let offset = 0;
+          let ok = true;
+          ch.bufferedAmountLowThreshold = 512 * 1024;
+          while (offset < f.size) {
+            if (this.closed || this.pullCancelled || ch.readyState !== 'open') { ok = false; break; }
+            if (ch.bufferedAmount > 4 * 1024 * 1024) {
+              await new Promise((r) => {
+                const done = () => { ch.removeEventListener('bufferedamountlow', done); clearTimeout(tm); r(); };
+                const tm = setTimeout(done, 1000);
+                ch.addEventListener('bufferedamountlow', done);
+              });
+              continue;
+            }
+            const res = await host.pull({ op: 'read', id: f.id, offset, length: 60 * 1024 });
+            if (!res || !res.ok || !res.data || !res.data.byteLength) { ok = false; break; }
+            ch.send(res.data);
+            offset += res.data.byteLength;
+          }
+          await host.pull({ op: 'close', id: f.id, done: ok });
+          this.sendFileMsg(ok ? { type: 'pull-end', id: f.id } : { type: 'pull-abort', id: f.id });
+        }
+      } finally { this.pulling = false; }
     }
 
     sendFileMsg(obj) {
@@ -367,9 +431,31 @@
           limit: out.qualityLimitationReason || 'none',
           rtt: rtt == null ? null : Math.round(rtt * 1000)
         };
-        this.sendControl({ type: 'host-stats', ...this.lastStats });
+        let pcHealth = null;
+        try { pcHealth = await host.health(); } catch { /* best effort */ }
+        this.sendControl({ type: 'host-stats', ...this.lastStats, pc: pcHealth || undefined });
         host.status({ ready, stats: this.lastStats });
+        this.adaptToConnection();
       } catch { /* stats are best effort */ }
+    }
+
+    // "Automatic" picture on a weak connection: lower the frame rate first and keep the
+    // picture sharp (text stays readable); bring the frame rate back when there's room.
+    adaptToConnection() {
+      if (this.quality !== 'auto' || !this.lastStats) return;
+      const sender = this.videoTx && this.videoTx.sender;
+      if (!sender || !sender.track) return;
+      const fps = this.adapt.step({ limit: this.lastStats.limit, kbps: this.lastStats.kbps, maxFps: QUALITY.auto.fps });
+      if (fps === this.adaptFps || (this.adaptFps === null && fps === QUALITY.auto.fps)) { this.adaptFps = fps; return; }
+      this.adaptFps = fps;
+      try {
+        const params = sender.getParameters();
+        if (!params.encodings || !params.encodings.length) return;
+        params.encodings[0].maxFramerate = fps;
+        params.degradationPreference = fps < QUALITY.auto.fps ? 'maintain-resolution' : QUALITY.auto.degradation;
+        sender.setParameters(params).catch(() => {});
+        log(`Connection ${fps < QUALITY.auto.fps ? 'is weak' : 'recovered'}: picture now up to ${fps} frames a second`);
+      } catch { /* best effort */ }
     }
 
     close() {
@@ -468,7 +554,8 @@
   host.onDisplaysChanged(() => { if (peer) peer.sendDisplays(); });
   host.onHostState((st) => {
     pcLocked = !!(st && st.locked);
-    if (peer) peer.sendControl({ type: 'host-state', locked: pcLocked });
+    pcAway = (st && st.away) || null;
+    if (peer) peer.sendControl({ type: 'host-state', locked: pcLocked, away: pcAway });
   });
 
   host.hello().then((c) => {

@@ -182,6 +182,7 @@ function computerMenu(c, anchor) {
       sub: prettyAddress(c.addr),
       onClick: async () => { toast(await copyText(c.addr) ? 'Address copied' : 'Could not copy', { type: 'ok' }); }
     }),
+    c.macs && c.macs.length ? menuItem({ icon: 'i-power', label: 'How to wake it', onClick: () => wakeDialog(c) }) : null,
     store.getRaw(thumbKey(c.id)) ? menuItem({
       icon: 'i-x',
       label: 'Clear preview picture',
@@ -190,6 +191,30 @@ function computerMenu(c, anchor) {
     menuSep(),
     menuItem({ icon: 'i-trash', label: 'Remove', danger: true, onClick: () => removeComputer(c) })
   ], { focusFirst: true });
+}
+
+// A sleeping PC can't hear Ghost. This explains the ways to wake it.
+function wakeDialog(c) {
+  const name = displayName(c);
+  const others = computers.filter((o) => o.id !== c.id);
+  const d = openDialog({
+    title: `Waking ${name}`,
+    subtitle: 'A sleeping PC can only be woken from inside its own home network.',
+    body: [
+      h('p', null, 'A web page isn’t allowed to send the wake-up signal itself, so there are two ways:'),
+      h('ol', { class: 'steps' },
+        h('li', null, h('b', null, 'From another PC running Ghost at home. '), others.length
+          ? `Connect to it, tap its name at the left of the toolbar and choose “Wake ${name}”.`
+          : 'Add that PC here, connect to it, and its status menu offers to wake this one.'),
+        h('li', null, h('b', null, 'With a Wake-on-LAN app or your router. '), 'Give it this network card address:')),
+      h('div', { class: 'mac-list' }, c.macs.map((mac) => h('button', {
+        class: 'btn btn-quiet mono', type: 'button', title: 'Copy',
+        onclick: async () => { toast(await copyText(mac) ? 'Address copied' : 'Could not copy', { type: 'ok' }); }
+      }, mac.toUpperCase(), icon('i-copy')))),
+      h('p', { class: 'faint small' }, 'Wake-on-LAN also has to be switched on in the PC’s BIOS and in its network card’s settings in Windows, and it usually needs a network cable. Simpler: keep “Keep this PC awake” on in Ghost, so it never sleeps.')
+    ],
+    foot: [h('button', { class: 'btn btn-primary', type: 'button', onclick: () => d.close(null) }, 'Done')]
+  });
 }
 
 async function removeComputer(c) {
