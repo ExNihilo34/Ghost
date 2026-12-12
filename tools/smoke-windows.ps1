@@ -2,7 +2,7 @@
 #   1. a first install starts Ghost;
 #   2. a quiet update over it (what Ghost's self-update does) restarts Ghost;
 #   3. a broken "new version" that can't start is rolled back, and the working Ghost comes back;
-#   4. Windows lists its screen sizes for the "fit the PC's screen to your device" feature.
+#   4. Windows lists its screen sizes, changes the size and puts it back ("fit the PC's screen to your device").
 # Usage: pwsh tools/smoke-windows.ps1   (after `npm run build:win` in desktop/)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -80,12 +80,42 @@ Write-Host "The broken version was rolled back and Ghost $version is running aga
 
 Step "4. Screen sizes"
 Push-Location "$root\desktop"
-$json = node -e "require('./displaymode').createDisplayModes().list().then((r) => console.log(JSON.stringify(r)))"
+$js = @'
+const d = require('./displaymode').createDisplayModes();
+(async () => {
+  const out = { list: await d.list() };
+  const scr = out.list.ok && out.list.displays.find((x) => x.primary) || (out.list.displays || [])[0];
+  if (scr) {
+    const other = scr.modes.filter((m) => (m.width !== scr.width || m.height !== scr.height) && m.width >= 800 && m.height >= 600)
+      .sort((a, b) => Math.abs(a.width * a.height - scr.width * scr.height) - Math.abs(b.width * b.height - scr.width * scr.height))[0];
+    if (other) {
+      out.want = other;
+      out.set = await d.set(scr.device, other.width, other.height);
+      out.during = ((await d.list()).displays || []).find((x) => x.device === scr.device);
+      out.reset = await d.reset(scr.device);
+      out.after = ((await d.list()).displays || []).find((x) => x.device === scr.device);
+    }
+  }
+  for (const k of ['during', 'after']) if (out[k]) delete out[k].modes;
+  console.log(JSON.stringify(out));
+})();
+'@
+$json = $js | node -
 Pop-Location
-Write-Host $json
 $res = $json | ConvertFrom-Json
-if (-not $res.ok -or $res.displays.Count -lt 1 -or $res.displays[0].modes.Count -lt 1) { Fail 'Windows did not list its screens and sizes' }
-Write-Host "Windows listed $($res.displays.Count) screen(s); the first has $($res.displays[0].modes.Count) sizes and is now $($res.displays[0].width)x$($res.displays[0].height)."
+if (-not $res.list.ok -or $res.list.displays.Count -lt 1 -or $res.list.displays[0].modes.Count -lt 1) { Write-Host $json; Fail 'Windows did not list its screens and sizes' }
+$scr = $res.list.displays[0]
+Write-Host "Windows listed $($res.list.displays.Count) screen(s); the first has $($scr.modes.Count) sizes and is now $($scr.width)x$($scr.height)."
+if ($res.want) {
+  Write-Host "Changing it to $($res.want.width)x$($res.want.height) and back."
+  if (-not $res.set.ok) { Write-Host $json; Fail 'Windows refused to change the screen size' }
+  if ($res.during.width -ne $res.want.width -or $res.during.height -ne $res.want.height) { Write-Host $json; Fail 'The screen size did not change' }
+  if (-not $res.reset.ok) { Write-Host $json; Fail 'Windows refused to put the screen size back' }
+  if ($res.after.width -ne $scr.width -or $res.after.height -ne $scr.height) { Write-Host $json; Fail 'The screen size was not put back' }
+  Write-Host "The screen changed to $($res.during.width)x$($res.during.height) and went back to $($res.after.width)x$($res.after.height)."
+} else {
+  Write-Host "This machine's screen has only one size, so changing it was not tried."
+}
 
 Step "Done"
 Get-Process Ghost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue

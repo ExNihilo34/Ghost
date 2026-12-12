@@ -35,10 +35,11 @@ public class GhostDisp {
     [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
     [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
   }
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplayDevices(string lpDevice, uint iDevNum, ref DISPLAY_DEVICE dd, uint flags);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplayDevices(IntPtr lpDevice, uint iDevNum, ref DISPLAY_DEVICE dd, uint flags);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplaySettings(string dev, int mode, ref DEVMODE dm);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int ChangeDisplaySettingsEx(string dev, ref DEVMODE dm, IntPtr hwnd, uint flags, IntPtr lParam);
   [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "ChangeDisplaySettingsEx")] public static extern int ResetDisplaySettings(string dev, IntPtr dm, IntPtr hwnd, uint flags, IntPtr lParam);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "ChangeDisplaySettingsEx")] public static extern int ResetAllDisplaySettings(IntPtr dev, IntPtr dm, IntPtr hwnd, uint flags, IntPtr lParam);
 }
 "@
 function New-DevMode { $dm = New-Object GhostDisp+DEVMODE; $dm.dmSize = [System.Runtime.InteropServices.Marshal]::SizeOf($dm); return $dm }
@@ -47,7 +48,7 @@ if ($Action -eq 'list') {
   for ($i = 0; $i -lt 16; $i++) {
     $dd = New-Object GhostDisp+DISPLAY_DEVICE
     $dd.cb = [System.Runtime.InteropServices.Marshal]::SizeOf($dd)
-    if (-not [GhostDisp]::EnumDisplayDevices($null, $i, [ref]$dd, 0)) { break }
+    if (-not [GhostDisp]::EnumDisplayDevices([IntPtr]::Zero, $i, [ref]$dd, 0)) { break }
     if (($dd.StateFlags -band 1) -eq 0) { continue }   # not part of the desktop
     $cur = New-DevMode
     if (-not [GhostDisp]::EnumDisplaySettings($dd.DeviceName, -1, [ref]$cur)) { continue }
@@ -66,7 +67,9 @@ if ($Action -eq 'list') {
   exit 0
 }
 if ($Action -eq 'reset') {
-  $r = [GhostDisp]::ResetDisplaySettings($(if ($Device) { $Device } else { $null }), [IntPtr]::Zero, [IntPtr]::Zero, 0, [IntPtr]::Zero)
+  # PowerShell would turn $null into an empty text, which Windows rejects, so "all screens" uses a real null pointer.
+  if ($Device) { $r = [GhostDisp]::ResetDisplaySettings($Device, [IntPtr]::Zero, [IntPtr]::Zero, 0, [IntPtr]::Zero) }
+  else { $r = [GhostDisp]::ResetAllDisplaySettings([IntPtr]::Zero, [IntPtr]::Zero, [IntPtr]::Zero, 0, [IntPtr]::Zero) }
   ConvertTo-Json -InputObject @{ ok = ($r -eq 0); code = $r } -Compress
   exit 0
 }
