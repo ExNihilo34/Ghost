@@ -17,5 +17,6 @@ contextBridge.exposeInMainWorld('ghost', {
   openLogs: () => ipcRenderer.invoke('dash:open-logs'),
   openDownloads: () => ipcRenderer.invoke('dash:open-downloads'),
   openViewer: () => ipcRenderer.invoke('dash:open-viewer'),
-  tailscale: (action) => ipcRenderer.invoke('dash:tailscale', action)
+  tailscale: (action) => ipcRenderer.invoke('dash:tailscale', action),
+  update: (action) => ipcRenderer.invoke('dash:update', action)
 });

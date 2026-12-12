@@ -268,9 +268,15 @@ function startServer(opts) {
           viewer = ws;
 
           const info = infoPayload();
-          safeSend(ws, { type: 'auth-ok', sessionId: ws.sessionId, name: info.name, version: info.version, platform: info.platform });
+          safeSend(ws, { type: 'auth-ok', sessionId: ws.sessionId, name: info.name, version: info.version, platform: info.platform, update: (getInfo() || {}).update || null });
           safeSend(host, { type: 'viewer-ready', sessionId: ws.sessionId, device: ws.device, prefs: ws.prefs });
           onEvent({ type: 'viewer-joined', sessionId: ws.sessionId, device: ws.device });
+          return;
+        }
+
+        // ----- the signed-in device asks this PC to install a waiting update -----
+        if (data.type === 'update-now' && ws.role === 'viewer' && ws.authenticated && ws === viewer) {
+          onEvent({ type: 'update-now', sessionId: ws.sessionId });
           return;
         }
 

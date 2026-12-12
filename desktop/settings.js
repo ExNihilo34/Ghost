@@ -67,6 +67,8 @@ function createStore({ app, log = console.log }) {
     shareSound: process.platform === 'win32',
     clipboardSync: true,
     notifyOnConnect: true,
+    autoUpdate: true,
+    lastVersion: '',
     migratedFromNeonJump: false
   });
   let settings = defaults();
@@ -138,7 +140,7 @@ function createStore({ app, log = console.log }) {
     save(patch) {
       const p = patch && typeof patch === 'object' ? patch : {};
       if ('machineName' in p) settings.machineName = cleanName(p.machineName) || prettyHostname();
-      for (const k of ['autoShare', 'startAtLogin', 'keepAwake', 'shareSound', 'clipboardSync', 'notifyOnConnect']) {
+      for (const k of ['autoShare', 'startAtLogin', 'keepAwake', 'shareSound', 'clipboardSync', 'notifyOnConnect', 'autoUpdate']) {
         if (k in p) settings[k] = !!p[k];
       }
       persist();
@@ -151,6 +153,13 @@ function createStore({ app, log = console.log }) {
       settings.pinHash = await hashPin(String(pin).trim());
       persist();
       return { ok: true };
+    },
+
+    // Remembers which version ran last, so Ghost can say "Updated to X" once.
+    noteVersion(v) {
+      const before = settings.lastVersion;
+      if (before !== v) { settings.lastVersion = v; persist(); }
+      return before;
     },
 
     hasPin() { return !!settings.pinHash; },

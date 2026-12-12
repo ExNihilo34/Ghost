@@ -2,6 +2,21 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 1.2.0 (2026-12-11)
+Ghost now keeps itself up to date, and gets a little better every week.
+
+### New
+- **Ghost updates itself on Windows.** Every few hours it checks GitHub for a newer Ghost. It downloads it in the background, checks the file's fingerprint (SHA-256) so a damaged or swapped file is never installed, and installs it quietly once nobody has been connected for a few minutes. Ghost restarts in the tray by itself and your devices reconnect on their own. A notification says when it's done.
+- **Updates** in the Ghost window on the PC: see whether Ghost is up to date, **Check now**, **Update now** and **What's new**. Turn off **Update Ghost by itself** if you'd rather click Update now yourself. The tray menu offers **Update to Ghost X now** too.
+- **Update the PC from your iPhone or Mac.** When an update is waiting, the viewer says so when you connect, with an **Update now** button (also in the status menu). Your device waits while the PC restarts, then reconnects by itself.
+- The one-file viewer and the phone apps tell you when the PC runs a newer Ghost than they do.
+- On a Mac or Linux PC, Ghost tells you when a new version is out and opens the download page.
+- **Weekly improvements.** Once a week, Claude picks one small improvement from Ghost's list, makes and tests it, and opens a pull request on GitHub. Merge it and the new version builds, publishes and installs itself. See `docs/SELF-IMPROVE.md` and the idea list in `docs/IMPROVEMENTS.md` (add your own ideas there).
+
+### Changed
+- Releases are made by themselves when a new version number reaches `main`, and the finished files go straight onto the release instead of GitHub's small Actions storage, which had filled up and blocked releases. A release is published only once every file is on it.
+- Every build now runs Ghost's checks and tests first.
+
 ## 1.1.0 (2026-12-08)
 NeonJump is now **Ghost**: a new name, a new green-on-black "digital rain" look, and it works much like Jump Desktop. The PC app, the viewer and the phone apps were rebuilt from the ground up. Installing Ghost on a PC replaces NeonJump and keeps its PC name and PIN.
 

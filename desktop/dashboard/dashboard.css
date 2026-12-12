@@ -132,3 +132,7 @@ body.darwin .titlebar { padding-left: 84px; padding-right: 18px; }
 @media (max-width: 900px) {
   .cols { grid-template-columns: 1fr; }
 }
+
+.upd-card { margin-top: 12px; }
+.upd-bar { height: 4px; border-radius: 2px; background: rgba(0, 255, 65, .12); overflow: hidden; }
+.upd-bar i { display: block; height: 100%; background: var(--accent, #00ff41); transition: width .3s; }

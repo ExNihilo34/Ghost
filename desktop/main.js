@@ -18,6 +18,7 @@ const { startServer } = require('./server');
 const { createInput } = require('./input');
 const { createStore, MIN_PIN_LENGTH } = require('./settings');
 const tailscale = require('./tailscale');
+const { createUpdater } = require('./updater');
 
 const APP_ID = 'com.ghost.desktop';
 const PORT = Number(process.env.GHOST_PORT) || 3000;
@@ -76,6 +77,8 @@ let tsState = { installed: false };
 let tsJob = null;              // secure-link progress shown in the dashboard
 let firstCloseHintShown = false;
 let started = false;            // start-up finished
+let updater = null;
+let updateState = { phase: 'idle' };
 
 const asset = (...p) => path.join(__dirname, ...p);
 const iconPath = () => asset('build', 'icon.png');
@@ -160,8 +163,10 @@ function stateSnapshot() {
     minPin: MIN_PIN_LENGTH,
     prefs: {
       autoShare: s.autoShare, startAtLogin: s.startAtLogin, keepAwake: s.keepAwake,
-      shareSound: s.shareSound, clipboardSync: s.clipboardSync, notifyOnConnect: s.notifyOnConnect
+      shareSound: s.shareSound, clipboardSync: s.clipboardSync, notifyOnConnect: s.notifyOnConnect,
+      autoUpdate: s.autoUpdate
     },
+    update: updateState,
     serverError,
     wantSharing,
     sharing,
@@ -334,6 +339,13 @@ function onServerEvent(evt) {
       notify(`${evt.device.name} connected`, `${evt.device.name} can now see and control this PC. Open Ghost to disconnect it.`);
     }
     startClipboardWatch();
+  } else if (evt.type === 'update-now') {
+    // The connected device asked to update this PC (it reconnects by itself afterwards).
+    if (updater && updateState.phase === 'ready') {
+      log(`Update requested from ${liveSession ? liveSession.device.name : 'a viewer'}`);
+      updater.install();
+    }
+    return;
   } else if (evt.type === 'viewer-left') {
     if (liveSession && liveSession.sessionId === evt.sessionId) {
       log(`Disconnected: ${liveSession.device.name}`);
@@ -474,6 +486,7 @@ function updateTray() {
       ? { label: 'Pause sharing', click: () => { if (liveSession && serverHandle) serverHandle.kickViewer('The PC paused sharing.', 'paused'); setWantSharing(false); } }
       : { label: 'Resume sharing', click: () => setWantSharing(true) });
   }
+  if (updateState.phase === 'ready' && updateState.latest) items.push({ label: `Update to Ghost ${updateState.latest} now`, click: () => updater && updater.install() });
   if (liveSession) items.push({ label: `Disconnect ${liveSession.device.name}`, click: () => serverHandle && serverHandle.kickViewer('The PC ended this session.') });
   items.push(
     { label: 'Release stuck keys and mouse', click: () => input.releaseAll() },
@@ -588,6 +601,13 @@ ipcMain.handle('dash:open-downloads', (e) => {
   shell.openPath(dir);
   return true;
 });
+ipcMain.handle('dash:update', async (e, action) => {
+  if (!fromDash(e) || !updater) return null;
+  if (action === 'check') return updater.check({ manual: true });
+  if (action === 'install') return updater.install();
+  if (action === 'page' && /^https:\/\//.test(updateState.page || '')) shell.openExternal(updateState.page);
+  return updater.state;
+});
 ipcMain.handle('dash:open-viewer', (e) => { if (fromDash(e)) openViewerWindow(); return true; });
 ipcMain.handle('dash:tailscale', async (e, action) => {
   if (!fromDash(e)) return null;
@@ -647,7 +667,10 @@ app.whenReady().then(async () => {
     port: PORT,
     hostToken,
     verifyPin: (pin) => store.verifyPin(pin),
-    getInfo: () => ({ name: store.settings.machineName, version: VERSION, platform: process.platform }),
+    getInfo: () => ({
+      name: store.settings.machineName, version: VERSION, platform: process.platform,
+      update: updateState.phase === 'ready' ? updateState.latest : null
+    }),
     onEvent: onServerEvent,
     publicDir: asset('public'),
     log
@@ -696,9 +719,42 @@ app.whenReady().then(async () => {
   }
   refreshTailscale();
   setInterval(refreshTailscale, 60 * 1000);
+  startUpdater();
   pushState();
   started = true;
 });
+
+// ---------- Updates ----------
+function startUpdater() {
+  const before = store.noteVersion(VERSION);
+  if (before && before !== VERSION) {
+    log(`Updated from Ghost ${before} to ${VERSION}`);
+    notify(`Ghost updated to ${VERSION}`, 'Ghost installed its latest version by itself. Everything is as you left it.');
+  }
+  updater = createUpdater({
+    version: VERSION,
+    platform: (process.env.GHOST_UPDATE_TEST === '1' && process.env.GHOST_UPDATE_PLATFORM) || process.platform,
+    arch: process.arch,
+    dir: path.join(app.getPath('userData'), 'updates'),
+    isPackaged: () => app.isPackaged || process.env.GHOST_UPDATE_TEST === '1',
+    autoInstall: () => !!store.settings.autoUpdate,
+    // Only needed if Ghost's GitHub repo is private: a read-only key.
+    getToken: () => process.env.GHOST_UPDATE_TOKEN || '',
+    isBusy: () => !!liveSession || incoming.size > 0,
+    beforeInstall: () => {
+      if (liveSession && serverHandle) serverHandle.kickViewer('Ghost is updating on this PC. It reconnects by itself in about a minute.', 'updating');
+      input.releaseAll();
+    },
+    onChange: (u) => {
+      const announce = u.phase === 'ready' && updateState.phase !== 'ready';
+      updateState = u;
+      if (announce && !store.settings.autoUpdate) notify(`Ghost ${u.latest} is ready`, 'Open Ghost and click Update now.');
+      pushState();
+    },
+    log
+  });
+  updater.start();
+}
 
 app.on('before-quit', () => {
   quitting = true;

@@ -264,6 +264,8 @@ class Session {
       case 'auth-ok':
         this.sessionId = m.sessionId;
         this.pausedOnPc = false;
+        this.pcVersion = String(m.version || '');
+        this.pcUpdate = typeof m.update === 'string' && m.update ? m.update : null;
         if (m.name && !this.c.name) { this.c.name = m.name; saveComputers(); }
         if (this.rememberPin && this.pin && this.c.pin !== this.pin) { this.c.pin = this.pin; saveComputers(); }
         this.c.pinKind = /\D/.test(this.pin) ? 'text' : 'digits';
@@ -429,6 +431,7 @@ class Session {
     connectScreen.hide(true);
     view.onLive(wasLost);
     this.startWatch();
+    this.mentionUpdates(wasLost);
   }
 
   onPeerState() {
@@ -624,7 +627,46 @@ class Session {
     this.retryTimer = setTimeout(() => this.connect(), delay);
   }
 
+  // A newer Ghost is waiting on the PC, or this viewer is older than the PC's.
+  mentionUpdates(wasLost) {
+    if (wasLost && this.updatingPc) {
+      this.updatingPc = false;
+      if (this.pcVersion !== this.versionBeforeUpdate) toast(`${displayName(this.c)} now runs Ghost ${this.pcVersion}`, { type: 'ok', id: 'update' });
+      else toast('The update didn’t install. Ghost on the PC says why, and tries again later.', { type: 'warn', id: 'update' });
+      return;
+    }
+    if (wasLost) return;
+    if (this.pcUpdate) {
+      toast(`Ghost ${this.pcUpdate} is ready for this PC`, {
+        type: 'info', icon: 'i-info', id: 'update', duration: 9000,
+        action: { label: 'Update now', onClick: () => this.updatePc() }
+      });
+    } else if (isNewerVersion(this.pcVersion, VERSION) && !/^https?:$/.test(location.protocol)) {
+      // The one-file viewer and the phone app don't update with the PC.
+      toast(`The PC runs Ghost ${this.pcVersion}, this viewer is ${VERSION}. Open the PC’s address in your browser for the newest viewer.`, { type: 'info', id: 'viewer-old', duration: 8000 });
+    }
+  }
+
+  updatePc() {
+    if (!this.pcUpdate) return;
+    this.updatingPc = true;
+    this.versionBeforeUpdate = this.pcVersion;
+    this.signal({ type: 'update-now' });
+    toast(`Updating Ghost on ${displayName(this.c)}… it reconnects by itself in about a minute.`, { type: 'info', spinner: true, id: 'update', duration: 60000 });
+  }
+
   kicked(reason, message) {
+    if (reason === 'updating') {
+      // Ghost is installing its update on the PC: wait for it, then carry on by itself.
+      if (!this.updatingPc) this.versionBeforeUpdate = this.pcVersion;
+      this.updatingPc = true;
+      this.pausedOnPc = true;
+      if (this.everLive) {
+        toast(message || 'Ghost is updating on the PC. It reconnects by itself.', { type: 'info', spinner: true, id: 'update', duration: 60000 });
+        return this.lose('paused');
+      }
+      return this.fail('paused');
+    }
     if (reason === 'paused') {
       // Sharing was paused on the PC: wait for it to come back, then carry on by itself.
       this.pausedOnPc = true;
