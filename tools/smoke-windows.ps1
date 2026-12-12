@@ -28,7 +28,13 @@ function Ghost-Version {
   try { return (Invoke-RestMethod -Uri 'http://127.0.0.1:3000/api/info' -TimeoutSec 3).version } catch { return $null }
 }
 function Run-Setup([string]$exe) {
-  $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru -Wait
+  # Wait for the installer only. (Start-Process -Wait would also wait for the Ghost it starts, forever.)
+  $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru
+  $null = $p.Handle
+  if (-not $p.WaitForExit(300000)) {
+    $p | Stop-Process -Force -ErrorAction SilentlyContinue
+    Fail "The installer did not finish within 5 minutes"
+  }
   return $p.ExitCode
 }
 
