@@ -642,13 +642,22 @@ class Session {
 
   // A newer Ghost is waiting on the PC, or this viewer is older than the PC's.
   mentionUpdates(wasLost) {
+    // Remember which Ghost this device last saw on the PC, so it can say when the PC has updated.
+    const seen = this.c.seen || '';
+    const updatedSince = !!seen && isNewerVersion(this.pcVersion, seen);
+    if (/^\d+\.\d+\.\d+$/.test(this.pcVersion) && this.pcVersion !== seen) { this.c.seen = this.pcVersion; saveComputers(); }
+    const whatsNew = { label: 'What’s new', onClick: () => openLink(releasePage(this.pcVersion)) };
     if (wasLost && this.updatingPc) {
       this.updatingPc = false;
-      if (this.pcVersion !== this.versionBeforeUpdate) toast(`${displayName(this.c)} now runs Ghost ${this.pcVersion}`, { type: 'ok', id: 'update' });
+      if (this.pcVersion !== this.versionBeforeUpdate) toast(`${displayName(this.c)} now runs Ghost ${this.pcVersion}`, { type: 'ok', id: 'update', duration: 9000, action: whatsNew });
       else toast('The update didn’t install. Ghost on the PC says why, and tries again later.', { type: 'warn', id: 'update' });
       return;
     }
     if (wasLost) return;
+    if (updatedSince) {
+      // Ghost updated itself on the PC while this device was away.
+      toast(`${displayName(this.c)} updated itself to Ghost ${this.pcVersion}`, { type: 'ok', icon: 'i-info', id: 'updated', duration: 9000, action: whatsNew });
+    }
     if (this.pcUpdate) {
       toast(`Ghost ${this.pcUpdate} is ready for this PC`, {
         type: 'info', icon: 'i-info', id: 'update', duration: 9000,

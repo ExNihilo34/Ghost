@@ -10,7 +10,6 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
 - Remember the PC screen size chosen per device and apply it on connect.
 - Get a whole folder from the PC as one zip.
 - Paste a picture from the iPhone clipboard to the PC.
-- A "what changed" note in the viewer after the PC updates.
 - Two devices watching at once (second one view-only).
 - End-to-end test of a full session (Electron + viewer) in the build.
 
@@ -23,3 +22,5 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
   PC health in the status menu, frame rate before sharpness on weak connections, zoom remembered per PC,
   files from the PC, clearer asleep/locked/sign-in help, and browser tests for keys, gestures and pinch.
   Temperature was left out (needs admin rights).
+- 2026-12-13, 1.3.1: a "What's new" note in the viewer when the PC has updated itself since this device last
+  connected, with a button to that version's notes (also after Update now).
