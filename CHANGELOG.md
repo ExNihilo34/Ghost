@@ -2,6 +2,12 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 1.3.1 (2026-12-13)
+A small one from Ghost's weekly self-improvement.
+
+### New
+- **"What's new" after the PC updates.** When Ghost has updated itself on the PC since your iPhone or Mac last connected, the viewer now says so ("Study PC updated itself to Ghost 1.3.1") with a **What's new** button that opens that version's notes. The message after you press **Update now** has the button too. Each device remembers the last version it saw, so you hear about each update once.
+
 ## 1.3.0 (2026-12-12)
 Nine improvements from Ghost's idea list, all at once.
 

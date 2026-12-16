@@ -1034,7 +1034,7 @@ p.small { font-size: 12px; line-height: 1.5; }
 // Ghost viewer: environment, storage, and the small UI kit every screen uses.
 'use strict';
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 // Is version a ("1.10.0") newer than version b ("1.9.3")?
 function isNewerVersion(a, b) {
   const x = String(a || '').split('.').map(Number);
@@ -1044,6 +1044,8 @@ function isNewerVersion(a, b) {
   return false;
 }
 const DEFAULT_PORT = 3000;
+// Where each Ghost version's notes are published (the "What's new" button).
+function releasePage(version) { return `https://github.com/ExNihilo34/Ghost/releases/tag/v${encodeURIComponent(version)}`; }
 
 // ---------- Where the viewer is running ----------
 const UA = navigator.userAgent || '';
@@ -1133,7 +1135,9 @@ function cleanComputer(c) {
     auto: !!c.auto,
     // Network card addresses of the PC (for waking it), and the zoom last used on this device.
     macs: Array.isArray(c.macs) ? c.macs.filter((m) => /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(m)).slice(0, 4) : [],
-    view: c.view && Number.isFinite(c.view.zoom) ? { zoom: Number(c.view.zoom), cx: Number(c.view.cx) || 0.5, cy: Number(c.view.cy) || 0.5 } : null
+    view: c.view && Number.isFinite(c.view.zoom) ? { zoom: Number(c.view.zoom), cx: Number(c.view.cx) || 0.5, cy: Number(c.view.cy) || 0.5 } : null,
+    // The Ghost version this device last saw on the PC, to say when it has updated.
+    seen: typeof c.seen === 'string' && /^\d+\.\d+\.\d+$/.test(c.seen) ? c.seen : ''
   };
 }
 
@@ -1359,6 +1363,14 @@ async function copyText(text) {
 }
 
 // ---------- Toasts ----------
+// Opens a web page outside the viewer (a new browser tab; Safari from the phone app).
+function openLink(url) {
+  const a = h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', style: 'display:none' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
 function toast(message, opts = {}) {
   const box = $('toasts');
   if (opts.id) {
@@ -2885,13 +2897,22 @@ class Session {
 
   // A newer Ghost is waiting on the PC, or this viewer is older than the PC's.
   mentionUpdates(wasLost) {
+    // Remember which Ghost this device last saw on the PC, so it can say when the PC has updated.
+    const seen = this.c.seen || '';
+    const updatedSince = !!seen && isNewerVersion(this.pcVersion, seen);
+    if (/^\d+\.\d+\.\d+$/.test(this.pcVersion) && this.pcVersion !== seen) { this.c.seen = this.pcVersion; saveComputers(); }
+    const whatsNew = { label: 'What’s new', onClick: () => openLink(releasePage(this.pcVersion)) };
     if (wasLost && this.updatingPc) {
       this.updatingPc = false;
-      if (this.pcVersion !== this.versionBeforeUpdate) toast(`${displayName(this.c)} now runs Ghost ${this.pcVersion}`, { type: 'ok', id: 'update' });
+      if (this.pcVersion !== this.versionBeforeUpdate) toast(`${displayName(this.c)} now runs Ghost ${this.pcVersion}`, { type: 'ok', id: 'update', duration: 9000, action: whatsNew });
       else toast('The update didn’t install. Ghost on the PC says why, and tries again later.', { type: 'warn', id: 'update' });
       return;
     }
     if (wasLost) return;
+    if (updatedSince) {
+      // Ghost updated itself on the PC while this device was away.
+      toast(`${displayName(this.c)} updated itself to Ghost ${this.pcVersion}`, { type: 'ok', icon: 'i-info', id: 'updated', duration: 9000, action: whatsNew });
+    }
     if (this.pcUpdate) {
       toast(`Ghost ${this.pcUpdate} is ready for this PC`, {
         type: 'info', icon: 'i-info', id: 'update', duration: 9000,
