@@ -11,7 +11,8 @@ const MAX_TEXT = 20000;
 const MAX_CLIPBOARD = 1_000_000;
 const MAX_QUEUED = 2000;
 const DOUBLE_PRESS_MS = 60;     // a second press this soon is a stutter, not a click
-const SEPARATE_CLICKS_MS = 1000; // clicks further apart than this are never a double-click
+const CLICKS_IN_A_ROW_MS = 500; // clicks this close together, and on about the same spot, count as a double-click
+const SAME_SPOT_PX = 5;
 const PASTE_SETTLE_MS = 30;     // time for the clipboard to reach other apps before Ctrl+V
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -40,7 +41,7 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
   const ignoredPress = new Set();
   const lastPressAt = {};
   let pointer = { x: 0, y: 0 };
-  let lastPressSpot = null;
+  let lastPress = { button: null, at: 0, x: 0, y: 0, clicks: 0 };
   const unknownKeys = new Set();    // keys this computer doesn't have (told once in the log)
   let scrollRest = { x: 0, y: 0 };
   let lastActivity = 0;
@@ -60,7 +61,12 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
   function moveTo(nx, ny) {
     const p = toScreenPoint(clamp(nx, 0, 1), clamp(ny, 0, 1));
     pointer = { x: Math.round(p.x), y: Math.round(p.y) };
-    native.move(pointer.x, pointer.y);
+    native.move(pointer.x, pointer.y, mouseState());
+  }
+  // What a Mac wants to know with every mouse event; other systems work it out themselves.
+  function mouseState() {
+    const [held] = heldButtons;
+    return { ...pointer, clicks: lastPress.clicks, held: held === undefined ? null : BUTTONS[held], modifiers: [...new Set([...heldKeys.values()].map(modifierOf).filter(Boolean))] };
   }
   function moveWith(evt) {
     if (!isNumber(evt.x) || !isNumber(evt.y)) return;
@@ -112,16 +118,12 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
     // blink of the last press: Windows would turn either into a double-click.
     const now = Date.now();
     if (heldButtons.has(b) || now - (lastPressAt[b] || 0) < DOUBLE_PRESS_MS) { ignoredPress.add(b); return; }
-    // On a Mac, the input library measures the time between clicks in processor time, so two slow
-    // clicks on one spot would count as a double-click. Being a pixel apart keeps them separate.
-    if (isMac && lastPressSpot && now - (lastPressAt[b] || 0) > SEPARATE_CLICKS_MS && pointer.x === lastPressSpot.x && pointer.y === lastPressSpot.y) {
-      pointer = { x: pointer.x + 1, y: pointer.y };
-      native.move(pointer.x, pointer.y);
-    }
-    lastPressSpot = pointer;
     lastPressAt[b] = now;
+    const inARow = lastPress.button === b && now - lastPress.at < CLICKS_IN_A_ROW_MS
+      && Math.abs(pointer.x - lastPress.x) <= SAME_SPOT_PX && Math.abs(pointer.y - lastPress.y) <= SAME_SPOT_PX;
+    lastPress = { button: b, at: now, ...pointer, clicks: inARow ? lastPress.clicks + 1 : 1 };
     heldButtons.add(b);
-    native.button(BUTTONS[b], true);
+    native.button(BUTTONS[b], true, mouseState());
   }
 
   function mouseUp(evt) {
@@ -129,7 +131,7 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
     if (!Object.hasOwn(BUTTONS, b)) return;
     moveWith(evt);
     if (ignoredPress.delete(b)) return;
-    if (heldButtons.delete(b)) native.button(BUTTONS[b], false);
+    if (heldButtons.delete(b)) native.button(BUTTONS[b], false, mouseState());
   }
 
   // ---------- keys ----------
@@ -240,7 +242,7 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
     for (const [id, k] of [...heldKeys]) { heldKeys.delete(id); key(k, false); }
     for (const b of [...heldButtons]) {
       heldButtons.delete(b);
-      try { native.button(BUTTONS[b], false); } catch { /* nothing more to do */ }
+      try { native.button(BUTTONS[b], false, mouseState()); } catch { /* nothing more to do */ }
     }
     ignoredPress.clear();
     scrollRest = { x: 0, y: 0 };

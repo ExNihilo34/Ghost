@@ -412,7 +412,7 @@ function setUpParts() {
   screens = createScreens({ screen, desktopCapturer, displayModes: createDisplayModes({ dir: dataDir('helpers'), log }), mayRecord: () => access.state.screen });
   clip = createClipboard({ clipboard, ClipboardItem, log, onCopied: (text) => windows.toEngine('host:clipboard', text) });
   let native;
-  try { native = loadNative(); inputWorks = true; } catch (err) {
+  try { native = loadNative({ log }); inputWorks = true; } catch (err) {
     log(`Mouse and keyboard control isn't available: ${err.message}`);
     native = { move() {}, button() {}, scroll() {}, key() {}, type() {} };
   }

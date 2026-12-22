@@ -19,7 +19,7 @@ jobs:
         with: { node-version: 24 }
       - name: Build
         run: |
-          (cd desktop && npm ci && npx electron-builder --mac dir --arm64) 2>&1 | tail -15
+          (cd desktop && npm ci && node ../tools/build-mac-mouse.js && npx electron-builder --mac dir --arm64) 2>&1 | tail -15
           cd tests && npm ci && npx playwright install chromium | tail -2
         env: { CSC_FOR_PULL_REQUEST: 'true' }
       - name: What this Mac allows
@@ -50,7 +50,22 @@ jobs:
             delay 0.7
           end repeat
           X
+          cat > /tmp/tap.swift <<'X'
+          import CoreGraphics
+          import Foundation
+          setbuf(stdout, nil)
+          let kinds: [CGEventType] = [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp]
+          let mask = kinds.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+          let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly, eventsOfInterest: mask, callback: { _, type, e, _ in
+            print("TAP type \(type.rawValue) button \(e.getIntegerValueField(.mouseEventButtonNumber)) clicks \(e.getIntegerValueField(.mouseEventClickState)) at \(e.location) flags \(e.flags.rawValue) to pid \(e.getIntegerValueField(.eventTargetUnixProcessID))")
+            return Unmanaged.passUnretained(e)
+          }, userInfo: nil)
+          print("TAP \(tap == nil ? "refused" : "on")")
+          if let tap { CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes); RunLoop.current.run(until: Date().addingTimeInterval(45)) }
+          X
+          swiftc /tmp/tap.swift -o /tmp/tap && (/tmp/tap > /tmp/tap.log 2>&1 &)
           osascript /tmp/answer.scpt > /tmp/answer.log 2>&1 &
           (sleep 32; screencapture -x -t jpg /tmp/s.jpg && sips -Z 900 -s formatOptions 45 /tmp/s.jpg >/dev/null && echo "SHOT $(base64 -i /tmp/s.jpg | tr -d '\n')") &
           npx node --test --test-reporter=spec e2e/*.test.js 2>&1 | head -150 || true
+          head -40 /tmp/tap.log
           sort /tmp/answer.log | uniq -c | head -20

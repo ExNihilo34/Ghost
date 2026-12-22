@@ -6,10 +6,11 @@ const { createInput } = require('../input');
 
 function make(platform, over = {}) {
   const did = [];
+  const told = [];                  // the extra a Mac needs with every mouse event
   const missing = new Set(over.missing || []);
   const native = {
-    move: (x, y) => did.push(`move ${x},${y}`),
-    button: (b, down) => did.push(`${b} ${down ? 'down' : 'up'}`),
+    move: (x, y, mouse) => { did.push(`move ${x},${y}`); told.push({ what: 'move', ...mouse }); },
+    button: (b, down, mouse) => { did.push(`${b} ${down ? 'down' : 'up'}`); told.push({ what: 'button', ...mouse }); },
     scroll: (x, y) => did.push(`scroll ${x},${y}`),
     key: (k, down) => { if (missing.has(k)) throw new Error('no such key'); did.push(`${k} ${down ? 'down' : 'up'}`); },
     type: (s) => did.push(`type ${s}`)
@@ -21,7 +22,7 @@ function make(platform, over = {}) {
     borrowClipboard: async (t, paste) => { did.push(`borrow ${t}`); await paste(); did.push('give back'); },
     onCopyShortcut: () => did.push('copied')
   });
-  return { input, did, async run(...events) { did.length = 0; for (const e of events) input.push(e); await input.settled(); return [...did]; } };
+  return { input, did, told, async run(...events) { did.length = 0; for (const e of events) input.push(e); await input.settled(); return [...did]; } };
 }
 const down = (code, key = '') => ({ type: 'keydown', code, key });
 const up = (code, key = '') => ({ type: 'keyup', code, key });
@@ -102,13 +103,29 @@ test('a flood is cut off, but letting go always gets through', async () => {
   assert.ok(c.did.length < 5000);
 });
 
-test('on a Mac, two slow clicks in one spot stay two clicks', async (t) => {
+test('clicks in a row are counted, because a Mac wants to be told', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   const c = make('darwin');
-  const click = [{ type: 'mousedown', button: 0, x: 0.1, y: 0.1 }, { type: 'mouseup', button: 0, x: 0.1, y: 0.1 }];
-  await c.run(...click);
-  t.mock.timers.tick(3000);
-  assert.deepEqual((await c.run(...click)).slice(0, 3), ['move 100,100', 'move 101,100', 'left down']);
-  t.mock.timers.tick(200);
-  assert.deepEqual((await c.run(...click)).slice(0, 2), ['move 100,100', 'left down'], 'a quick second click is left alone');
+  const counts = async (after, x, button = 0) => {
+    t.mock.timers.tick(after);
+    c.told.length = 0;
+    await c.run({ type: 'mousedown', button, x, y: 0.1 }, { type: 'mouseup', button, x, y: 0.1 });
+    return c.told.filter((m) => m.what === 'button').map((m) => m.clicks);
+  };
+  assert.deepEqual(await counts(0, 0.1), [1, 1]);
+  assert.deepEqual(await counts(200, 0.102), [2, 2], 'a double-click, though the finger moved a little');
+  assert.deepEqual(await counts(200, 0.102), [3, 3], 'three select a paragraph');
+  assert.deepEqual(await counts(900, 0.102), [1, 1], 'too slow');
+  assert.deepEqual(await counts(200, 0.2), [1, 1], 'another spot');
+  assert.deepEqual(await counts(200, 0.2, 2), [1, 1], 'another button');
+});
+
+test('a Mac is told the spot, the held button and the held keys', async () => {
+  const c = make('darwin');
+  await c.run(down('ShiftRight'), down('MetaLeft'), { type: 'mousedown', button: 0, x: 0.1, y: 0.2 }, { type: 'mousemove', x: 0.3, y: 0.2 });
+  assert.deepEqual(c.told.at(-2), { what: 'button', x: 100, y: 200, clicks: 1, held: 'left', modifiers: ['shift', 'meta'] });
+  assert.deepEqual(c.told.at(-1), { what: 'move', x: 300, y: 200, clicks: 1, held: 'left', modifiers: ['shift', 'meta'] });
+  c.told.length = 0;
+  await c.run({ type: 'release-all' }, { type: 'mousemove', x: 0.4, y: 0.2 });
+  assert.deepEqual(c.told.at(-1), { what: 'move', x: 400, y: 200, clicks: 1, held: null, modifiers: [] });
 });

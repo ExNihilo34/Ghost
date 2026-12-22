@@ -22,7 +22,7 @@ test.afterEach(async (t) => {
   if (t.passed !== false) return;
   if (!g.told) { g.told = true; console.error(g.log().split('\n').slice(-12).join('\n')); }
   const got = await events().catch(() => []);
-  console.error(`What the controlled window got before "${t.name}" failed:\n${got.slice(-14).map((e) => JSON.stringify(e)).join('\n') || 'nothing'}`);
+  console.error(`What the controlled window got before "${t.name}" failed:\n${got.slice(-14).map((e) => JSON.stringify(e)).join('\n') || 'nothing'}\nand its box holds: ${JSON.stringify(await box().catch(() => null))}`);
 });
 
 const events = (type) => g.target.evaluate((t) => log.filter((e) => !t || e.type === t), type);

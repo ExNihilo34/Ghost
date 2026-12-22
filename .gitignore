@@ -6,6 +6,7 @@ mobile/node_modules/
 # Build outputs
 dist/
 desktop/dist/
+desktop/native-mac/mouse.node
 mobile/android/
 mobile/ios/
 

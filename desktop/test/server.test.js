@@ -128,6 +128,19 @@ test('a wrong PIN counts even when the device hangs up before the answer', async
   assert.equal(checks, 5);
 });
 
+test('a viewer hears why there is no picture, and only reasons Ghost knows', async (t) => {
+  const s = await make(t);
+  const host = await s.host();
+  for (const [reason, heard] of [['no-picture', 'no-picture'], ['<made up>', 'host']]) {
+    const v = await s.join(PIN);
+    await v.next('auth-ok');
+    host.tell({ type: 'kick-viewer', message: 'No screen to show.', reason });
+    const kicked = await v.next('kicked');
+    assert.deepEqual([kicked.reason, kicked.message], [heard, 'No screen to show.']);
+    await v.closed;
+  }
+});
+
 test('the newest device takes over, and the first one is told', async (t) => {
   const s = await make(t);
   const host = await s.host();

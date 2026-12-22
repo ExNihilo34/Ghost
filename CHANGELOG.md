@@ -12,6 +12,7 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - Two slow clicks on one spot no longer count as a double-click.
 - Ghost now finds Tailscale on a Mac properly. Before, asking it could open Tailscale's own window instead.
 - After a restart of the Mac, Ghost starts quietly in the menu bar.
+- If a Mac hasn't allowed Ghost to record its screen, your device says so within seconds, with what to do. Before, it kept trying forever.
 
 ### New
 - **Hear your Mac** (macOS 14.2 or newer). Switch on **Share this Mac's sound** in Ghost's window on the Mac; macOS asks for permission the first time. Until now only Windows PCs could share their sound.
