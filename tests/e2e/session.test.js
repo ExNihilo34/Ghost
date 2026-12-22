@@ -18,7 +18,12 @@ test.before(async () => { g = await start(); });
 test.after(async () => { if (g) await g.stop(); });
 // Without a connection nothing after it can work: say so at once.
 test.beforeEach((t) => { if (g.broken && !t.name.startsWith('quitting')) throw new Error('No connection (see the first failure).'); });
-test.afterEach((t) => { if (t.passed === false && !g.told) { g.told = true; console.error(g.log().split('\n').slice(-12).join('\n')); } });
+test.afterEach(async (t) => {
+  if (t.passed !== false) return;
+  if (!g.told) { g.told = true; console.error(g.log().split('\n').slice(-12).join('\n')); }
+  const got = await events().catch(() => []);
+  console.error(`What the controlled window got before "${t.name}" failed:\n${got.slice(-14).map((e) => JSON.stringify(e)).join('\n') || 'nothing'}`);
+});
 
 const events = (type) => g.target.evaluate((t) => log.filter((e) => !t || e.type === t), type);
 const fresh = async () => { await wait(120); await g.target.evaluate(() => { log.length = 0; }); };

@@ -31,6 +31,26 @@ jobs:
         run: |
           cd tests
           export GHOST_APP="$GITHUB_WORKSPACE/desktop/dist/mac-arm64/Ghost.app/Contents/MacOS/Ghost"
+          cat > /tmp/answer.scpt <<'X'
+          repeat 200 times
+            try
+              tell application "System Events"
+                repeat with p in (every process whose name is "UserNotificationCenter")
+                  repeat with w in (every window of p)
+                    set names to name of every button of w
+                    set texts to value of every static text of w
+                    log {names, texts}
+                    click (first button of w whose name is "Allow")
+                  end repeat
+                end repeat
+              end tell
+            on error e
+              log e
+            end try
+            delay 0.7
+          end repeat
+          X
+          osascript /tmp/answer.scpt > /tmp/answer.log 2>&1 &
           (sleep 32; screencapture -x -t jpg /tmp/s.jpg && sips -Z 900 -s formatOptions 45 /tmp/s.jpg >/dev/null && echo "SHOT $(base64 -i /tmp/s.jpg | tr -d '\n')") &
-          npx node --test --test-reporter=spec e2e/*.test.js 2>&1 | head -60 || true
-          wait
+          npx node --test --test-reporter=spec e2e/*.test.js 2>&1 | head -150 || true
+          sort /tmp/answer.log | uniq -c | head -20
