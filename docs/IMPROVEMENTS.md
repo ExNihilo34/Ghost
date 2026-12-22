@@ -10,6 +10,9 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
 - Get a whole folder from the PC as one zip.
 - Check the PIN without ever sending it (a "SRP" exchange), so it stays secret even on plain home Wi-Fi.
 - The sound of a Mac or Linux computer.
+- Rest while nothing on the screen moves. Tried for 2.0.0 (10 frames a second after 4 quiet seconds) and left out: a still
+  screen really is sent 60 times a second, but both `setParameters` and `applyConstraints` make the encoder start over and
+  send the whole picture again, which would slow down the first click after a pause. Needs a way around that, and a try on real Windows hardware.
 - Two devices watching at once (second one view-only).
 - A paid Apple certificate, so macOS keeps its permissions after an update.
 
@@ -24,6 +27,8 @@ Measured the same way each time, so every rethink can show whether Ghost really 
 | Known security problems in those (`npm audit --omit=dev`) | 0 | 0 |
 | Electron | 32 (no longer supported) | 45 |
 | Automatic checks | 33 | 93 |
+| From a click to the changed picture, on one Linux machine without a graphics card | not measured | about 0.07 s |
+| From tapping a computer to seeing it, on the same machine | not measured | about 0.2 s |
 | Whole app tried from start to finish | no | Windows, Mac and Linux |
 
 ## Done
