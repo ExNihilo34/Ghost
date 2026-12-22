@@ -102,6 +102,33 @@
     return CODECS.h264;
   }
 
+  // ---------- Asking the system for its screen and sound ----------
+  /** @param {number} [ms]  give up after this long */
+  function askForScreen(audio, ms) {
+    const wanted = navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio });
+    if (!ms) return wanted;
+    let timer;
+    const tooSlow = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        wanted.then((late) => late.getTracks().forEach((t) => t.stop()), () => {});
+        reject(new Error('no answer'));
+      }, ms);
+    });
+    return Promise.race([wanted, tooSlow]).finally(() => clearTimeout(timer));
+  }
+
+  // → the Mac's sound, or null. Waits as long as macOS's own question is on the screen.
+  async function macSound() {
+    try {
+      const stream = await askForScreen(true);
+      for (const t of stream.getVideoTracks()) t.stop();
+      const track = stream.getAudioTracks()[0];
+      if (track && track.readyState !== 'ended') return track;
+      log('macOS isn’t letting Ghost hear this Mac’s sound');      // it hands over sound that has already ended
+    } catch (err) { log(`Sound capture failed: ${err.message}`); }
+    return null;
+  }
+
   // ---------- One viewer session ----------
   class PeerSession {
     constructor({ sessionId, device, prefs }) {
@@ -130,6 +157,8 @@
       this.pullCancelled = false;
       this.adapt = window.ghostAdapt.create();
       this.adaptFps = null;
+      this.askedSound = false;
+      this.soundTrack = null;
     }
 
     async start() {
@@ -138,7 +167,10 @@
       pc.onicecandidate = (e) => { if (e.candidate) send({ type: 'ice', sessionId: this.sessionId, candidate: e.candidate }); };
       pc.onconnectionstatechange = () => {
         const st = pc.connectionState;
-        if (st === 'connected') log(`Streaming to ${this.device.name || 'viewer'}`);
+        if (st === 'connected') {
+          log(`Streaming to ${this.device.name || 'viewer'}`);
+          if (soundLater) this.addSound().catch((err) => log(`Sound failed: ${err.message}`));
+        }
         if (st === 'disconnected' || st === 'failed' || st === 'closed') host.input({ type: 'release-all' });
       };
 
@@ -152,7 +184,9 @@
       this.pointer.onmessage = (e) => this.onMessage(e.data);
       this.files.onmessage = (e) => { this.fileChain = this.fileChain.then(() => this.onFile(e.data)).catch((err) => log(`File: ${err.message}`)); };
 
-      const stream = await this.capture(cfg.shareSound && this.prefs.sound !== false);
+      const withSound = cfg.shareSound && this.prefs.sound !== false;
+      const soundLater = withSound && cfg.platform === 'darwin';
+      const stream = await this.capture(withSound && !soundLater);
       if (this.closed) { stream.getTracks().forEach((t) => t.stop()); return; }
       this.stream = stream;
       const video = stream.getVideoTracks()[0];
@@ -169,7 +203,7 @@
         preferCodecs(this.videoTx, pickCodecOrder(this.device, this.prefs));
       }
       // Sound travels in its own stream: viewers then don't hold the picture back to line it up with sound.
-      if (audio) this.audioTx = pc.addTransceiver(audio, { direction: 'sendonly', streams: [new MediaStream([audio])] });
+      if (audio || soundLater) this.audioTx = pc.addTransceiver(audio || 'audio', { direction: 'sendonly', streams: [new MediaStream(audio ? [audio] : [])] });
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -177,30 +211,28 @@
       this.statsTimer = setInterval(() => this.collectStats(), 2000);
     }
 
-    // The screen, with sound if that works. Sound never holds up the picture, and neither may keep
-    // the viewer waiting: without permission, macOS simply doesn't answer.
+    // The screen, with sound if that works. Sound may not keep the picture waiting, and the
+    // picture not the viewer: without permission, macOS simply doesn't answer.
     async capture(withAudio) {
-      const ask = (audio, ms) => {
-        const wanted = navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio });
-        let timer;
-        const tooSlow = new Promise((_, reject) => {
-          timer = setTimeout(() => {
-            wanted.then((late) => late.getTracks().forEach((t) => t.stop()), () => {});
-            reject(new Error('no answer'));
-          }, ms);
-        });
-        return Promise.race([wanted, tooSlow]).finally(() => clearTimeout(timer));
-      };
-      if (!withAudio) return ask(false, PICTURE_WAIT_MS);
-      try {
-        const stream = await ask(true, SOUND_WAIT_MS);
-        // Without permission macOS hands over sound that has already ended.
-        for (const t of stream.getAudioTracks()) if (t.readyState === 'ended') { stream.removeTrack(t); log('The system isn’t letting Ghost hear the sound'); }
-        return stream;
-      } catch (err) {
+      if (!withAudio) return askForScreen(false, PICTURE_WAIT_MS);
+      try { return await askForScreen(true, SOUND_WAIT_MS); } catch (err) {
         log(`Sound capture failed (${err.message}); sharing the picture only`);
-        return ask(false, PICTURE_WAIT_MS);
+        return askForScreen(false, PICTURE_WAIT_MS);
       }
+    }
+
+    // On a Mac the sound comes after the picture. The first time, macOS puts a question on the
+    // Mac's screen and holds the sound back until it's answered, which can be done from here.
+    async addSound() {
+      if (!this.audioTx || this.askedSound) return;
+      this.askedSound = true;
+      const track = await macSound();
+      if (!track) return;
+      if (this.closed) { track.stop(); return; }
+      this.soundTrack = track;
+      track.enabled = this.prefs.sound !== false;
+      await this.audioTx.sender.replaceTrack(track);
+      this.sendInfo();
     }
 
     // The system can end a capture by itself (a graphics driver restart, a screen that was
@@ -277,7 +309,7 @@
         name: cfg.name,
         version: cfg.version,
         platform: cfg.platform,
-        sound: !!this.audioTx,
+        sound: !!(this.audioTx && this.audioTx.sender.track),
         clipboard: !!cfg.clipboardSync,
         files: true,
         pull: true,
@@ -351,6 +383,7 @@
           host.lock();
           break;
         case 'audio':
+          this.prefs.sound = !!msg.enabled;
           if (this.audioTx && this.audioTx.sender.track) this.audioTx.sender.track.enabled = !!msg.enabled;
           break;
         case 'file-pull':
@@ -516,6 +549,7 @@
       try { this.pc && this.pc.close(); } catch { /* ignore */ }
       if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
       if (this.videoTx && this.videoTx.sender.track) this.videoTx.sender.track.stop();
+      if (this.soundTrack) this.soundTrack.stop();
       if (this.fileId) host.file({ op: 'abort', id: this.fileId });
       this.pc = null;
     }
@@ -604,6 +638,8 @@
     cfg = { ...(cfg || {}), ...(next || {}) };
     if (cfg.sharing) connect(); else disconnect();
     hostState = cfg.state || {};
+    // Just switched on at the Mac itself: let macOS ask its question now, while someone is there.
+    if (cfg.platform === 'darwin' && cfg.shareSound && before && before.platform && !before.shareSound) macSound().then((t) => t && t.stop());
     if (peer && before && (before.name !== cfg.name || before.clipboardSync !== cfg.clipboardSync)) peer.sendInfo();
   }
 
