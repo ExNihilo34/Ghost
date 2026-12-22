@@ -176,7 +176,7 @@ jobs:
           npm ci
           npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
           # A Mac asks a few questions the first time. Nobody is there to answer them.
-          if [ "$RUNNER_OS" = macOS ]; then osascript e2e/answer-mac-questions.applescript & fi
+          if [ "$RUNNER_OS" = macOS ]; then osascript e2e/answer-mac-questions.applescript & export GHOST_E2E_SOUND=1; fi
           if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y xvfb; run() { xvfb-run -a -s "-screen 0 1280x900x24" npm run e2e; }; else run() { npm run e2e; }; fi
           run || { echo "Trying once more"; run; }
 

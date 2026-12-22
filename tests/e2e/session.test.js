@@ -62,7 +62,7 @@ test('a wrong PIN is refused, the right one connects, and the picture is the rea
 });
 
 // TEMPORARY-MAC
-if (process.env.GHOST_E2E_SOUND) {
+if (onMac) {
   test('TEMP what right-clicks do', async () => {
     const { execSync } = require('node:child_process');
     for (let i = 1; i <= 5; i++) {
@@ -73,7 +73,8 @@ if (process.env.GHOST_E2E_SOUND) {
     }
     await clickAt(0.0522, 0.96, { button: 'right' });
     await wait(1300);
-    execSync('screencapture -x -t jpg /tmp/s.jpg');
+    execSync('screencapture -x -t jpg /tmp/s.jpg && sips -Z 900 -s formatOptions 45 /tmp/s.jpg');
+    console.error(`SHOT ${fs.readFileSync('/tmp/s.jpg').toString('base64')}`);
     await page.keyboard.press('Escape');
     await wait(500);
     await clickAt(0.2, 0.25);
@@ -131,6 +132,7 @@ test('typing, shortcuts, accents and emoji arrive as typed', async () => {
   await until('the typed text', async () => (await box()).length >= plain.length);
   assert.equal(await box(), plain);
   await page.keyboard.press(`${COMMAND}+a`);
+  await wait(150);          // a Mac's browser selects through its menu, which takes a moment
   await page.keyboard.press('Backspace');
   await until('an empty box', async () => (await box()) === '');
   await fresh();

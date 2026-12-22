@@ -131,7 +131,7 @@ First get the files: click **Code → Download ZIP** on this page and unzip it (
 
 ### Desktop (`cd desktop && npm install`)
 - **Windows installer:** `npm run build:win` → `dist/Ghost-Setup-<version>.exe`. Needs NSIS 3 for the last step: on Windows from nsis.sourceforge.io (or `choco install nsis`), on a Mac `brew install makensis`, on Ubuntu `sudo apt install nsis`. It also works on a Mac or Linux PC.
-- **macOS:** `npm run build:mac` (then allow Ghost under System Settings › Privacy & Security › Screen Recording and Accessibility)
+- **macOS:** `npm run build:mac` on a Mac with Apple's command line tools (`xcode-select --install`). Then allow Ghost under System Settings › Privacy & Security › Screen Recording and Accessibility.
 - **Linux:** `npm run build:linux` (remote control needs an X11 session; that is the default on many desktops, see above)
 - **One-file viewer:** `npm run build:viewer` → `dist/Ghost-Viewer-<version>.html` (also copied into `mobile/www/`)
 - **Try it without installing:** `npm start`
