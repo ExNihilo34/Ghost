@@ -138,7 +138,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 /* ================= Menus (popovers) ================= */
 .menu {
   position: fixed; z-index: 120; min-width: 230px; max-width: min(360px, calc(100vw - 20px));
-  max-height: min(70vh, 560px); overflow: auto; padding: 6px;
+  max-height: min(calc(100vh - 76px), 680px); max-height: min(calc(100dvh - 76px), 680px); overflow: auto; padding: 6px;
   background: rgba(5, 16, 10, .96); border: 1px solid var(--line-2); border-radius: 14px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, .65); animation: menu-in .16s var(--ease-out);
   transform-origin: top center;

@@ -436,6 +436,7 @@ const view = {
       menuItem({ icon: 'i-x', label: 'Release stuck keys and mouse', onClick: () => { window.ghostInput.releaseAll(); toast('Released all keys and buttons', { type: 'ok', id: 'released' }); } }),
       s.pcUpdate ? menuItem({ icon: 'i-info', label: say`Update this PC to Ghost ${s.pcUpdate}`, sub: 'Reconnects by itself in about a minute', onClick: () => s.updatePc() }) : null,
       menuSep(),
+      ...this.switchItems(),
       menuItem({ icon: 'i-power', label: 'Disconnect', danger: true, onClick: () => s.end('user') })
     ];
     openMenu(anchor, items, { onClose: () => { this.paintStatus = null; this.menuClosed(); }, className: 'menu-status' });
@@ -473,6 +474,12 @@ const view = {
       icon: 'i-power', label: `Wake ${displayName(c)}`, sub: `Asks ${displayName(s.c)} to wake it on the home network`,
       onClick: () => { for (const mac of c.macs) s.signal({ type: 'wake', mac }); }
     }));
+  },
+
+  // The other saved computers, one tap away.
+  switchItems() {
+    return sortedComputers().filter((c) => c.id !== this.s.c.id).slice(0, 4)
+      .map((c) => menuItem({ icon: 'i-swap', label: `Switch to ${displayName(c)}`, onClick: () => switchTo(c) }));
   },
 
   displaysMenu(anchor) {

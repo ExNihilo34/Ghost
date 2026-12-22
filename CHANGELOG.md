@@ -18,6 +18,7 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - **Fit every time I connect** (Windows): the PC's screen can take your device's shape by itself each time, and goes back when you leave.
 - **Connect when Ghost opens.** In a computer's ⋯ menu: Ghost goes straight to it when you open the app, if it's ready and nobody else is using it.
 - **Save a picture of the screen,** in full size, from the files button. On an iPhone with the secure link it opens the share sheet, so it can go straight into Photos.
+- **Switch computers in one tap.** While connected, tap the computer's name at the top: **Switch to Mac mini** goes straight there. If that one is off, you stay where you are.
 - **Last connected:** Ghost's window lists the last five devices that connected, when, and for how long.
 - **A live delay graph** in the status menu, and all figures there now update while it's open.
 - **Lock the PC or Mac** now asks first, because Ghost can't unlock it again.
@@ -30,7 +31,9 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - ⌘+click and ⌥+click from a Mac didn't reach the PC as Ctrl+click and Alt+click.
 - Full screen and the clipboard didn't work in Ghost's own viewer window.
 - Displays were numbered one too high.
+- On a phone held sideways, the computers' names were below the edge of the screen. The tiles are smaller there now.
 - On a phone, the list view and the "Couldn't connect" screen didn't fit.
+- Screen readers now get a name for every button and menu.
 - If the picture stopped because the screen capture ended, Ghost now starts it again by itself.
 - When a second device took over at just the wrong moment, both could lose the connection.
 - An update that ran into a full disk could stop Ghost from looking for updates until its next start.

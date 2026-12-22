@@ -146,10 +146,7 @@ function askPin(c, message) {
 async function startConnect(c) {
   if (!c) return;
   unlockMedia();
-  if (session) {
-    if (session.c.id === c.id && !session.ended) return;
-    session.end('switch');
-  }
+  if (session && session.c.id === c.id && !session.ended) return;
   const st = statuses.get(c.id);
   if (st && st.state === 'busy') {
     const ok = await confirmDialog({
@@ -159,8 +156,22 @@ async function startConnect(c) {
     });
     if (!ok) return;
   }
+  if (session) session.end('switch');
   session = new Session(c);
   session.start();
+}
+
+// From one computer straight to another. Stays with this one when the other can't be reached.
+async function switchTo(c) {
+  const from = session;
+  toast(`Looking for ${displayName(c)}…`, { type: 'info', spinner: true, id: 'switch', duration: 8000 });
+  const r = await probe(c.addr);
+  const t = document.querySelector('.toast[data-toast="switch"]');
+  if (t) t.remove();
+  if (session !== from) return;
+  statuses.set(c.id, { ...r, at: Date.now() });
+  if (r.state === 'online' || r.state === 'busy') { startConnect(c); return; }
+  toast(r.state === 'paused' ? `Sharing is paused on ${displayName(c)}` : `${displayName(c)} can’t be reached right now`, { type: 'warn', id: 'switch' });
 }
 
 class Session {

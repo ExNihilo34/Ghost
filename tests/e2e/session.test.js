@@ -213,6 +213,21 @@ test('a second device takes over, and the first can take back control', async ()
   await phone.context().close();
 });
 
+test('one tap switches to another computer, and one that is off changes nothing', async () => {
+  // The same Ghost under another address stands in for a second computer; the third isn't there.
+  await page.evaluate((port) => {
+    computers.push(cleanComputer({ id: 'two', name: 'Second', addr: `http://localhost:${port}`, pin: computers[0].pin }), cleanComputer({ id: 'off', name: 'Switched off', addr: 'http://127.0.0.1:59999' }));
+  }, g.port);
+  const pick = async (name) => { await page.evaluate(() => view.toolbar.expand(0)); await page.locator('#tbHandle').click(); await page.getByText(`Switch to ${name}`).click(); };
+  await pick('Switched off');
+  await page.getByText('Switched off can’t be reached right now').waitFor({ timeout: 6000 });
+  assert.equal(await page.evaluate(() => session.live && session.c.id), 'e2e');
+  page.errors = page.errors.filter((e) => !e.includes('Failed to load resource'));   // the browser's own note about it
+  await pick('Second');
+  await page.getByRole('button', { name: 'Take over' }).click();
+  await until('the second computer', () => page.evaluate(() => session && session.live && session.c.id === 'two'), 10000);
+});
+
 test('disconnecting frees the computer, and nothing went wrong on the way', async () => {
   await page.evaluate(() => session.end('user'));
   await until('the computer to be free', async () => !(await g.info()).busy);
