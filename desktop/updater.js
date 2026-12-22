@@ -127,7 +127,11 @@ function createUpdater(o) {
     }
     const sha = hash.digest('hex');
     const want = /^sha256:([0-9a-f]{64})$/i.exec(String(asset.digest || ''));
-    if (want && want[1].toLowerCase() !== sha) {
+    if (!want) {
+      fs.rmSync(tmp, { force: true });
+      throw new Error('GitHub didn’t publish a fingerprint for this download, so Ghost won’t install it.');
+    }
+    if (want[1].toLowerCase() !== sha) {
       fs.rmSync(tmp, { force: true });
       throw new Error('The download was damaged (its fingerprint didn’t match). Ghost tries again later.');
     }

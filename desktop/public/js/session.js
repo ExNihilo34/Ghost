@@ -876,7 +876,18 @@ function saveBlob(blob, name) {
   setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
 }
 
+// Any picture this browser can show, as a PNG.
+async function toPng(blob) {
+  const img = await createImageBitmap(blob);
+  const canvas = h('canvas', { width: img.width, height: img.height });
+  canvas.getContext('2d').drawImage(img, 0, 0);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('unreadable'))), 'image/png'));
+}
+
 // ---------- Sending files to the PC, and getting files from it ----------
+const FILE_CHUNK = 60 * 1024;
+const MAX_AHEAD = 24 * 1024 * 1024;     // how much may be on its way before the PC confirms it
+
 class FileSender {
   constructor(s) {
     this.s = s;
@@ -918,6 +929,13 @@ class FileSender {
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (typeof m.type === 'string' && m.type.startsWith('pull-')) return this.onPull(m);
+    const job = this.current;
+    if (job && job.id === m.id) {
+      if (m.type === 'file-got') job.stored = Number(m.bytes) || 0;
+      // The PC stopped saving (a full disk, for example).
+      if (m.type === 'file-failed') { job.error = m.error || 'The PC couldn’t save this file.'; this.answer(m.id, { ok: false, error: job.error }); }
+      if (job.wake) job.wake();
+    }
     const w = this.waiters.get(`${m.id}:${m.type}`);
     if (w) w(m);
   }
@@ -941,7 +959,7 @@ class FileSender {
         if (m.error) toast(m.error, { type: 'error' });
         return;
       case 'pull-skip':
-        toast(`${m.name} is too big (${formatBytes(m.size)}). ${m.error || ''}`.trim(), { type: 'warn', duration: 7000 });
+        toast(m.tooBig ? `${m.name} is too big (${formatBytes(m.size)}). ${m.error}` : `${m.name}: ${m.error}`, { type: 'warn', duration: 7000 });
         return;
       case 'pull-start': {
         this.pullAsked = false;
@@ -985,68 +1003,88 @@ class FileSender {
     }
   }
 
+  // Puts a picture on the PC's clipboard and pastes it there.
+  async addPicture(blob) {
+    try {
+      const ready = /^image\/(png|jpeg)$/.test(blob.type) ? blob : await toPng(blob);
+      this.queue.push(Object.assign(new File([ready], 'picture'), { picture: true }));
+      this.pump();
+    } catch { toast('This picture can’t be read here.', { type: 'error' }); }
+  }
+
   async sendOne(file) {
     const ch = this.s.channels.files;
     if (!ch || ch.readyState !== 'open') throw new Error('not connected');
-    const id = uid();
-    const job = { id, cancelled: false };
+    const { picture = false } = file;
+    const what = picture ? 'the picture' : file.name;
+    const job = { id: uid(), cancelled: false, error: null, stored: null, wake: null };
+    const { id } = job;
     this.current = job;
-    const t = toast(`Sending ${file.name}`, {
+    const t = toast(`Sending ${what}`, {
       spinner: true, progress: true, duration: 0, id: `file-${id}`,
-      action: { label: 'Cancel', onClick: () => { job.cancelled = true; } }
+      action: { label: 'Cancel', onClick: () => { job.cancelled = true; if (job.wake) job.wake(); } }
+    });
+    // Waits for news: more room on the line, more saved on the PC, or a cancel.
+    const news = () => new Promise((resolve) => {
+      const done = () => { clearTimeout(timer); ch.removeEventListener('bufferedamountlow', done); job.wake = null; resolve(); };
+      const timer = setTimeout(done, 1000);
+      ch.addEventListener('bufferedamountlow', done);
+      job.wake = done;
     });
     try {
-      ch.send(JSON.stringify({ type: 'file-start', id, name: file.name, size: file.size }));
+      ch.send(JSON.stringify({ type: 'file-start', id, name: file.name, size: file.size, picture }));
       const ack = await this.wait(id, 'file-ack', 15000);
       if (!ack.ok) { t.fail(ack.error || 'The PC couldn’t save this file.'); return; }
-      const CHUNK = 60 * 1024;
       ch.bufferedAmountLowThreshold = 512 * 1024;
       let sent = 0;
       let lastPaint = 0;
       while (sent < file.size) {
+        if (job.error) { t.fail(job.error); return; }
         if (job.cancelled || !this.s.live) {
           try { ch.send(JSON.stringify({ type: 'file-abort', id })); } catch { /* ignore */ }
-          toast(`Stopped sending ${file.name}`, { type: 'info', icon: 'i-x' });
+          toast(`Stopped sending ${what}`, { type: 'info', icon: 'i-x' });
           return;
         }
-        if (ch.bufferedAmount > 4 * 1024 * 1024) {
-          await new Promise((r) => {
-            const done = () => { ch.removeEventListener('bufferedamountlow', done); clearTimeout(tm); r(); };
-            const tm = setTimeout(done, 1000);
-            ch.addEventListener('bufferedamountlow', done);
-          });
-          continue;
-        }
-        const buf = await file.slice(sent, sent + CHUNK).arrayBuffer();
+        // Never far ahead of the network, nor of a slow disk on the PC.
+        const farAhead = job.stored !== null && sent - job.stored > MAX_AHEAD;
+        if (ch.bufferedAmount > 4 * 1024 * 1024 || farAhead) { await news(); continue; }
+        const buf = await file.slice(sent, sent + FILE_CHUNK).arrayBuffer();
+        if (ch.readyState !== 'open') continue;
         ch.send(buf);
         sent += buf.byteLength;
         const now = performance.now();
         if (now - lastPaint > 120 || sent >= file.size) {
           lastPaint = now;
-          t.progress(file.size ? sent / file.size : 1);
-          t.text(`Sending ${file.name} · ${formatBytes(sent)} of ${formatBytes(file.size)}`);
+          t.progress(sent / file.size);
+          t.text(`Sending ${what} · ${formatBytes(sent)} of ${formatBytes(file.size)}`);
         }
       }
+      const saved = this.wait(id, 'file-done', 120000);
       ch.send(JSON.stringify({ type: 'file-end', id }));
-      t.text(`Saving ${file.name} on the PC…`);
-      const done = await this.wait(id, 'file-done', 120000);
-      if (done.ok) t.done(`${done.savedAs || file.name} is in Downloads › Ghost on the PC`, 5000);
-      else t.fail(`The PC couldn’t save ${file.name}.`);
+      t.text(picture ? 'Pasting the picture on the PC…' : `Saving ${file.name} on the PC…`);
+      const done = await saved;
+      if (!done.ok) t.fail(done.error || `The PC couldn’t save ${what}.`);
+      else t.done(picture ? 'Pasted on the PC' : `${done.savedAs || file.name} is in Downloads › Ghost on the PC`, picture ? 2500 : 5000);
     } finally {
       if (t.el.isConnected && t.el.querySelector('.spinner')) t.dismiss();
       this.current = null;
     }
   }
 
+  // Answers everything still waiting for this file.
+  answer(id, m) {
+    for (const [key, fn] of [...this.waiters]) if (key.startsWith(`${id}:`)) fn({ id, ...m });
+  }
+
   abortAll() {
     if (this.pull) { this.pull.toast.dismiss(); this.pull = null; }
     this.pullAsked = false;
-    if (this.current) this.current.cancelled = true;
     this.queue = [];
-    for (const [key, fn] of [...this.waiters]) {
-      const [id, type] = key.split(':');
-      fn({ id, type, ok: false, error: 'Disconnected' });
-    }
+    const job = this.current;
+    if (!job) return;
+    job.cancelled = true;
+    this.answer(job.id, { ok: false, error: 'The connection dropped before the file was complete.' });
+    if (job.wake) job.wake();
   }
 }
 

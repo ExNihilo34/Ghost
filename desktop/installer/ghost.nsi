@@ -112,6 +112,23 @@ FunctionEnd
   RMDir /r "$LOCALAPPDATA\Programs\NeonJump"
 !macroend
 
+; Moves a folder. Windows can hold on to files of a program that has just been closed for a
+; few seconds (antivirus does too), so this keeps trying for about 15 seconds. $R9 is "1" when it worked.
+!macro MoveFolder FROM TO
+  StrCpy $R9 "0"
+  StrCpy $R8 0
+  ${Do}
+    ClearErrors
+    Rename "${FROM}" "${TO}"
+    ${IfNot} ${Errors}
+      StrCpy $R9 "1"
+      ${ExitDo}
+    ${EndIf}
+    Sleep 500
+    IntOp $R8 $R8 + 1
+  ${LoopUntil} $R8 >= 30
+!macroend
+
 Section "Ghost" SecMain
   SectionIn RO
   ; Close a running copy so its files can be replaced.
@@ -126,11 +143,8 @@ Section "Ghost" SecMain
   ${If} ${Silent}
   ${AndIf} ${FileExists} "$INSTDIR\${EXE}"
     ReadRegStr $R1 HKCU "${UNINST_KEY}" "DisplayVersion"
-    ClearErrors
-    Rename "$INSTDIR" "${PREVIOUS_DIR}"
-    ${IfNot} ${Errors}
-      StrCpy $R0 "1"
-    ${EndIf}
+    !insertmacro MoveFolder "$INSTDIR" "${PREVIOUS_DIR}"
+    StrCpy $R0 $R9
   ${EndIf}
 
   SetOutPath "$INSTDIR"
@@ -187,7 +201,7 @@ Section "Ghost" SecMain
       Sleep 1500
       SetOutPath "$TEMP"
       RMDir /r "$INSTDIR"
-      Rename "${PREVIOUS_DIR}" "$INSTDIR"
+      !insertmacro MoveFolder "${PREVIOUS_DIR}" "$INSTDIR"
       FileOpen $R3 "${FAILED_FILE}" w
       FileWrite $R3 "${VERSION}"
       FileClose $R3

@@ -21,22 +21,24 @@
     av1: ['video/av1', 'video/vp9', 'video/h264', 'video/vp8']
   };
   // Messages a viewer may send that become mouse/keyboard input on this PC.
-  const INPUT_TYPES = new Set(['mousemove', 'mousedown', 'mouseup', 'wheel', 'keydown', 'keyup', 'tap', 'combo', 'text', 'paste', 'release-all', 'ping']);
+  const INPUT_TYPES = new Set(['mousemove', 'mousedown', 'mouseup', 'wheel', 'keydown', 'keyup', 'tap', 'combo', 'text', 'paste', 'clipboard', 'release-all', 'ping']);
+
+  const GOT_EVERY = 1024 * 1024;      // how often a file's progress is confirmed
 
   let cfg = null;
   let ws = null;
   let wsTimer = null;
   let ready = false;
   let peer = null;
-  let pcLocked = false;
-  let pcAway = null;            // 'sleep' or 'shutdown' while this PC is going away
+  let hostState = {};           // locked, about to sleep, input not allowed (see hostState in main.js)
 
   function send(obj) {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
   }
 
-  function report(stats) {
-    host.status({ ready, stats: stats || (peer ? peer.lastStats : null) });
+  // Keeps the app informed: is this engine ready, and how is the picture doing?
+  function report() {
+    host.status({ ready, stats: peer ? peer.lastStats : null });
   }
 
   // ---------- SDP tuning ----------
@@ -120,6 +122,8 @@
       this.pendingIce = [];
       this.fileChain = Promise.resolve();
       this.fileId = null;
+      this.fileGot = 0;
+      this.recapturing = null;
       this.pulling = false;
       this.pullCancelled = false;
       this.adapt = window.ghostAdapt.create();
@@ -150,6 +154,7 @@
       if (this.closed) { stream.getTracks().forEach((t) => t.stop()); return; }
       this.stream = stream;
       const video = stream.getVideoTracks()[0];
+      this.watchTrack(video);
       const audio = stream.getAudioTracks()[0];
       const q = QUALITY[this.quality];
       if (video) {
@@ -171,13 +176,43 @@
     }
 
     async capture(withAudio) {
-      try {
-        return await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio: !!withAudio });
-      } catch (err) {
-        if (!withAudio) throw err;
+      const ask = (audio) => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio });
+      if (!withAudio) return ask(false);
+      try { return await ask(true); } catch (err) {
         log(`Sound capture failed (${err.message}); sharing the picture only`);
-        return navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio: false });
+        return ask(false);
       }
+    }
+
+    // The system can end a capture by itself (a graphics driver restart, a screen that was
+    // unplugged or changed size): start a new one, so the picture comes back without reconnecting.
+    watchTrack(track) {
+      if (track) track.addEventListener('ended', () => { if (!this.closed && this.videoTx && this.videoTx.sender.track === track) this.recapture('the screen capture ended'); });
+    }
+
+    // Captures the shown screen afresh and swaps it in, trying for about half a minute.
+    recapture(why) {
+      if (!this.recapturing) this.recapturing = this.tryRecapture(why).finally(() => { this.recapturing = null; });
+      return this.recapturing;
+    }
+
+    async tryRecapture(why) {
+      log(`Capturing the screen again: ${why}`);
+      for (let attempt = 0; attempt < 12 && !this.closed; attempt++) {
+        if (attempt) await new Promise((r) => setTimeout(r, Math.min(500 * attempt, 4000)));
+        try {
+          const fresh = await this.capture(false);
+          const track = fresh.getVideoTracks()[0];
+          if (this.closed || !track) { fresh.getTracks().forEach((t) => t.stop()); continue; }
+          const old = this.videoTx.sender.track;
+          this.watchTrack(track);
+          await this.videoTx.sender.replaceTrack(track);
+          if (old && old !== track) old.stop();
+          await this.applyQuality(this.quality);
+          return true;
+        } catch (err) { log(`Capture failed: ${err.message}`); }
+      }
+      return false;
     }
 
     scaleFor(track, q) {
@@ -211,6 +246,13 @@
     }
 
     async onControlOpen() {
+      this.sendInfo();
+      this.sendControl({ type: 'host-state', ...hostState });
+      await this.sendDisplays();
+    }
+
+    // What this computer is and can do, so the viewer shows only what works.
+    sendInfo() {
       this.sendControl({
         type: 'host-info',
         name: cfg.name,
@@ -220,22 +262,16 @@
         clipboard: !!cfg.clipboardSync,
         files: true,
         pull: true,
-        health: true,
+        picture: true,
+        lock: true,
         quality: this.quality
       });
-      if (pcLocked) this.sendControl({ type: 'host-state', locked: true });
-      await this.sendDisplays();
     }
 
     async sendDisplays() {
       try {
         const res = await host.getDisplays();
-        if (!res) return;
-        this.sendControl({
-          type: 'displays',
-          activeId: res.activeId,
-          displays: res.displays.map((d) => ({ id: d.id, label: d.label, primary: d.primary, bounds: d.bounds, pixels: d.pixels, index: d.index }))
-        });
+        if (res && res.displays) this.sendControl({ type: 'displays', activeId: res.activeId, displays: res.displays });
       } catch (err) { log(`Display list failed: ${err.message}`); }
     }
 
@@ -245,41 +281,24 @@
       const q = QUALITY[key];
       const sender = this.videoTx && this.videoTx.sender;
       if (!sender || !sender.track) return;
-      try { sender.track.contentHint = q.hint; } catch { /* ignore */ }
+      sender.track.contentHint = q.hint;
       try {
         const params = sender.getParameters();
-        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-        params.encodings[0].maxBitrate = q.maxKbps * 1000;
-        params.encodings[0].maxFramerate = q.fps;
-        params.encodings[0].scaleResolutionDownBy = this.scaleFor(sender.track, q);
+        if (!params.encodings || !params.encodings.length) return;      // not negotiated yet: onAnswer comes back here
+        Object.assign(params.encodings[0], { maxBitrate: q.maxKbps * 1000, maxFramerate: q.fps, scaleResolutionDownBy: this.scaleFor(sender.track, q) });
         params.degradationPreference = q.degradation;
         await sender.setParameters(params);
         this.adapt = window.ghostAdapt.create();
         this.adaptFps = null;
-      } catch (err) {
-        // Older engines don't take degradationPreference: try again without it.
-        try {
-          const params = sender.getParameters();
-          if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-          params.encodings[0].maxBitrate = q.maxKbps * 1000;
-          params.encodings[0].maxFramerate = q.fps;
-          params.encodings[0].scaleResolutionDownBy = this.scaleFor(sender.track, q);
-          await sender.setParameters(params);
-        } catch (err2) { log(`Quality change failed: ${err2.message}`); }
-      }
+      } catch (err) { log(`Quality change failed: ${err.message}`); }
       this.sendControl({ type: 'quality', preset: key });
     }
 
     async switchDisplay(id) {
       const res = await host.selectDisplay(String(id));
-      if (!res || !this.videoTx) return;
-      const old = this.videoTx.sender.track;
-      const fresh = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio: false });
-      const track = fresh.getVideoTracks()[0];
-      if (!track || this.closed) { fresh.getTracks().forEach((t) => t.stop()); return; }
-      await this.videoTx.sender.replaceTrack(track);
-      if (old && old !== track) old.stop();
-      await this.applyQuality(this.quality);
+      if (!res || !res.activeId || !this.videoTx) return;
+      if (this.recapturing) await this.recapturing;       // that one may still show the old screen
+      await this.recapture('another screen was chosen');
       await this.sendDisplays();
     }
 
@@ -303,15 +322,14 @@
       if (INPUT_TYPES.has(msg.type)) { host.input(msg); return; }
 
       switch (msg.type) {
-        case 'clipboard':
-          if (typeof msg.text === 'string') host.setClipboard(msg.text);
-          break;
         case 'switch-display':
           this.switchDisplay(msg.displayId).catch((err) => log(`Switch display failed: ${err.message}`));
           break;
         case 'quality':
-          if (msg.preset) this.applyQuality(String(msg.preset));
-          else if (msg.maxBitrate) this.applyQuality(Number(msg.maxBitrate) <= 2000000 ? 'saver' : 'auto');
+          this.applyQuality(String(msg.preset));
+          break;
+        case 'lock':
+          host.lock();
           break;
         case 'audio':
           if (this.audioTx && this.audioTx.sender.track) this.audioTx.sender.track.enabled = !!msg.enabled;
@@ -348,7 +366,7 @@
         if (!picked.files.length) { this.sendFileMsg({ type: 'pull-none' }); return; }
         const ch = this.files;
         for (const f of picked.files) {
-          if (f.tooBig) { this.sendFileMsg({ type: 'pull-skip', name: f.name, size: f.size, error: 'Files up to 2 GB can be sent.' }); continue; }
+          if (!f.id) { this.sendFileMsg({ type: 'pull-skip', name: f.name, size: f.size, tooBig: !!f.tooBig, error: f.tooBig ? 'Files up to 2 GB can be sent.' : f.error }); continue; }
           if (this.closed || this.pullCancelled || !ch || ch.readyState !== 'open') { await host.pull({ op: 'close', id: f.id }); continue; }
           this.sendFileMsg({ type: 'pull-start', id: f.id, name: f.name, size: f.size });
           let offset = 0;
@@ -385,23 +403,37 @@
       if (typeof data === 'string') {
         let m;
         try { m = JSON.parse(data); } catch { return; }
+        const id = String(m.id);
         if (m.type === 'file-start') {
-          const res = await host.file({ op: 'start', id: String(m.id), name: String(m.name || 'file'), size: Number(m.size) || 0 });
-          this.fileId = res && res.ok ? String(m.id) : null;
-          this.sendFileMsg({ type: 'file-ack', id: m.id, ok: !!(res && res.ok), error: res && res.error, savedAs: res && res.savedAs });
-        } else if (m.type === 'file-end' && this.fileId === String(m.id)) {
-          const res = await host.file({ op: 'end', id: this.fileId });
+          if (this.fileId) await host.file({ op: 'abort', id: this.fileId });
+          const res = await host.file({ op: 'start', id, name: String(m.name || 'file'), size: Number(m.size) || 0, picture: m.picture === true });
+          this.fileId = res.ok ? id : null;
+          this.fileGot = 0;
+          this.sendFileMsg({ type: 'file-ack', id, ok: res.ok, error: res.error, savedAs: res.savedAs });
+        } else if (this.fileId !== id) {
+          // Left over from a file that already failed.
+        } else if (m.type === 'file-end') {
           this.fileId = null;
-          this.sendFileMsg({ type: 'file-done', id: m.id, ok: !!(res && res.ok), savedAs: res && res.savedAs, folder: res && res.folder });
-        } else if (m.type === 'file-abort' && this.fileId === String(m.id)) {
-          await host.file({ op: 'abort', id: this.fileId });
+          const res = await host.file({ op: 'end', id });
+          this.sendFileMsg({ type: 'file-done', id, ok: res.ok, error: res.error, savedAs: res.savedAs, folder: res.folder });
+        } else if (m.type === 'file-abort') {
           this.fileId = null;
+          await host.file({ op: 'abort', id });
         }
         return;
       }
-      if (this.fileId && data instanceof ArrayBuffer) {
-        await host.file({ op: 'chunk', id: this.fileId, data: new Uint8Array(data) });
+      if (!this.fileId || !(data instanceof ArrayBuffer)) return;
+      const id = this.fileId;
+      const res = await host.file({ op: 'chunk', id, data: new Uint8Array(data) });
+      if (!res.ok) {
+        this.fileId = null;
+        this.sendFileMsg({ type: 'file-failed', id, error: res.error });
+        return;
       }
+      // Tell the sender how much is safely stored, so it never runs far ahead of a slow disk.
+      const before = Math.floor(this.fileGot / GOT_EVERY);
+      this.fileGot += data.byteLength;
+      if (Math.floor(this.fileGot / GOT_EVERY) > before) this.sendFileMsg({ type: 'file-got', id, bytes: this.fileGot });
     }
 
     async collectStats() {
@@ -431,10 +463,9 @@
           limit: out.qualityLimitationReason || 'none',
           rtt: rtt == null ? null : Math.round(rtt * 1000)
         };
-        let pcHealth = null;
-        try { pcHealth = await host.health(); } catch { /* best effort */ }
-        this.sendControl({ type: 'host-stats', ...this.lastStats, pc: pcHealth || undefined });
-        host.status({ ready, stats: this.lastStats });
+        const pc = await host.health();
+        this.sendControl({ type: 'host-stats', ...this.lastStats, pc: pc.memTotal ? pc : undefined });
+        report();
         this.adaptToConnection();
       } catch { /* stats are best effort */ }
     }
@@ -476,7 +507,7 @@
     log(`Session ended: ${reason}`);
     peer.close();
     peer = null;
-    report(null);
+    report();
   }
 
   // ---------- Connection to this PC's Ghost server ----------
@@ -491,7 +522,7 @@
       ws = null;
       ready = false;
       endPeer('connection to the Ghost server closed');
-      report(null);
+      report();
       if (cfg && cfg.sharing) wsTimer = setTimeout(connect, 1500);
     };
   }
@@ -501,7 +532,7 @@
     if (ws) { ws.onclose = null; try { ws.close(); } catch { /* ignore */ } ws = null; }
     ready = false;
     endPeer('sharing paused');
-    report(null);
+    report();
   }
 
   async function onSignal(raw) {
@@ -510,7 +541,7 @@
     switch (msg.type) {
       case 'host-ready':
         ready = true;
-        report(null);
+        report();
         break;
       case 'auth-error':
         log(`The server refused this engine: ${msg.message}`);
@@ -526,7 +557,9 @@
         } catch (err) {
           log(`Could not start streaming: ${err && err.message}`);
           endPeer('screen capture failed');
-          send({ type: 'kick-viewer', message: 'This PC could not capture its screen. Restart Ghost on the PC and try again.' });
+          send({ type: 'kick-viewer', message: cfg.platform === 'darwin'
+            ? 'The Mac didn’t allow Ghost to record its screen. On the Mac, open System Settings, then Privacy & Security, then Screen & System Audio Recording, switch Ghost on, and restart Ghost.'
+            : 'That computer couldn’t capture its screen. Restart Ghost there and try again.' });
         }
         break;
       case 'viewer-left':
@@ -546,20 +579,19 @@
     const before = cfg;
     cfg = { ...(cfg || {}), ...(next || {}) };
     if (cfg.sharing) connect(); else disconnect();
-    if (peer && before && before.name !== cfg.name) peer.sendControl({ type: 'host-info', name: cfg.name, version: cfg.version, platform: cfg.platform, sound: !!peer.audioTx, clipboard: !!cfg.clipboardSync, files: true, quality: peer.quality });
+    hostState = cfg.state || {};
+    if (peer && before && (before.name !== cfg.name || before.clipboardSync !== cfg.clipboardSync)) peer.sendInfo();
   }
 
   host.onConfig(applyConfig);
   host.onClipboard((text) => { if (peer && cfg.clipboardSync) peer.sendControl({ type: 'clipboard', text }); });
   host.onDisplaysChanged(() => { if (peer) peer.sendDisplays(); });
   host.onHostState((st) => {
-    pcLocked = !!(st && st.locked);
-    pcAway = (st && st.away) || null;
-    if (peer) peer.sendControl({ type: 'host-state', locked: pcLocked, away: pcAway });
+    hostState = st || {};
+    if (peer) peer.sendControl({ type: 'host-state', ...hostState });
   });
 
   host.hello().then((c) => {
-    if (!c) return log('No configuration from the app');
-    applyConfig(c);
+    if (c && c.token) applyConfig(c); else log('No configuration from the app');
   });
 })();

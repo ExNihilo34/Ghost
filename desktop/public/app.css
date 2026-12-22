@@ -364,7 +364,7 @@ body.in-session .vignette { display: none; }
 .toast .progress { width: 100%; min-width: 160px; }
 body:has(#keybar:not([hidden])) .toasts { bottom: calc(var(--kb-covered, 0px) + 66px + env(safe-area-inset-bottom)); }
 
-.connecting.leaving { animation: fade-out .26s var(--ease) forwards; }
+.connecting.leaving { pointer-events: none; animation: fade-out .26s var(--ease) forwards; }
 .connecting.leaving .conn-card { animation: pop-out .26s var(--ease) forwards; }
 
 .menu-row.small { min-height: 30px; padding-top: 2px; padding-bottom: 6px; font-size: 12px; }

@@ -217,7 +217,7 @@ kbd, .kbd {
   background: rgba(0, 0, 0, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   animation: fade-in .2s var(--ease);
 }
-.scrim.closing { animation: fade-out .18s var(--ease) forwards; }
+.scrim.closing { pointer-events: none; animation: fade-out .18s var(--ease) forwards; }
 .dialog {
   width: min(460px, 100%); max-height: min(720px, calc(100% - 20px)); overflow: auto;
   background: linear-gradient(180deg, rgba(10, 30, 18, .97), rgba(4, 13, 8, .98));

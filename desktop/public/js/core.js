@@ -466,8 +466,9 @@ function openDialog(o) {
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
-    e.stopPropagation();
   }
+  // Keys typed in a dialog reach its own boxes and buttons, but nothing behind it.
+  scrim.addEventListener('keydown', (e) => e.stopPropagation());
   document.addEventListener('keydown', onKey, true);
 
   document.body.append(scrim);

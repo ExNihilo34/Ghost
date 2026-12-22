@@ -1,102 +1,50 @@
-// Ghost: turns a viewer's mouse, keyboard and touch input into real input on this PC.
+// Ghost: turns a viewer's mouse, keyboard and touch input into real input on this computer.
+//
+// The keys to press come from keymap.js and are pressed through native.js. Nothing in
+// here is specific to one library, so the tests drive it with a pretend one.
 'use strict';
 
-const { mouse, keyboard, Point, Button, Key } = require('@nut-tree-fork/nut-js');
+const { keyForCode, keyForName, keyForChar, modifierOf } = require('./keymap');
 
-mouse.config.autoDelayMs = 0;
-keyboard.config.autoDelayMs = 0;
-
-const BUTTONS = { 0: Button.LEFT, 1: Button.MIDDLE, 2: Button.RIGHT };
-
-// Physical keys, by KeyboardEvent.code (the key's position on the keyboard).
-const CODE_KEYS = {
-  Escape: Key.Escape, Backquote: Key.Grave, Minus: Key.Minus, Equal: Key.Equal,
-  Backspace: Key.Backspace, Tab: Key.Tab, BracketLeft: Key.LeftBracket,
-  BracketRight: Key.RightBracket, Backslash: Key.Backslash, CapsLock: Key.CapsLock,
-  Semicolon: Key.Semicolon, Quote: Key.Quote, Enter: Key.Enter, Comma: Key.Comma,
-  Period: Key.Period, Slash: Key.Slash, Space: Key.Space,
-  ShiftLeft: Key.LeftShift, ShiftRight: Key.RightShift,
-  ControlLeft: Key.LeftControl, ControlRight: Key.RightControl,
-  AltLeft: Key.LeftAlt, AltRight: Key.RightAlt,
-  MetaLeft: Key.LeftWin, MetaRight: Key.RightWin, OSLeft: Key.LeftWin, OSRight: Key.RightWin,
-  ContextMenu: Key.Menu,
-  ArrowUp: Key.Up, ArrowDown: Key.Down, ArrowLeft: Key.Left, ArrowRight: Key.Right,
-  Insert: Key.Insert, Delete: Key.Delete, Home: Key.Home, End: Key.End,
-  PageUp: Key.PageUp, PageDown: Key.PageDown, PrintScreen: Key.Print,
-  ScrollLock: Key.ScrollLock, NumLock: Key.NumLock,
-  NumpadDecimal: Key.Decimal, NumpadAdd: Key.Add, NumpadSubtract: Key.Subtract,
-  NumpadMultiply: Key.Multiply, NumpadDivide: Key.Divide, NumpadEnter: Key.Enter,
-  NumpadEqual: Key.NumPadEqual,
-  AudioVolumeMute: Key.AudioMute, AudioVolumeDown: Key.AudioVolDown, AudioVolumeUp: Key.AudioVolUp,
-  MediaPlayPause: Key.AudioPlay, MediaStop: Key.AudioStop,
-  MediaTrackNext: Key.AudioNext, MediaTrackPrevious: Key.AudioPrev
-};
-for (let i = 1; i <= 24; i++) CODE_KEYS[`F${i}`] = Key[`F${i}`];
-for (let i = 0; i <= 9; i++) {
-  CODE_KEYS[`Digit${i}`] = Key[`Num${i}`];
-  CODE_KEYS[`Numpad${i}`] = Key[`NumPad${i}`];
-}
-for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') CODE_KEYS[`Key${ch}`] = Key[ch];
-
-// Keys by KeyboardEvent.key, for buttons on a phone's key bar (which have no physical position).
-const NAMED_KEYS = {
-  Enter: Key.Enter, Backspace: Key.Backspace, Tab: Key.Tab, Escape: Key.Escape,
-  ' ': Key.Space, Spacebar: Key.Space,
-  ArrowUp: Key.Up, ArrowDown: Key.Down, ArrowLeft: Key.Left, ArrowRight: Key.Right,
-  Shift: Key.LeftShift, Control: Key.LeftControl, Alt: Key.LeftAlt, AltGraph: Key.RightAlt,
-  Meta: Key.LeftWin, OS: Key.LeftWin, Win: Key.LeftWin,
-  Delete: Key.Delete, Insert: Key.Insert, Home: Key.Home, End: Key.End,
-  PageUp: Key.PageUp, PageDown: Key.PageDown, CapsLock: Key.CapsLock,
-  PrintScreen: Key.Print, ContextMenu: Key.Menu, ScrollLock: Key.ScrollLock, NumLock: Key.NumLock
-};
-for (let i = 1; i <= 24; i++) NAMED_KEYS[`F${i}`] = Key[`F${i}`];
-
-// A character's key on a US keyboard, used for shortcuts like Ctrl+C sent from a phone.
-const CHAR_KEYS = {
-  '-': Key.Minus, '=': Key.Equal, '[': Key.LeftBracket, ']': Key.RightBracket,
-  '\\': Key.Backslash, ';': Key.Semicolon, "'": Key.Quote, ',': Key.Comma,
-  '.': Key.Period, '/': Key.Slash, '`': Key.Grave
-};
-function keyForChar(ch) {
-  if (typeof ch !== 'string' || ch.length !== 1) return undefined;
-  if (/^[a-z]$/i.test(ch)) return Key[ch.toUpperCase()];
-  if (/^[0-9]$/.test(ch)) return Key[`Num${ch}`];
-  return CHAR_KEYS[ch];
-}
-
-const MODIFIER_IDS = new Set([
-  'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight',
-  'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight', 'Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'OS', 'Win'
-]);
-const SHORTCUT_MODIFIER_IDS = new Set([
-  'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight',
-  'Control', 'Alt', 'Meta', 'OS', 'Win'
-]);
-const CONTROL_IDS = new Set(['ControlLeft', 'ControlRight', 'Control']);
-
+const BUTTONS = { 0: 'left', 1: 'middle', 2: 'right' };
 const MAX_TEXT = 20000;
+const MAX_CLIPBOARD = 1_000_000;
+const MAX_QUEUED = 2000;
+const DOUBLE_PRESS_MS = 60;     // a second press this soon is a stutter, not a click
+const PASTE_SETTLE_MS = 30;     // time for the clipboard to reach other apps before Ctrl+V
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+const text = (v) => (typeof v === 'string' ? v : '');
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
  * @param {object} deps
- * @param {Electron.Screen} deps.screen
- * @param {() => Electron.Display} deps.getActiveDisplay
- * @param {(text: string) => void} deps.setClipboard
- * @param {() => void} [deps.onCopyShortcut]  called after Ctrl+C / Ctrl+X reaches the PC
+ * @param {object} deps.native  what presses the keys (see native.js)
+ * @param {(x: number, y: number) => {x: number, y: number}} deps.toScreenPoint  0..1 on the shown screen → pointer position
+ * @param {(text: string) => (void|Promise<void>)} deps.setClipboard
+ * @param {(text: string, paste: () => Promise<void>) => Promise<void>} [deps.borrowClipboard]
+ *        puts text on the clipboard, runs paste, then puts back what was there
+ * @param {() => void} [deps.onCopyShortcut]  called after a copy or cut shortcut reaches this computer
  * @param {(msg: string) => void} [deps.log]
+ * @param {string} [deps.platform]
  */
-function createInput({ screen, getActiveDisplay, setClipboard, onCopyShortcut = () => {}, log = console.log }) {
-  const platform = process.platform;
-  const heldKeys = new Map();   // id (code or key) -> nut-js Key
+function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onCopyShortcut = () => {}, log = console.log, platform = process.platform }) {
+  const isMac = platform === 'darwin';
+  // The key that goes with C, V, X...: ⌘ on a Mac, Ctrl everywhere else.
+  const COMMAND = isMac ? 'meta' : 'control';
+
+  const heldKeys = new Map();       // the name it was sent under -> the key it pressed
   const heldButtons = new Set();
-  const lastPressAt = {};
   const ignoredPress = new Set();
-  let scrollRemX = 0;
-  let scrollRemY = 0;
+  const lastPressAt = {};
+  const unknownKeys = new Set();    // keys this computer doesn't have (told once in the log)
+  let scrollRest = { x: 0, y: 0 };
   let lastActivity = 0;
-  let pendingMove = null;       // newest pointer position not yet applied
+  let pendingMove = null;           // newest pointer position not yet applied
   let moveQueued = false;
 
-  // ---------- one-at-a-time queue, so fast input never gets scrambled ----------
+  // ---------- one at a time, so fast input never gets scrambled ----------
   let queue = Promise.resolve();
   let queued = 0;
   function enqueue(fn) {
@@ -105,224 +53,204 @@ function createInput({ screen, getActiveDisplay, setClipboard, onCopyShortcut = 
     return queue;
   }
 
-  function toScreenPoint(nx, ny) {
-    const { x: ox, y: oy, width, height } = getActiveDisplay().bounds;
-    const clamp = (v) => Math.max(0, Math.min(1, Number(v) || 0));
-    const dip = {
-      x: Math.round(ox + clamp(nx) * (width - 1)),
-      y: Math.round(oy + clamp(ny) * (height - 1))
-    };
-    // Windows display scaling (125%, 150%...): convert to real pixels.
-    if (platform === 'win32' && typeof screen.dipToScreenPoint === 'function') {
-      return screen.dipToScreenPoint(dip);
-    }
-    return dip;
+  // ---------- pointer ----------
+  function moveTo(nx, ny) {
+    const p = toScreenPoint(clamp(nx, 0, 1), clamp(ny, 0, 1));
+    native.move(Math.round(p.x), Math.round(p.y));
   }
-
-  async function moveTo(nx, ny) {
-    const p = toScreenPoint(nx, ny);
-    await mouse.setPosition(new Point(p.x, p.y));
+  function moveWith(evt) {
+    if (!isNumber(evt.x) || !isNumber(evt.y)) return;
+    pendingMove = null;
+    moveTo(evt.x, evt.y);
   }
-
-  function hasNumber(v) { return typeof v === 'number' && Number.isFinite(v); }
 
   // Pointer moves only matter at their newest position: keep one pending, never a backlog.
   function queueMove(x, y) {
     pendingMove = { x, y };
     if (moveQueued) return;
     moveQueued = true;
-    enqueue(async () => {
+    enqueue(() => {
       moveQueued = false;
       const m = pendingMove;
       pendingMove = null;
-      if (m) await moveTo(m.x, m.y);
+      if (m) moveTo(m.x, m.y);
     });
   }
 
-  async function scroll(dx, dy) {
-    // Viewers send ~100 per wheel "notch".
-    if (platform === 'win32') {
-      // Windows: 120 units = one notch. Many apps ignore less, so send whole notches only.
-      scrollRemY += dy * 1.2;
-      scrollRemX += dx * 1.2;
-      const ny = Math.trunc(scrollRemY / 120);
-      const nx = Math.trunc(scrollRemX / 120);
-      scrollRemY -= ny * 120;
-      scrollRemX -= nx * 120;
-      if (ny) { const u = Math.min(Math.abs(ny), 10) * 120; ny > 0 ? await mouse.scrollDown(u) : await mouse.scrollUp(u); }
-      if (nx) { const u = Math.min(Math.abs(nx), 10) * 120; nx > 0 ? await mouse.scrollRight(u) : await mouse.scrollLeft(u); }
+  // Viewers send about 100 per wheel "notch". What a notch is differs per system.
+  function scroll(dx, dy) {
+    if (isMac) {      // pixels
+      const px = clamp(Math.round(dx), -1200, 1200);
+      const py = clamp(Math.round(dy), -1200, 1200);
+      if (px || py) native.scroll(px, py);
       return;
     }
-    if (platform === 'linux') {
-      // X11 scrolls one notch per unit.
-      scrollRemY += dy / 100;
-      scrollRemX += dx / 100;
-      const ny = Math.trunc(scrollRemY);
-      const nx = Math.trunc(scrollRemX);
-      scrollRemY -= ny;
-      scrollRemX -= nx;
-      if (ny) ny > 0 ? await mouse.scrollDown(Math.min(ny, 10)) : await mouse.scrollUp(Math.min(-ny, 10));
-      if (nx) nx > 0 ? await mouse.scrollRight(Math.min(nx, 10)) : await mouse.scrollLeft(Math.min(-nx, 10));
+    // Whole notches only: many Windows apps ignore less. The rest is kept for next time.
+    const perNotch = 100;
+    scrollRest = { x: scrollRest.x + dx, y: scrollRest.y + dy };
+    const nx = Math.trunc(scrollRest.x / perNotch);
+    const ny = Math.trunc(scrollRest.y / perNotch);
+    scrollRest = { x: scrollRest.x - nx * perNotch, y: scrollRest.y - ny * perNotch };
+    if (!nx && !ny) return;
+    const unit = platform === 'win32' ? 120 : 1;
+    native.scroll(clamp(nx, -10, 10) * unit, clamp(ny, -10, 10) * unit);
+  }
+
+  function mouseDown(evt) {
+    const b = evt.button;
+    if (!Object.hasOwn(BUTTONS, b)) {
+      if (b === 3) press(isMac ? ['meta', '['] : ['alt', 'left']);      // the mouse's "back" button
+      if (b === 4) press(isMac ? ['meta', ']'] : ['alt', 'right']);     // ...and "forward"
       return;
     }
-    // macOS: pixels.
-    const py = Math.max(-1200, Math.min(1200, Math.round(dy)));
-    const px = Math.max(-1200, Math.min(1200, Math.round(dx)));
-    if (py) py > 0 ? await mouse.scrollDown(py) : await mouse.scrollUp(-py);
-    if (px) px > 0 ? await mouse.scrollRight(px) : await mouse.scrollLeft(-px);
+    moveWith(evt);
+    // Ignore a press while that button is already down, or one that repeats within a
+    // blink of the last press: Windows would turn either into a double-click.
+    const now = Date.now();
+    if (heldButtons.has(b) || now - (lastPressAt[b] || 0) < DOUBLE_PRESS_MS) { ignoredPress.add(b); return; }
+    lastPressAt[b] = now;
+    heldButtons.add(b);
+    native.button(BUTTONS[b], true);
   }
 
-  function shortcutModifierHeld() {
-    for (const id of heldKeys.keys()) if (SHORTCUT_MODIFIER_IDS.has(id)) return true;
-    return false;
-  }
-  function controlHeld() {
-    for (const id of heldKeys.keys()) if (CONTROL_IDS.has(id)) return true;
-    return false;
+  function mouseUp(evt) {
+    const b = evt.button;
+    if (!Object.hasOwn(BUTTONS, b)) return;
+    moveWith(evt);
+    if (ignoredPress.delete(b)) return;
+    if (heldButtons.delete(b)) native.button(BUTTONS[b], false);
   }
 
-  function resolveKey(code, key) {
-    if (code && CODE_KEYS[code] !== undefined) return { id: code, key: CODE_KEYS[code] };
-    if (key && NAMED_KEYS[key] !== undefined) return { id: key, key: NAMED_KEYS[key] };
-    if (key && shortcutModifierHeld()) {
-      const k = keyForChar(key.length === 1 ? key.toLowerCase() : key);
-      if (k !== undefined) return { id: `char:${key.toLowerCase()}`, key: k };
+  // ---------- keys ----------
+  // Presses or lets go of one key. False when this computer has no such key.
+  function key(name, down) {
+    if (unknownKeys.has(name)) return false;
+    try { native.key(name, down); return true; } catch (err) {
+      unknownKeys.add(name);
+      log(`This computer has no "${name}" key (${err.message})`);
+      return false;
     }
+  }
+
+  // A key, or several together (Ctrl+C): down in order, up in reverse.
+  function press(names) {
+    const done = [];
+    for (const n of names) if (key(n, true)) done.push(n);
+    for (const n of done.reverse()) key(n, false);
+  }
+
+  function holds(role) {
+    for (const k of heldKeys.values()) if (modifierOf(k) === role) return true;
+    return false;
+  }
+  const holdsShortcutModifier = () => holds('control') || holds('alt') || holds('meta');
+
+  // → { id, key } for what a viewer sent, or null when it isn't a key on this computer.
+  function resolve(code, name) {
+    if (keyForCode(code)) return { id: code, key: keyForCode(code) };
+    if (keyForName(name)) return { id: name, key: keyForName(name) };
+    if (name && holdsShortcutModifier() && keyForChar(name)) return { id: `char:${name.toLowerCase()}`, key: keyForChar(name) };
     return null;
   }
 
-  async function typeText(text) {
-    const s = String(text || '').slice(0, MAX_TEXT).replace(/\r\n?/g, '\n');
-    // Type plain text in runs; press real keys for line breaks and tabs.
-    for (const part of s.split(/(\n|\t)/)) {
-      if (!part) continue;
-      if (part === '\n') { await keyboard.pressKey(Key.Enter); await keyboard.releaseKey(Key.Enter); }
-      else if (part === '\t') { await keyboard.pressKey(Key.Tab); await keyboard.releaseKey(Key.Tab); }
-      else await keyboard.type(part);
-    }
-  }
-
-  async function keyDown(code, key) {
-    const r = resolveKey(code, key);
+  async function keyDown(code, name) {
+    const r = resolve(code, name);
     if (r) {
+      if (!key(r.key, true)) return;
       heldKeys.set(r.id, r.key);
-      await keyboard.pressKey(r.key);
-      if (controlHeld() && (r.id === 'KeyC' || r.id === 'KeyX' || r.id === 'char:c' || r.id === 'char:x')) onCopyShortcut();
+      if ((r.key === 'c' || r.key === 'x') && holds(COMMAND)) onCopyShortcut();
       return;
     }
-    // A character with no physical key here (accents, emoji...): type it.
-    if (typeof key === 'string' && [...key].length === 1) await keyboard.type(key);
+    // A character with no key here (accents, emoji...): type it.
+    if ([...name].length === 1) await type(name);
   }
 
-  async function keyUp(code, key) {
-    const candidates = [code, key, key ? `char:${String(key).toLowerCase()}` : null];
-    let released = false;
-    for (const id of candidates) {
-      if (id && heldKeys.has(id)) {
-        const k = heldKeys.get(id);
-        heldKeys.delete(id);
-        await keyboard.releaseKey(k);
-        released = true;
-        break;
-      }
-    }
+  function keyUp(code, name) {
+    const id = [code, name, `char:${name.toLowerCase()}`].find((x) => x && heldKeys.has(x));
+    if (!id) return;
+    const k = heldKeys.get(id);
+    heldKeys.delete(id);
+    key(k, false);
     // Macs never send "key up" for a letter pressed while ⌘ is down: when the last
     // shortcut modifier is let go, let go of any letters still marked as held.
-    const id = code || key;
-    if (released && MODIFIER_IDS.has(id) && !shortcutModifierHeld()) {
-      for (const [hid, k] of [...heldKeys]) {
-        if (!MODIFIER_IDS.has(hid)) { heldKeys.delete(hid); await keyboard.releaseKey(k); }
+    if (modifierOf(k) && !holdsShortcutModifier()) {
+      for (const [hid, hk] of [...heldKeys]) {
+        if (!modifierOf(hk)) { heldKeys.delete(hid); key(hk, false); }
       }
     }
   }
 
-  async function tap(code, key) {
-    const r = resolveKey(code, key);
-    if (!r) return;
-    await keyboard.pressKey(r.key);
-    await keyboard.releaseKey(r.key);
+  function tap(code, name) {
+    const r = resolve(code, name);
+    if (r) press([r.key]);
   }
 
-  async function combo(list) {
-    const keys = [];
-    for (const item of (Array.isArray(list) ? list : []).slice(0, 5)) {
-      const r = resolveKey(String(item), String(item)) || (keyForChar(String(item).toLowerCase()) !== undefined
-        ? { id: `char:${item}`, key: keyForChar(String(item).toLowerCase()) } : null);
-      if (r) keys.push(r.key);
+  function combo(list) {
+    const names = (Array.isArray(list) ? list : []).slice(0, 5).map(String)
+      .map((item) => keyForCode(item) || keyForName(item) || keyForChar(item)).filter(Boolean);
+    if (!names.length) return;
+    press(names);
+    const last = names[names.length - 1];
+    if ((last === 'c' || last === 'x') && names.some((n) => modifierOf(n) === COMMAND)) onCopyShortcut();
+  }
+
+  // ---------- text ----------
+  // Outside macOS the input library only types plain characters correctly: "é" or "😀" comes
+  // out as something else (and on Linux so does "!"). Text with any of those is pasted instead.
+  const TYPEABLE = platform === 'linux' ? /^[A-Za-z0-9 \-=[\]\\;',./`]*$/ : /^[\x20-\x7e]*$/;
+  const canType = (s) => isMac || !borrowClipboard || TYPEABLE.test(s);
+
+  async function type(raw) {
+    const s = raw.slice(0, MAX_TEXT).replace(/\r\n?/g, '\n');
+    if (!canType(s.replace(/[\n\t]/g, ''))) {
+      await borrowClipboard(s, async () => { await wait(PASTE_SETTLE_MS); pressPaste(); });
+      return;
     }
-    if (!keys.length) return;
-    for (const k of keys) await keyboard.pressKey(k);
-    for (const k of [...keys].reverse()) await keyboard.releaseKey(k);
+    // Type plain text in runs; press real keys for line breaks and tabs.
+    for (const part of s.split(/(\n|\t)/)) {
+      if (part === '\n') press(['return']);
+      else if (part === '\t') press(['tab']);
+      else if (part) native.type(part);
+    }
   }
 
-  async function releaseAll() {
+  function pressPaste() {
+    press(holds(COMMAND) ? ['v'] : [COMMAND, 'v']);
+  }
+
+  async function paste(value) {
+    if (value) await setClipboard(value.slice(0, MAX_CLIPBOARD));
+    await wait(PASTE_SETTLE_MS);
+    pressPaste();
+  }
+
+  function letGo() {
     pendingMove = null;
-    for (const [id, k] of [...heldKeys]) {
-      heldKeys.delete(id);
-      try { await keyboard.releaseKey(k); } catch { /* ignore */ }
-    }
+    for (const [id, k] of [...heldKeys]) { heldKeys.delete(id); key(k, false); }
     for (const b of [...heldButtons]) {
       heldButtons.delete(b);
-      try { await mouse.releaseButton(BUTTONS[b]); } catch { /* ignore */ }
+      try { native.button(BUTTONS[b], false); } catch { /* nothing more to do */ }
     }
     ignoredPress.clear();
-    scrollRemX = 0;
-    scrollRemY = 0;
+    scrollRest = { x: 0, y: 0 };
   }
 
-  async function handle(evt) {
+  function handle(evt) {
     switch (evt.type) {
-      case 'mousedown': {
-        // Ignore a press while that button is already down, or one that repeats within
-        // 60 ms of the last press: Windows would turn either into a double-click.
-        const b = evt.button;
-        if (BUTTONS[b] === undefined) {
-          if (b === 3) await combo(['AltLeft', 'ArrowLeft']);   // mouse "back" button
-          if (b === 4) await combo(['AltLeft', 'ArrowRight']);  // mouse "forward" button
-          return;
-        }
-        if (hasNumber(evt.x) && hasNumber(evt.y)) { pendingMove = null; await moveTo(evt.x, evt.y); }
-        const now = Date.now();
-        if (heldButtons.has(b) || now - (lastPressAt[b] || 0) < 60) { ignoredPress.add(b); return; }
-        lastPressAt[b] = now;
-        heldButtons.add(b);
-        await mouse.pressButton(BUTTONS[b]);
-        return;
-      }
-      case 'mouseup': {
-        const b = evt.button;
-        if (BUTTONS[b] === undefined) return;
-        if (hasNumber(evt.x) && hasNumber(evt.y)) { pendingMove = null; await moveTo(evt.x, evt.y); }
-        if (ignoredPress.delete(b)) return;
-        if (!heldButtons.delete(b)) return;
-        await mouse.releaseButton(BUTTONS[b]);
-        return;
-      }
+      case 'mousedown': return mouseDown(evt);
+      case 'mouseup': return mouseUp(evt);
       case 'wheel':
-        if (hasNumber(evt.x) && hasNumber(evt.y) && !heldButtons.size) { pendingMove = null; await moveTo(evt.x, evt.y); }
-        await scroll(Number(evt.deltaX) || 0, Number(evt.deltaY) || 0);
-        return;
-      case 'keydown':
-        return keyDown(typeof evt.code === 'string' ? evt.code : '', typeof evt.key === 'string' ? evt.key : '');
-      case 'keyup':
-        return keyUp(typeof evt.code === 'string' ? evt.code : '', typeof evt.key === 'string' ? evt.key : '');
-      case 'tap':
-        return tap(typeof evt.code === 'string' ? evt.code : '', typeof evt.key === 'string' ? evt.key : '');
-      case 'combo':
-        return combo(evt.keys);
-      case 'text':
-        return typeText(evt.text);
-      case 'paste': {
-        // Put the viewer's text on this PC's clipboard, then paste it.
-        if (typeof evt.text === 'string' && evt.text) setClipboard(evt.text.slice(0, 1_000_000));
-        await new Promise((r) => setTimeout(r, 30));
-        if (controlHeld()) { await keyboard.pressKey(Key.V); await keyboard.releaseKey(Key.V); }
-        else await combo(['ControlLeft', 'KeyV']);
-        return;
-      }
-      case 'release-all':
-        return releaseAll();
-      default:
+        if (!heldButtons.size) moveWith(evt);
+        return scroll(Number(evt.deltaX) || 0, Number(evt.deltaY) || 0);
+      case 'keydown': return keyDown(text(evt.code), text(evt.key));
+      case 'keyup': return keyUp(text(evt.code), text(evt.key));
+      case 'tap': return tap(text(evt.code), text(evt.key));
+      case 'combo': return combo(evt.keys);
+      case 'text': return type(text(evt.text));
+      case 'paste': return paste(text(evt.text));
+      case 'clipboard': return setClipboard(text(evt.text).slice(0, MAX_CLIPBOARD));
+      case 'release-all': return letGo();
+      default: return undefined;
     }
   }
 
@@ -333,18 +261,20 @@ function createInput({ screen, getActiveDisplay, setClipboard, onCopyShortcut = 
       lastActivity = Date.now();
       if (evt.type === 'ping') return;
       if (evt.type === 'mousemove') {
-        if (hasNumber(evt.x) && hasNumber(evt.y)) queueMove(evt.x, evt.y);
+        if (isNumber(evt.x) && isNumber(evt.y)) queueMove(evt.x, evt.y);
         return;
       }
-      if (queued > 2000) { log('Input backlog: dropping event'); return; }
+      // A flood can't pile up forever, but letting go always gets through.
+      if (queued > MAX_QUEUED && !['release-all', 'keyup', 'mouseup'].includes(evt.type)) { log('Input backlog: dropping event'); return; }
       enqueue(() => handle(evt));
     },
-    releaseAll() { return enqueue(releaseAll); },
+    releaseAll() { return enqueue(letGo); },
+    /** Resolves when everything pushed so far has happened. */
+    settled() { return queue; },
     /** True when a key or button is still held down. */
     holding() { return heldKeys.size > 0 || heldButtons.size > 0; },
-    quietFor() { return Date.now() - lastActivity; },
-    touch() { lastActivity = Date.now(); }
+    quietFor() { return Date.now() - lastActivity; }
   };
 }
 
-module.exports = { createInput, CODE_KEYS, NAMED_KEYS };
+module.exports = { createInput };
