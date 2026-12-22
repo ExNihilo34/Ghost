@@ -36,8 +36,6 @@ const wol = require('./wake');
 
 const APP_ID = 'com.ghost.desktop';
 const PORT = Number(process.env.GHOST_PORT) || 3000;
-// Started by the computer itself at sign-in: stay in the tray (or menu bar) without opening the window.
-const START_HIDDEN = process.argv.includes('--hidden') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin);
 const VERSION = app.getVersion();
 const IS_WIN = process.platform === 'win32';
 const IS_MAC = process.platform === 'darwin';
@@ -565,8 +563,11 @@ app.on('second-instance', () => { if (started) windows.openDashboard(); });
 app.on('activate', () => { if (started) windows.openDashboard(); });
 
 app.whenReady().then(async () => {
+  // Started by the computer itself at sign-in: stay in the tray (or menu bar) without opening the window.
+  // macOS only answers this once the app is ready.
+  const hidden = process.argv.includes('--hidden') || (IS_MAC && app.getLoginItemSettings().wasOpenedAtLogin);
   const { firstRun, migrated } = await store.load();
-  log(`Ghost ${VERSION} starting (${process.platform} ${process.getSystemVersion()}${START_HIDDEN ? ', hidden' : ''})${firstRun ? ', first run' : ''}`);
+  log(`Ghost ${VERSION} starting (${process.platform} ${process.getSystemVersion()}${hidden ? ', hidden' : ''})${firstRun ? ', first run' : ''}`);
   setUpParts();
   setUpPermissions();
   await setUpServer();
@@ -582,7 +583,7 @@ app.whenReady().then(async () => {
 
   windows.openEngine();
   const needsAttention = serverError || !store.hasPin() || !access.state.control || !access.state.screen;
-  if (!START_HIDDEN || needsAttention) windows.openDashboard();
+  if (!hidden || needsAttention) windows.openDashboard();
   if (migrated && migrated.pin) notify('NeonJump is now Ghost', 'Your PC name and PIN were carried over. Everything works as before.');
   refreshTailscale();
   setInterval(refreshTailscale, TAILSCALE_EVERY_MS);

@@ -59,9 +59,9 @@ test('a wrong PIN is refused, the right one connects, and the picture is the rea
 test('clicks land on the right spot, with every button', async () => {
   await fresh();
   await clickAt(0.25, 0.25);
-  const size = await g.target.evaluate(() => ({ w: screen.width, h: screen.height, x: window.screenX + (outerWidth - innerWidth) / 2, y: window.screenY + outerHeight - innerHeight }));
+  const size = await g.target.evaluate(() => ({ w: screen.width, h: screen.height }));
   const down = await until('the click', async () => (await events('mousedown'))[0]);
-  assert.ok(Math.abs(down.x + size.x - size.w / 4) <= 2 && Math.abs(down.y + size.y - size.h / 4) <= 2, JSON.stringify({ down, size }));
+  assert.ok(Math.abs(down.sx - size.w / 4) <= 2 && Math.abs(down.sy - size.h / 4) <= 2, JSON.stringify({ down, size }));
   await until('the release', async () => (await events('click')).length === 1);
   await clickAt(0.25, 0.25, { button: 'right' });
   await until('the right-click', async () => (await events('contextmenu')).length === 1);

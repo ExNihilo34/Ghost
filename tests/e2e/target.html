@@ -13,7 +13,7 @@
   for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'mousemove']) {
     addEventListener(type, (e) => {
       if (type === 'contextmenu') e.preventDefault();
-      note(type, e, { button: e.button, buttons: e.buttons, detail: e.detail, x: e.clientX, y: e.clientY });
+      note(type, e, { button: e.button, buttons: e.buttons, detail: e.detail, x: e.clientX, y: e.clientY, sx: e.screenX, sy: e.screenY });
     }, true);
   }
   addEventListener('wheel', (e) => note('wheel', e, { dx: Math.sign(e.deltaX), dy: Math.sign(e.deltaY) }));
