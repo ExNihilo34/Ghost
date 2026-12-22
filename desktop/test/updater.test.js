@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const { EventEmitter } = require('events');
 const { createUpdater, isNewer, pickAsset } = require('../updater');
 
 const body = Buffer.from('pretend installer');
@@ -78,4 +79,30 @@ test('Mac and Linux get a download link instead', async () => {
 
 test('a copy that was not installed does not update', async () => {
   assert.equal((await make({ isPackaged: () => false, fetch: fakeGitHub(goodDigest) }).check()).phase, 'dev');
+});
+
+test('an installer that ends without updating is reported, and not started again by itself', async (t) => {
+  const started = [];
+  const u = make({
+    autoInstall: () => true,
+    fetch: fakeGitHub(goodDigest),
+    spawn: (file) => { const child = new EventEmitter(); child.unref = () => {}; started.push({ file, child }); return child; }
+  });
+  await u.check();
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
+  u.start();
+  t.mock.timers.tick(2 * 60 * 1000);
+  await u.check();                       // the check at start-up has begun: wait for it
+  t.mock.timers.tick(3 * 60 * 1000);
+  assert.equal(started.length, 1);
+  assert.equal(u.state.phase, 'installing');
+  started[0].child.emit('exit', 2);
+  t.mock.timers.tick(5000);
+  assert.equal(u.state.phase, 'ready');
+  assert.match(u.state.error, /didn’t install.*code 2/);
+  t.mock.timers.tick(10 * 60 * 1000);
+  assert.equal(started.length, 1, 'not again by itself');
+  assert.equal(u.install(), true, 'but Update now still works');
+  assert.equal(started.length, 2);
+  u.stop();
 });

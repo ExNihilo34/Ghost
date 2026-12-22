@@ -37,6 +37,7 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - If the picture stopped because the screen capture ended, Ghost now starts it again by itself.
 - When a second device took over at just the wrong moment, both could lose the connection.
 - An update that ran into a full disk could stop Ghost from looking for updates until its next start.
+- If the installer can't finish an update, Ghost says so and waits for you, instead of showing "Installing" forever.
 - A big file sent to a slow disk no longer fills up the memory, and a full disk is reported at once.
 
 ### Safer
