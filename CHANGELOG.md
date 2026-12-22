@@ -9,13 +9,13 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - **Ghost now tells you when macOS is blocking your taps.** Until you allow it, macOS silently ignores every click and key from Ghost. Your iPhone now says so with the exact steps, and Ghost's window on the Mac shows them too, with a button to the right settings page (its name depends on the macOS version) and one to restart Ghost.
 - **Mac keys and shortcuts.** Paste is ⌘V, the key row on the iPhone shows ⌘ ⌥ ⌃ ⇧, and the shortcuts menu has Spotlight, Mission Control, Force quit and more. The ⌘ key itself never worked on a Mac before; it does now.
 - **Your own shortcuts work everywhere:** ⌘C from a Mac on a PC, Ctrl+C from a PC on a Mac, and the same for moving by word or line.
-- Two slow clicks on one spot no longer count as a double-click.
+- **Double-clicks work.** macOS wants to be told which click in a row it's getting, and Ghost never said, so a double-click didn't open anything. Triple-clicks and dragging after a double-click work too.
 - Ghost now finds Tailscale on a Mac properly. Before, asking it could open Tailscale's own window instead.
 - After a restart of the Mac, Ghost starts quietly in the menu bar.
 - If a Mac hasn't allowed Ghost to record its screen, your device says so within seconds, with what to do. Before, it kept trying forever.
 
 ### New
-- **Hear your Mac** (macOS 14.2 or newer). Switch on **Share this Mac's sound** in Ghost's window on the Mac; macOS asks for permission the first time. Until now only Windows PCs could share their sound.
+- **Hear your Mac** (macOS 14.2 or newer). Switch on **Share this Mac's sound** in Ghost's window on the Mac and choose **Allow** when macOS asks. (It may ask again after an update; the next time you open Ghost's window there.) Until now only Windows PCs could share their sound.
 - **Paste a picture.** Copy a picture or take a screenshot, then press ⌘V or Ctrl+V to paste it on the other computer. On the iPhone: files button › **Paste a picture**. Copied files can be sent the same way.
 - **Fit every time I connect** (Windows): the PC's screen can take your device's shape by itself each time, and goes back when you leave.
 - **Connect when Ghost opens.** In a computer's ⋯ menu: Ghost goes straight to it when you open the app, if it's ready and nobody else is using it.

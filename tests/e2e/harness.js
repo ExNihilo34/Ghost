@@ -33,6 +33,7 @@ async function start({ port = 3900 + Math.floor(Math.random() * 90), env = {} } 
   await store.load();
   store.save({ machineName: 'Test computer', startAtLogin: false, autoUpdate: false, shareSound: true });
   await store.setPin(PIN);
+  if (process.env.GHOST_E2E_SOUND) store.note({ macSoundIn: require(path.join(DESKTOP, 'package.json')).version });   // someone will answer macOS's question
 
   // ---------- Ghost itself ----------
   const [program, args] = process.env.GHOST_APP ? [process.env.GHOST_APP, []] : [require(path.join(DESKTOP, 'node_modules', 'electron')), [DESKTOP]];

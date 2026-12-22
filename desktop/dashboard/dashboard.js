@@ -335,11 +335,12 @@
     toast('Checked Tailscale');
   }
 
+  const SOUND_BLOCKED = 'Waiting for macOS: choose Allow when it asks. If it doesn’t ask, switch Ghost on in System Settings, Privacy & Security, Screen & System Audio Recording, then restart Ghost.';
   const PREFS = [
     { key: 'autoShare', title: 'Share when Ghost starts', sub: 'Otherwise, resume sharing by hand each time.' },
     { key: 'startAtLogin', title: 'Start Ghost when you sign in', sub: say`So this PC is reachable after a restart.`, only: ['win32', 'darwin'] },
     { key: 'keepAwake', title: say`Keep this PC awake`, sub: 'Stops it from going to sleep while sharing is on.' },
-    { key: 'shareSound', title: say`Share this PC’s sound`, sub: api.platform === 'darwin' ? 'Play its sound on the connected device. macOS asks for permission the first time.' : 'Play its sound on the connected device.', when: (st) => st.canShareSound },
+    { key: 'shareSound', title: say`Share this PC’s sound`, sub: (st) => (st.soundBlocked ? SOUND_BLOCKED : 'Play its sound on the connected device.'), when: (st) => st.canShareSound },
     { key: 'clipboardSync', title: 'Share clipboard', sub: 'Copy on one device, paste on the other.' },
     { key: 'notifyOnConnect', title: 'Tell me when a device connects', sub: say`Shows a notification on this PC.` },
     { key: 'autoUpdate', title: 'Update Ghost by itself', sub: 'Installs new versions while nobody is connected.', only: 'win32' }
@@ -409,7 +410,7 @@
     $('pinBtn').hidden = pinFormOpen;
 
     const box = $('prefs');
-    const key = JSON.stringify(st.prefs);
+    const key = JSON.stringify([st.prefs, st.canShareSound, st.soundBlocked]);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     fill(box, ...PREFS.filter((p) => (!p.only || [].concat(p.only).includes(st.platform)) && (!p.when || p.when(st))).map((p) => {
@@ -420,7 +421,7 @@
         toast(input.checked ? `${p.title}: on` : `${p.title}: off`);
       });
       return h('div', { class: 'row' },
-        h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, p.title), h('div', { class: 'row-sub' }, p.sub)),
+        h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, p.title), h('div', { class: 'row-sub' }, typeof p.sub === 'function' ? p.sub(st) : p.sub)),
         h('span', { class: 'switch' }, input, h('span', { class: 'track' })));
     }));
   }

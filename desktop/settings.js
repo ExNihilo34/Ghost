@@ -70,6 +70,7 @@ function createStore({ app, log = console.log }) {
     notifyOnConnect: true,
     autoUpdate: true,
     lastVersion: '',
+    macSoundIn: '',          // the version of Ghost that macOS last let hear this Mac's sound
     recent: [],              // the last devices that connected: { name, kind, address, at, until }
     migratedFromNeonJump: false
   });

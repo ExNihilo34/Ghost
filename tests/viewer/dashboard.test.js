@@ -67,3 +67,14 @@ test('the first run asks for a matching PIN before it shares', async () => {
   assert.deepEqual((await page.evaluate(() => window.asked)).map(([name]) => name), ['setPin', 'setSharing']);
   await page.close();
 });
+
+test('a Mac waiting for the sound permission says what to do', async () => {
+  const st = state({ platform: 'darwin', soundBlocked: true });
+  const page = await open(st);
+  const row = page.locator('#prefs .row', { hasText: 'sound' });
+  assert.match(await row.innerText(), /choose Allow when it asks/);
+  await page.evaluate((next) => window.push(next), { ...st, soundBlocked: false });
+  await page.waitForFunction(() => /Play its sound on the connected device/.test(document.getElementById('prefs').innerText));
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});

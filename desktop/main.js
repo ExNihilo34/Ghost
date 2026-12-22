@@ -102,6 +102,7 @@ const windows = createWindows({
   icon,
   onEngineGone(why) {
     log(`Streaming engine stopped (${why}); restarting`);
+    tryingSound = false;
     sharing = false;
     changed();
   },
@@ -112,6 +113,18 @@ const windows = createWindows({
   }
 });
 
+// ---------- A Mac's sound ----------
+// The first time (and possibly after an update) macOS asks whether Ghost may hear the Mac. Until
+// someone answers, it holds back the picture as well. So Ghost only tries while someone is using its
+// window, and a connected device gets sound once that has worked.
+let tryingSound = false;
+const maySendSound = () => HAS_SOUND && store.settings.shareSound && (!IS_MAC || store.settings.macSoundIn === VERSION);
+function trySound() {
+  if (!IS_MAC || !HAS_SOUND || !store.settings.shareSound || maySendSound() || tryingSound || !sharing || !access.state.screen) return;
+  tryingSound = true;
+  windows.toEngine('host:try-sound');
+}
+
 // ---------- What the dashboard and the tray show ----------
 function snapshot() {
   const s = store.settings;
@@ -119,6 +132,7 @@ function snapshot() {
     version: VERSION,
     platform: process.platform,
     canShareSound: HAS_SOUND,
+    soundBlocked: HAS_SOUND && s.shareSound && !maySendSound(),
     port: PORT,
     name: s.machineName,
     hasPin: store.hasPin(),
@@ -170,7 +184,7 @@ function engineConfig() {
     token: hostToken,
     port: PORT,
     sharing: wantSharing,
-    shareSound: HAS_SOUND && s.shareSound,
+    shareSound: maySendSound(),
     clipboardSync: s.clipboardSync,
     version: VERSION,
     name: s.machineName,
@@ -272,6 +286,12 @@ engineSays('input', (evt) => {
   if (evt.type === 'clipboard' && !store.settings.clipboardSync) return;
   input.push(evt);
 });
+engineSays('sound-tried', (works) => {
+  tryingSound = false;
+  log(works ? 'This Mac’s sound can be shared' : 'macOS isn’t letting Ghost hear this Mac’s sound');
+  if (works) { store.note({ macSoundIn: VERSION }); configureEngine(); }
+  changed();
+});
 engineSays('log', (msg) => log(`[engine] ${String(msg).slice(0, 500)}`));
 fromEngine('displays', () => ({ displays: screens.list(), activeId: screens.activeId }));
 fromEngine('select-display', (id) => ({ activeId: screens.select(id) }));
@@ -287,7 +307,7 @@ function fromDashboard(channel, fn) {
 }
 const openSite = (url) => { if (/^https:\/\//i.test(String(url))) shell.openExternal(url); };
 
-fromDashboard('state', snapshot);
+fromDashboard('state', () => { trySound(); return snapshot(); });
 fromDashboard('set-pin', async (pin) => {
   const res = await store.setPin(pin);
   if (!store.hasPin()) return res;
@@ -306,6 +326,7 @@ fromDashboard('save', (patch) => {
   if (differs('startAtLogin')) applyLoginItem();
   if (differs('keepAwake')) keepAwake();
   if (differs('shareSound', 'machineName', 'clipboardSync')) configureEngine();
+  if (differs('shareSound')) trySound();
   if (differs('clipboardSync') && live) { if (now.clipboardSync) clip.start(); else clip.stop(); }
   changed();
   return snapshot();

@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('ghostEngine', {
   displayMode: (op) => ipcRenderer.invoke('engine:display-mode', op),
   lock: () => ipcRenderer.invoke('engine:lock'),
   log: (msg) => ipcRenderer.send('engine:log', String(msg)),
+  soundTried: (works) => ipcRenderer.send('engine:sound-tried', !!works),
+  onTrySound: (cb) => ipcRenderer.on('host:try-sound', () => cb()),
   onConfig: (cb) => ipcRenderer.on('host:config', (_e, cfg) => cb(cfg)),
   onClipboard: (cb) => ipcRenderer.on('host:clipboard', (_e, text) => cb(text)),
   onDisplaysChanged: (cb) => ipcRenderer.on('host:displays-changed', () => cb()),

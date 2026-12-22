@@ -63,6 +63,7 @@ Ghost/
 │   ├── main.js                       #   the app: puts the parts below together
 │   ├── server.js · static.js · guard.js   # web server, connection set-up, PIN check and lockouts
 │   ├── input.js · keymap.js · native.js   # moves the mouse and types, lets go of stuck keys
+│   ├── native-mac/mouse.c            #   mouse events for a Mac (macOS wants double-clicks spelled out)
 │   ├── screens.js · displaymode.js   #   which screen is shown, and its size
 │   ├── clipboard.js · transfers.js   #   copy and paste, files and pictures
 │   ├── settings.js · tailscale.js    #   settings (PIN stored hashed), Tailscale status and secure link
@@ -85,6 +86,7 @@ Ghost/
 | `desktop/windows.js` · `tray.js` | Ghost's windows (and who may ask the app for what), and its icon by the clock. |
 | `desktop/server.js` | The small built-in server. It serves the viewer (`static.js`), checks the PIN and locks a device out after 5 wrong tries (`guard.js`), and introduces the device and the PC to each other. The picture and controls then flow directly between them, encrypted. On a home-Wi-Fi address this introduction, including the PIN, is not encrypted (see [SECURITY.md](SECURITY.md)). |
 | `desktop/input.js` | Moves the mouse and presses keys on the PC, and lets go of anything held down if a device goes quiet. `keymap.js` says which key is which on Windows, Mac and Linux; `native.js` is the only file that touches the input library. |
+| `desktop/native-mac/mouse.c` | Mouse events for a Mac, because the input library can't make a double-click there. `tools/build-mac-mouse.js` builds it. |
 | `desktop/screens.js` · `displaymode.js` | Which screen is shown, where a tap lands on it, and changing the screen size (Windows). |
 | `desktop/clipboard.js` · `transfers.js` | The shared clipboard, and files and pictures in both directions. |
 | `desktop/macaccess.js` | Watches the two permissions a Mac needs, and knows where they are in each macOS version. |

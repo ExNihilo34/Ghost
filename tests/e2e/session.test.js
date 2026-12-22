@@ -234,6 +234,16 @@ test('one tap switches to another computer, and one that is off changes nothing'
   await until('the second computer', () => page.evaluate(() => session && session.live && session.c.id === 'two'), 10000);
 });
 
+// Only where the sound can be heard and someone answers macOS's question about it.
+if (process.env.GHOST_E2E_SOUND) {
+  test('a Mac sends its sound along', async () => {
+    await until('the sound', () => page.evaluate(() => session.hostInfo.sound), 12000);
+    const got = () => page.evaluate(async () => [...(await session.pc.getStats()).values()].find((s) => s.type === 'inbound-rtp' && s.kind === 'audio')?.packetsReceived || 0);
+    const before = await got();
+    await until('sound arriving', async () => (await got()) > before + 20);
+  });
+}
+
 test('disconnecting frees the computer, and nothing went wrong on the way', async () => {
   await page.evaluate(() => session.end('user'));
   await until('the computer to be free', async () => !(await g.info()).busy);

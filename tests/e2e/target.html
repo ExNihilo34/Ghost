@@ -10,7 +10,7 @@
 <script>
   const log = [];
   const note = (type, e, more) => log.push({ type, t: Math.round(e.timeStamp), ...more });
-  for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'mousemove']) {
+  for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'mousemove', 'pointerdown']) {
     addEventListener(type, (e) => {
       if (type === 'contextmenu') e.preventDefault();
       note(type, e, { button: e.button, buttons: e.buttons, detail: e.detail, x: e.clientX, y: e.clientY, sx: e.screenX, sy: e.screenY });

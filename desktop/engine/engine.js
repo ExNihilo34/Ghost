@@ -117,14 +117,14 @@
     return Promise.race([wanted, tooSlow]).finally(() => clearTimeout(timer));
   }
 
-  // → the Mac's sound, or null. Waits as long as macOS's own question is on the screen.
+  // → the Mac's sound, or null. Waits as long as macOS's own question about it is on the screen.
   async function macSound() {
     try {
       const stream = await askForScreen(true);
       for (const t of stream.getVideoTracks()) t.stop();
       const track = stream.getAudioTracks()[0];
       if (track && track.readyState !== 'ended') return track;
-      log('macOS isn’t letting Ghost hear this Mac’s sound');      // it hands over sound that has already ended
+      // Not allowed: macOS hands over sound that has already ended.
     } catch (err) { log(`Sound capture failed: ${err.message}`); }
     return null;
   }
@@ -221,10 +221,9 @@
       }
     }
 
-    // On a Mac the sound comes after the picture. The first time, macOS puts a question on the
-    // Mac's screen and holds the sound back until it's answered, which can be done from here.
+    // On a Mac the sound comes after the picture, so that it can never hold the picture back.
     async addSound() {
-      if (!this.audioTx || this.askedSound) return;
+      if (this.askedSound) return;       // once is enough, also when the connection drops and returns
       this.askedSound = true;
       const track = await macSound();
       if (!track) return;
@@ -638,12 +637,15 @@
     cfg = { ...(cfg || {}), ...(next || {}) };
     if (cfg.sharing) connect(); else disconnect();
     hostState = cfg.state || {};
-    // Just switched on at the Mac itself: let macOS ask its question now, while someone is there.
-    if (cfg.platform === 'darwin' && cfg.shareSound && before && before.platform && !before.shareSound) macSound().then((t) => t && t.stop());
     if (peer && before && (before.name !== cfg.name || before.clipboardSync !== cfg.clipboardSync)) peer.sendInfo();
   }
 
   host.onConfig(applyConfig);
+  host.onTrySound(async () => {
+    const track = await macSound();
+    if (track) track.stop();
+    host.soundTried(!!track);
+  });
   host.onClipboard((text) => { if (peer && cfg.clipboardSync) peer.sendControl({ type: 'clipboard', text }); });
   host.onDisplaysChanged(() => { if (peer) peer.sendDisplays(); });
   host.onHostState((st) => {
