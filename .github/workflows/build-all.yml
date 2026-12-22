@@ -155,6 +155,9 @@ jobs:
 
       - name: Build ${{ matrix.name }} installer
         working-directory: desktop
+        env:
+          # Mac: sign pull request builds too, so they can be tried like a release. This uses no certificate or secret.
+          CSC_FOR_PULL_REQUEST: 'true'
         run: ${{ matrix.cmd }}
 
       # macOS says "Ghost is damaged" when the app's signature doesn't add up.
@@ -215,6 +218,7 @@ jobs:
       - name: Run Ghost's checks
         run: |
           for f in desktop/*.js desktop/public/js/*.js desktop/dashboard/*.js desktop/engine/*.js tools/*.js; do node --check "$f"; done
+          (cd desktop && npm ci --omit=dev --ignore-scripts)
           node --test desktop/test/*.test.js
       - name: Check keys, touch gestures and pinch in a real browser
         working-directory: tests

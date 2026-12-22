@@ -599,6 +599,14 @@ function openMenu(anchor, content, opts = {}) {
   const m = $('menu');
   m.replaceChildren(...content.flat().filter(Boolean));
   m.className = `menu panel ${opts.className || ''}`;
+  // Screen readers only expect choices inside a "menu". One with switches or figures in it is a small window.
+  const mixed = !!m.querySelector('[role="radiogroup"], [role="switch"], .stat');
+  m.setAttribute('role', mixed ? 'dialog' : 'menu');
+  if (mixed) {
+    for (const item of m.querySelectorAll('.menu-item')) item.setAttribute('role', item.hasAttribute('aria-checked') ? 'checkbox' : 'button');
+  }
+  const title = m.querySelector('.menu-title');
+  m.setAttribute('aria-label', title ? title.textContent : 'Menu');
   m.hidden = false;
   m.style.left = '0px';
   m.style.top = '0px';

@@ -129,6 +129,11 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   .computers { grid-template-columns: 1fr; gap: 14px; }
   .search { width: 150px; }
 }
+/* A phone on its side: smaller tiles, so the names show without scrolling. */
+@media (max-height: 480px) and (min-width: 561px) {
+  .computers { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .computers:not(.list) .thumb { aspect-ratio: 2 / 1; }
+}
 
 /* ================= Menus (popovers) ================= */
 .menu {
