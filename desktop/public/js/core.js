@@ -263,12 +263,14 @@ function h(tag, attrs, ...children) {
       else el.setAttribute(k, String(v));
     }
   }
-  for (const c of children.flat(Infinity)) {
-    if (c == null || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  }
+  el.append(...present(children));
   return el;
 }
+
+// Empty spots (null, false) are skipped, so parts of a page can be optional.
+const present = (children) => children.flat(Infinity).filter((c) => c != null && c !== false);
+/** Replaces what is inside an element. */
+function fill(el, ...children) { el.replaceChildren(...present(children)); }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function icon(name, cls) {
@@ -514,7 +516,7 @@ function passwordInput(attrs) {
     e.preventDefault();
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
-    btn.replaceChildren(icon(show ? 'i-eye-off' : 'i-eye'));
+    fill(btn, icon(show ? 'i-eye-off' : 'i-eye'));
     btn.setAttribute('aria-label', show ? 'Hide' : 'Show');
     input.focus({ preventScroll: true });
   });
@@ -597,7 +599,7 @@ function openMenu(anchor, content, opts = {}) {
   closeMenu();
   if (anchor instanceof Element && wasFor === anchor && !opts.force) return null; // tapping the button again closes it
   const m = $('menu');
-  m.replaceChildren(...content.flat().filter(Boolean));
+  fill(m, content);
   m.className = `menu panel ${opts.className || ''}`;
   // Screen readers only expect choices inside a "menu". One with switches or figures in it is a small window.
   const mixed = !!m.querySelector('[role="radiogroup"], [role="switch"], .stat');

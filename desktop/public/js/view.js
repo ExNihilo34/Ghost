@@ -421,7 +421,7 @@ const view = {
   statusMenu(anchor) {
     const s = this.s;
     const live = h('div');
-    this.paintStatus = () => live.replaceChildren(...this.statusFigures());
+    this.paintStatus = () => fill(live, ...this.statusFigures());
     this.paintStatus();
     const items = [
       menuTitle(displayName(s.c)),
@@ -761,7 +761,7 @@ const view = {
     const codec = (st.codec || hs.codec || '').toUpperCase();
     const enc = hs.encoder ? ` · ${/hardware|mediafoundation|nvenc|qsv|amf|videotoolbox/i.test(hs.encoder) ? 'hardware' : 'software'}` : '';
     const limit = hs.limit && hs.limit !== 'none' ? (hs.limit === 'bandwidth' ? 'network' : hs.limit === 'cpu' ? say`PC busy` : hs.limit) : null;
-    $('hud').replaceChildren(
+    fill($('hud'),
       line('LINK', h('b', null, st.link || '–')),
       line('DELAY', st.rtt != null ? `${st.rtt} ms` : '–'),
       line('PICTURE', `${res} · ${fpsTxt} fps`),
@@ -784,7 +784,7 @@ const view = {
     if (key === this.noticeKey && !el.hidden) return;
     this.noticeKey = key;
     el.className = `notice ${n.kind || ''}`;
-    el.replaceChildren(
+    fill(el,
       h('div', { class: 'notice-icon' }, n.spinner ? h('span', { class: 'spinner' }) : icon(n.icon || 'i-info')),
       h('h3', null, n.title),
       n.text ? h('p', null, n.text) : null,

@@ -26,12 +26,12 @@
         else el.setAttribute(k, String(v));
       }
     }
-    for (const c of children.flat()) {
-      if (c == null || c === false) continue;
-      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
-    }
+    el.append(...present(children));
     return el;
   }
+  // Empty spots (null, false) are skipped, so parts of the page can be optional.
+  const present = (children) => children.flat(Infinity).filter((c) => c != null && c !== false);
+  const fill = (el, ...children) => el.replaceChildren(...present(children));
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('aria-hidden', 'true');
@@ -64,7 +64,7 @@
         const input = $(b.dataset.reveal);
         const show = input.type === 'password';
         input.type = show ? 'text' : 'password';
-        b.replaceChildren(icon(show ? 'i-eye-off' : 'i-eye'));
+        fill(b, icon(show ? 'i-eye-off' : 'i-eye'));
         b.setAttribute('aria-label', show ? 'Hide PIN' : 'Show PIN');
       });
     }
@@ -100,7 +100,7 @@
   function renderSetup() {
     const name = $('setupName');
     if (!name.dataset.filled) { name.value = st.name || ''; name.dataset.filled = '1'; }
-    $('titleStatus').replaceChildren(h('span', null, 'SET UP'));
+    fill($('titleStatus'), h('span', null, 'SET UP'));
   }
 
   function heroModel() {
@@ -142,12 +142,12 @@
     btn.hidden = !m.button;
     if (m.button === 'pause') {
       btn.className = 'btn btn-lg btn-secondary';
-      btn.replaceChildren(icon('i-pause'), 'Pause sharing');
+      fill(btn, icon('i-pause'), 'Pause sharing');
     } else if (m.button === 'resume') {
       btn.className = 'btn btn-lg btn-primary';
-      btn.replaceChildren(icon('i-play'), 'Resume sharing');
+      fill(btn, icon('i-play'), 'Resume sharing');
     }
-    $('titleStatus').replaceChildren(h('span', { class: `dot ${m.dot}` }), h('span', null, m.title));
+    fill($('titleStatus'), h('span', { class: `dot ${m.dot}` }), h('span', null, m.title));
 
     renderAccess();
     renderLive();
@@ -169,7 +169,7 @@
     box.dataset.key = key;
     const restart = h('button', { class: `btn btn-sm ${missing ? 'btn-quiet' : 'btn-primary'}`, type: 'button', onclick: () => api.restart() }, 'Restart Ghost');
     if (!missing) {
-      box.replaceChildren(
+      fill(box,
         h('div', { class: 'access-head' }, icon('i-check'), h('h2', null, 'macOS allows it now')),
         h('p', null, 'Restart Ghost once so it can use its new permission.'),
         h('div', { class: 'ts-actions' }, restart));
@@ -181,7 +181,7 @@
       ok ? null : h('ol', null, steps.map((t) => h('li', null, t))),
       ok ? null : h('div', { class: 'ts-actions' },
         h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => api.openPermission(which) }, icon('i-external'), 'Open System Settings'), restart));
-    box.replaceChildren(
+    fill(box,
       h('div', { class: 'access-head' }, icon('i-lock'), h('h2', null, 'macOS needs your OK')),
       card('control', a.control, 'Control this Mac', 'Until this is on, taps, clicks and typing from your devices do nothing.', (a.guide && a.guide.steps) || []),
       card('screen', a.screen, 'Show this Mac’s screen', 'Until this is on, your devices see no picture.', [
@@ -206,7 +206,7 @@
       x.codec ? `${x.codec.toUpperCase()}${x.encoder ? (/hardware|mediafoundation|nvenc|qsv|amf/i.test(x.encoder) ? ' · hardware' : '') : ''}` : null,
       x.rtt != null ? `${x.rtt} ms` : null
     ].filter(Boolean);
-    $('liveStats').replaceChildren(...chips.map((c) => h('span', null, c)));
+    fill($('liveStats'), ...chips.map((c) => h('span', null, c)));
   }
 
   function renderAlert() {
@@ -220,7 +220,7 @@
     el.hidden = !msg;
     if (!msg) return;
     el.className = `alert ${msg.kind === 'error' ? 'error' : ''}`;
-    el.replaceChildren(icon('i-alert'), h('div', null, msg.text));
+    fill(el, icon('i-alert'), h('div', null, msg.text));
   }
 
   function addressRows() {
@@ -240,10 +240,10 @@
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     if (!rows.length) {
-      box.replaceChildren(h('div', { class: 'addr-empty' }, say`This PC isn’t on a network right now. Connect it to Wi-Fi or a network cable.`));
+      fill(box, h('div', { class: 'addr-empty' }, say`This PC isn’t on a network right now. Connect it to Wi-Fi or a network cable.`));
       return;
     }
-    box.replaceChildren(...rows.map((r) => h('div', { class: `addr${r.primary ? ' primary' : ''}` },
+    fill(box, ...rows.map((r) => h('div', { class: `addr${r.primary ? ' primary' : ''}` },
       h('div', { class: 'addr-icon' }, icon(r.icon)),
       h('div', { class: 'addr-text' },
         h('div', { class: 'addr-kind' }, r.kind, h('span', { class: 'tag' }, `· ${r.tag}`)),
@@ -270,7 +270,7 @@
       const m = Math.round((r.until - r.at) / 60000);
       return !r.until ? '' : m < 1 ? ' · under a minute' : m < 60 ? ` · ${m} min` : ` · ${Math.floor(m / 60)} h ${m % 60} min`;
     };
-    $('recent').replaceChildren(...list.map((r) => h('div', { class: 'row recent-row' },
+    fill($('recent'), ...list.map((r) => h('div', { class: 'row recent-row' },
       icon(deviceIcon(r.kind)),
       h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, r.name), h('div', { class: 'row-sub' }, `${when(r.at)}${stay(r)}`)),
       h('span', { class: 'faint mono recent-from' }, r.address || ''))));
@@ -285,7 +285,7 @@
     card.dataset.key = key;
     const head = (ic, title, pill) => h('div', { class: 'ts-head' }, icon(ic), h('span', null, title), pill ? h('span', { class: 'pill' }, pill) : null);
     if (!t.installed) {
-      card.replaceChildren(
+      fill(card,
         head('i-globe', 'Use Ghost away from home'),
         h('div', null, 'Install ', h('b', null, 'Tailscale'), say` (free) on this PC and on your iPhone and Mac, and sign in with the same account on each. This PC then gets an address that works from anywhere, privately.`),
         h('div', { class: 'ts-actions' },
@@ -294,14 +294,14 @@
       return;
     }
     if (!t.running) {
-      card.replaceChildren(
+      fill(card,
         head('i-globe', 'Tailscale isn’t connected'),
         h('div', null, say`Tailscale is installed but not signed in or turned off. Open Tailscale from its icon ${remote.trayPlace} and connect it.`),
         h('div', { class: 'ts-actions' }, h('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => refreshTs() }, 'Check again')));
       return;
     }
     if (t.serveUrl && !job) {
-      card.replaceChildren(
+      fill(card,
         head('i-lock', 'Secure link is on', 'https'),
         h('div', null, 'Your Tailscale devices can also open Ghost at the secure link above. Browsers allow automatic clipboard sync and keeping your phone’s screen on there.'),
         h('div', { class: 'ts-actions' },
@@ -324,7 +324,7 @@
       actions = h('div', { class: 'ts-actions' },
         h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => tsAction('enable') }, job && job.phase === 'error' ? 'Try again' : 'Turn on secure link'));
     }
-    card.replaceChildren(head('i-lock', 'Secure link', 'optional'), ...body, actions);
+    fill(card, head('i-lock', 'Secure link', 'optional'), ...body, actions);
   }
 
   async function tsAction(action) {
@@ -397,7 +397,7 @@
           u.error ? h('div', { class: 'hint' }, u.error) : null,
           h('div', { class: 'ts-actions' }, checkBtn())];
     }
-    card.replaceChildren(...parts.filter(Boolean));
+    fill(card, ...parts.filter(Boolean));
   }
 
   function renderThisPc() {
@@ -412,7 +412,7 @@
     const key = JSON.stringify(st.prefs);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
-    box.replaceChildren(...PREFS.filter((p) => !p.only || [].concat(p.only).includes(st.platform)).map((p) => {
+    fill(box, ...PREFS.filter((p) => !p.only || [].concat(p.only).includes(st.platform)).map((p) => {
       const input = h('input', { type: 'checkbox', role: 'switch', 'aria-label': p.title });
       input.checked = !!st.prefs[p.key];
       input.addEventListener('change', async () => {

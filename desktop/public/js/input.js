@@ -912,7 +912,7 @@
 
   function buildKeybar() {
     const box = $('keybarKeys');
-    box.replaceChildren(...keybarKeys().map((k) => {
+    fill(box, ...keybarKeys().map((k) => {
       if (k.sep) return h('span', { class: 'key-sep' });
       const b = h('button', {
         class: `key${k.mod ? ' mod' : ''}`, type: 'button', 'data-code': k.code || k.mod, title: k.title || null, 'aria-label': k.title || k.label

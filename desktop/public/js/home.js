@@ -72,7 +72,7 @@ function renderHome() {
   if (q && !list.length) {
     tiles.push(h('div', { class: 'no-results mono' }, `No computers match “${$('search').value.trim()}”`));
   }
-  grid.replaceChildren(...tiles);
+  fill(grid, ...tiles);
   if (focusedId) {
     const again = grid.querySelector(`.computer[data-id="${focusedId}"]`);
     if (again) again.focus({ preventScroll: true });
@@ -303,7 +303,7 @@ function openComputerDialog(existing) {
 
   function setStatus(kind, text, withSpinner) {
     status.className = `probe-line mono ${kind || ''}`;
-    status.replaceChildren(
+    fill(status,
       withSpinner ? h('span', { class: 'spinner' }) : icon(kind === 'ok' ? 'i-check' : kind === 'bad' ? 'i-alert' : 'i-info'),
       h('span', null, text));
     status.hidden = !text;
@@ -398,10 +398,10 @@ function openComputerDialog(existing) {
     save.disabled = true;
     let r = lastResolved && lastResolved.input === raw ? lastResolved : null;
     if (!r) {
-      save.replaceChildren(h('span', { class: 'spinner' }), 'Checking');
+      fill(save, h('span', { class: 'spinner' }), 'Checking');
       clearTimeout(debounce);
       r = await check();
-      save.replaceChildren(editing ? 'Save' : 'Add computer');
+      fill(save, editing ? 'Save' : 'Add computer');
     }
     save.disabled = false;
     const origin = r ? r.origin : parsed.candidates[parsed.candidates.length - 1];
@@ -520,7 +520,7 @@ function installHint() {
   const show = IS_IOS && SERVED && !IS_STANDALONE && !store.getRaw('ghost.hint.install');
   el.hidden = !show;
   if (!show) return;
-  el.replaceChildren(
+  fill(el,
     icon('i-share'),
     h('div', null, h('b', null, 'Make Ghost an app. '), 'Tap ', h('b', null, 'Share'), ', then ', h('b', null, 'Add to Home Screen'), ' for full screen and a Ghost icon.'),
     h('button', {

@@ -60,7 +60,7 @@ const connectScreen = {
       li.className = i < at ? 'done' : i === at ? 'fail' : '';
     }
     const box = $('connError');
-    box.replaceChildren(h('b', null, title), tips && tips.length ? h('ul', null, tips.map((t) => h('li', null, t))) : null);
+    fill(box, h('b', null, title), tips && tips.length ? h('ul', null, tips.map((t) => h('li', null, t))) : null);
     box.hidden = false;
     $('connRetry').hidden = opts.retry === false;
     $('connEdit').hidden = !opts.edit;

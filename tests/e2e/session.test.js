@@ -196,6 +196,7 @@ test('losing the connection lets go of held keys, and the viewer comes back by i
   await until('Shift up', async () => (await events('keyup')).some((e) => e.key === 'Shift'), 10000);
   await page.keyboard.up('Shift');
   await page.evaluate(() => session.lose('test'));
+  assert.doesNotMatch(await page.locator('#notice').innerText(), /null|undefined/);
   await wait(300);
   await live(page);
 });

@@ -26,7 +26,7 @@ Measured the same way each time, so every rethink can show whether Ghost really 
 | Packages inside the installed app | 206 | 9 |
 | Known security problems in those (`npm audit --omit=dev`) | 0 | 0 |
 | Electron | 32 (no longer supported) | 45 |
-| Automatic checks | 33 | 93 |
+| Automatic checks | 33 | 100 |
 | From a click to the changed picture, on one Linux machine without a graphics card | not measured | about 0.07 s |
 | From tapping a computer to seeing it, on the same machine | not measured | about 0.2 s |
 | Whole app tried from start to finish | no | Windows, Mac and Linux |
