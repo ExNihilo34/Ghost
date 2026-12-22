@@ -106,7 +106,7 @@
       this.sessionId = sessionId;
       this.device = device || {};
       this.prefs = prefs || {};
-      this.quality = QUALITY[this.prefs.quality] ? this.prefs.quality : 'auto';
+      this.quality = Object.hasOwn(QUALITY, this.prefs.quality) ? this.prefs.quality : 'auto';
       this.pc = null;
       this.stream = null;
       this.videoTx = null;
@@ -276,7 +276,7 @@
     }
 
     async applyQuality(name) {
-      const key = QUALITY[name] ? name : 'auto';
+      const key = Object.hasOwn(QUALITY, name) ? name : 'auto';
       this.quality = key;
       const q = QUALITY[key];
       const sender = this.videoTx && this.videoTx.sender;
