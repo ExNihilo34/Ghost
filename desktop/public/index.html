@@ -60,8 +60,8 @@
         <div class="empty-art" aria-hidden="true">
           <svg viewBox="0 0 64 64"><use href="#ghost-mark"/></svg>
         </div>
-        <h2>Control your PC from anywhere</h2>
-        <p>Install Ghost on the PC you want to control and choose a PIN. Ghost shows the PC's address. Add it here, and you're one tap away.</p>
+        <h2>Your computers, from anywhere</h2>
+        <p>Install Ghost on the PC or Mac you want to control and choose a PIN. Ghost shows its address there. Add it here, and you’re one tap away.</p>
         <button id="btnAddEmpty" class="btn btn-primary btn-lg" type="button"><svg><use href="#i-plus"/></svg>Add your first computer</button>
       </div>
     </section>
@@ -83,7 +83,7 @@
       <div class="conn-title mono"><span id="connVerb">Connecting to</span> <span id="connName"></span></div>
       <div id="connAddr" class="conn-addr mono"></div>
       <ol class="conn-steps mono" id="connSteps">
-        <li data-step="reach"><i></i><span>Reaching the PC</span></li>
+        <li data-step="reach"><i></i><span data-say="Reaching the PC">Reaching the PC</span></li>
         <li data-step="auth"><i></i><span>Checking your PIN</span></li>
         <li data-step="stream"><i></i><span>Starting a direct, encrypted stream</span></li>
       </ol>
@@ -104,7 +104,7 @@
       </div>
       <div id="pointerRing" class="pointer-ring" hidden></div>
       <div id="touchFx" class="touch-fx" aria-hidden="true"></div>
-      <div id="dropZone" class="drop-zone" hidden><div><svg><use href="#i-upload"/></svg><span class="mono">Drop to send to the PC</span></div></div>
+      <div id="dropZone" class="drop-zone" hidden><div><svg><use href="#i-upload"/></svg><span class="mono" data-say="Drop to send to the PC">Drop to send to the PC</span></div></div>
     </div>
 
     <div id="tbWrap" class="tb-wrap">
@@ -120,7 +120,7 @@
         <button class="icon-btn" data-act="displays" title="Displays" aria-label="Displays" hidden><svg><use href="#i-monitor"/></svg></button>
         <button class="icon-btn" data-act="keys" title="Shortcuts" aria-label="Shortcuts"><svg><use href="#i-command"/></svg></button>
         <button class="icon-btn" data-act="clipboard" title="Clipboard" aria-label="Clipboard"><svg><use href="#i-clipboard"/></svg></button>
-        <button class="icon-btn" data-act="files" title="Files: send to the PC or get from it" aria-label="Files"><svg><use href="#i-upload"/></svg></button>
+        <button class="icon-btn" data-act="files" title="Files: send to the PC or get from it" data-say-title="Files: send to the PC or get from it" aria-label="Files"><svg><use href="#i-upload"/></svg></button>
         <button class="icon-btn" data-act="quality" title="Picture and sound" aria-label="Picture and sound"><svg><use href="#i-sliders"/></svg></button>
         <button class="icon-btn" data-act="scale" data-desktop title="Fit to window / actual size" aria-label="Scale"><svg><use id="scaleIcon" href="#i-fit"/></svg></button>
         <button class="icon-btn" data-act="fullscreen" data-desktop title="Full screen" aria-label="Full screen"><svg><use id="fsIcon" href="#i-expand"/></svg></button>
@@ -142,6 +142,7 @@
 
     <textarea id="kbd" class="kbd-capture" aria-label="Keyboard input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" rows="1"></textarea>
     <input id="filePick" type="file" multiple hidden />
+    <input id="picturePick" type="file" accept="image/*" hidden />
   </section>
 
   <div id="menu" class="menu panel" role="menu" hidden></div>
@@ -190,6 +191,7 @@
       <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.5-4 3.5 3 3.5-4 4.5 4.5"/></symbol>
       <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M8.5 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-2"/></symbol>
       <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6A2 2 0 0 0 13.5 4h-7.5a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
       <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
@@ -199,6 +201,7 @@
 
   <script src="rain.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/host.js"></script>
   <script src="js/home.js"></script>
   <script src="js/session.js"></script>
   <script src="js/view.js"></script>

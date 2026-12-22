@@ -101,3 +101,14 @@ test('a flood is cut off, but letting go always gets through', async () => {
   assert.equal(c.did.at(-1), 'shift up');
   assert.ok(c.did.length < 5000);
 });
+
+test('on a Mac, two slow clicks in one spot stay two clicks', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const c = make('darwin');
+  const click = [{ type: 'mousedown', button: 0, x: 0.1, y: 0.1 }, { type: 'mouseup', button: 0, x: 0.1, y: 0.1 }];
+  await c.run(...click);
+  t.mock.timers.tick(3000);
+  assert.deepEqual((await c.run(...click)).slice(0, 3), ['move 100,100', 'move 101,100', 'left down']);
+  t.mock.timers.tick(200);
+  assert.deepEqual((await c.run(...click)).slice(0, 2), ['move 100,100', 'left down'], 'a quick second click is left alone');
+});

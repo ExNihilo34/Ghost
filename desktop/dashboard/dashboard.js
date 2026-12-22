@@ -13,6 +13,7 @@
   let lastTsJob = null;
 
   document.body.classList.add(api.platform);
+  remote.set(api.platform);   // here, "the other computer" is this one: it picks PC or Mac
 
   // ---------- small helpers ----------
   function h(tag, attrs, ...children) {
@@ -110,7 +111,7 @@
     if (st.session) {
       return {
         kind: 'live', dot: 'online', label: 'Connected',
-        text: `${st.session.device.name} can see and control this PC right now.`,
+        text: say`${st.session.device.name} can see and control this PC right now.`,
         button: 'pause', title: `LIVE · ${st.session.device.name.toUpperCase()}`
       };
     }
@@ -122,7 +123,7 @@
       };
     }
     if (st.wantSharing) {
-      return { kind: 'starting', dot: 'checking', label: 'Starting', text: 'Getting this PC ready to share…', button: 'pause', title: 'STARTING' };
+      return { kind: 'starting', dot: 'checking', label: 'Starting', text: say`Getting this PC ready to share…`, button: 'pause', title: 'STARTING' };
     }
     return {
       kind: 'paused', dot: 'paused', label: 'Sharing paused',
@@ -149,19 +150,53 @@
     }
     $('titleStatus').replaceChildren(h('span', { class: `dot ${m.dot}` }), h('span', null, m.title));
 
+    renderAccess();
     renderLive();
     renderAlert();
     renderAddresses();
+    renderRecent();
     renderTailscale();
     renderThisPc();
+  }
+
+  // macOS only lets Ghost show the screen and press keys once its owner allows both.
+  function renderAccess() {
+    const box = $('access');
+    const a = st.access || { control: true, screen: true };
+    const missing = !a.control || !a.screen;
+    box.hidden = !missing && !a.restart;
+    const key = JSON.stringify([a.control, a.screen, a.restart]);
+    if (box.hidden || box.dataset.key === key) return;
+    box.dataset.key = key;
+    const restart = h('button', { class: `btn btn-sm ${missing ? 'btn-quiet' : 'btn-primary'}`, type: 'button', onclick: () => api.restart() }, 'Restart Ghost');
+    if (!missing) {
+      box.replaceChildren(
+        h('div', { class: 'access-head' }, icon('i-check'), h('h2', null, 'macOS allows it now')),
+        h('p', null, 'Restart Ghost once so it can use its new permission.'),
+        h('div', { class: 'ts-actions' }, restart));
+      return;
+    }
+    const card = (which, ok, title, text, steps) => h('div', { class: `access-item${ok ? ' ok' : ''}` },
+      h('div', { class: 'access-title' }, icon(ok ? 'i-check' : 'i-alert'), h('b', null, title), h('span', { class: 'pill' }, ok ? 'allowed' : 'not allowed yet')),
+      ok ? null : h('p', null, text),
+      ok ? null : h('ol', null, steps.map((t) => h('li', null, t))),
+      ok ? null : h('div', { class: 'ts-actions' },
+        h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => api.openPermission(which) }, icon('i-external'), 'Open System Settings'), restart));
+    box.replaceChildren(
+      h('div', { class: 'access-head' }, icon('i-lock'), h('h2', null, 'macOS needs your OK')),
+      card('control', a.control, 'Control this Mac', 'Until this is on, taps, clicks and typing from your devices do nothing.', (a.guide && a.guide.steps) || []),
+      card('screen', a.screen, 'Show this Mac’s screen', 'Until this is on, your devices see no picture.', [
+        'Open System Settings, then Privacy & Security, then Screen & System Audio Recording.',
+        'Switch Ghost on. If it isn’t in the list, click + and pick Ghost from Applications.',
+        'Restart Ghost.'
+      ]));
   }
 
   function renderLive() {
     const s = st.session;
     $('live').hidden = !s;
     if (!s) return;
-    const kind = s.device.kind;
-    $('liveIcon').setAttribute('href', kind === 'phone' ? '#i-phone' : kind === 'tablet' ? '#i-tablet' : '#i-laptop');
+    $('liveIcon').setAttribute('href', `#${deviceIcon(s.device.kind)}`);
     $('liveName').textContent = `${s.device.name}${s.device.browser ? ` · ${s.device.browser}` : ''}`;
     $('liveSub').textContent = `Connected ${since(s.since)}${s.device.address ? `, from ${s.device.address}` : ''}`;
     const x = s.stats || {};
@@ -179,9 +214,9 @@
     const el = $('alert');
     let msg = null;
     if (st.session && st.pcLocked) {
-      msg = { kind: 'warn', text: [h('b', null, 'This PC is locked. '), `${st.session.device.name} sees the lock screen, but Windows doesn’t let remote apps type there. Unlock it here to carry on.`] };
+      msg = { kind: 'warn', text: [h('b', null, say`This PC is locked. `), say`${st.session.device.name} sees the lock screen, but ${remote.system} doesn’t let remote apps type there. Unlock it here to carry on.`] };
     } else if (st.wantSharing && !st.sharing && st.hasPin && !st.serverError && st._startedAt && Date.now() - st._startedAt > 15000) {
-      msg = { kind: 'warn', text: ['Ghost is taking a while to start sharing. If it stays like this, quit Ghost from its icon by the clock and open it again.'] };
+      msg = { kind: 'warn', text: [say`Ghost is taking a while to start sharing. If it stays like this, quit Ghost from its icon ${remote.trayPlace} and open it again.`] };
     }
     el.hidden = !msg;
     if (!msg) return;
@@ -206,7 +241,7 @@
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     if (!rows.length) {
-      box.replaceChildren(h('div', { class: 'addr-empty' }, 'This PC isn’t on a network right now. Connect it to Wi-Fi or a network cable.'));
+      box.replaceChildren(h('div', { class: 'addr-empty' }, say`This PC isn’t on a network right now. Connect it to Wi-Fi or a network cable.`));
       return;
     }
     box.replaceChildren(...rows.map((r) => h('div', { class: `addr${r.primary ? ' primary' : ''}` },
@@ -217,6 +252,29 @@
       h('div', { class: 'addr-actions' },
         h('button', { class: 'icon-btn', type: 'button', title: 'Copy', 'aria-label': `Copy ${r.url}`, onclick: () => { api.copy(r.url); toast('Address copied'); } }, icon('i-copy')),
         h('button', { class: 'icon-btn', type: 'button', title: 'Show QR code', 'aria-label': `QR code for ${r.url}`, onclick: (e) => showQr(r.url, e.currentTarget) }, icon('i-qr'))))));
+  }
+
+  const deviceIcon = (kind) => (kind === 'phone' ? 'i-phone' : kind === 'tablet' ? 'i-tablet' : 'i-laptop');
+
+  // Which devices were here lately, so a stranger would stand out.
+  function renderRecent() {
+    const list = (st.recent || []).filter((r) => !st.session || r.at !== st.session.since);
+    $('recent').hidden = !list.length;
+    $('recentTitle').hidden = !list.length;
+    const when = (ts) => {
+      const d = new Date(ts);
+      const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 86400000);
+      const day = days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+      return `${day}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+    };
+    const stay = (r) => {
+      const m = Math.round((r.until - r.at) / 60000);
+      return !r.until ? '' : m < 1 ? ' · under a minute' : m < 60 ? ` · ${m} min` : ` · ${Math.floor(m / 60)} h ${m % 60} min`;
+    };
+    $('recent').replaceChildren(...list.map((r) => h('div', { class: 'row recent-row' },
+      icon(deviceIcon(r.kind)),
+      h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, r.name), h('div', { class: 'row-sub' }, `${when(r.at)}${stay(r)}`)),
+      h('span', { class: 'faint mono recent-from' }, r.address || ''))));
   }
 
   function renderTailscale() {
@@ -230,7 +288,7 @@
     if (!t.installed) {
       card.replaceChildren(
         head('i-globe', 'Use Ghost away from home'),
-        h('div', null, 'Install ', h('b', null, 'Tailscale'), ' (free) on this PC and on your iPhone and Mac, and sign in with the same account on each. This PC then gets an address that works from anywhere, privately.'),
+        h('div', null, 'Install ', h('b', null, 'Tailscale'), say` (free) on this PC and on your iPhone and Mac, and sign in with the same account on each. This PC then gets an address that works from anywhere, privately.`),
         h('div', { class: 'ts-actions' },
           h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => api.open('https://tailscale.com/download') }, icon('i-external'), 'Get Tailscale'),
           h('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => refreshTs() }, 'Check again')));
@@ -239,7 +297,7 @@
     if (!t.running) {
       card.replaceChildren(
         head('i-globe', 'Tailscale isn’t connected'),
-        h('div', null, 'Tailscale is installed but not signed in or turned off. Open Tailscale from the icon by the clock and connect it.'),
+        h('div', null, say`Tailscale is installed but not signed in or turned off. Open Tailscale from its icon ${remote.trayPlace} and connect it.`),
         h('div', { class: 'ts-actions' }, h('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => refreshTs() }, 'Check again')));
       return;
     }
@@ -280,11 +338,11 @@
 
   const PREFS = [
     { key: 'autoShare', title: 'Share when Ghost starts', sub: 'Otherwise, resume sharing by hand each time.' },
-    { key: 'startAtLogin', title: 'Start Ghost when you sign in', sub: 'So this PC is reachable after a restart.', only: ['win32', 'darwin'] },
-    { key: 'keepAwake', title: 'Keep this PC awake', sub: 'Stops it from going to sleep while sharing is on.' },
-    { key: 'shareSound', title: 'Share this PC’s sound', sub: 'Play its sound on the connected device.', only: 'win32' },
+    { key: 'startAtLogin', title: 'Start Ghost when you sign in', sub: say`So this PC is reachable after a restart.`, only: ['win32', 'darwin'] },
+    { key: 'keepAwake', title: say`Keep this PC awake`, sub: 'Stops it from going to sleep while sharing is on.' },
+    { key: 'shareSound', title: say`Share this PC’s sound`, sub: 'Play its sound on the connected device.', only: 'win32' },
     { key: 'clipboardSync', title: 'Share clipboard', sub: 'Copy on one device, paste on the other.' },
-    { key: 'notifyOnConnect', title: 'Tell me when a device connects', sub: 'Shows a notification on this PC.' },
+    { key: 'notifyOnConnect', title: 'Tell me when a device connects', sub: say`Shows a notification on this PC.` },
     { key: 'autoUpdate', title: 'Update Ghost by itself', sub: 'Installs new versions while nobody is connected.', only: 'win32' }
   ];
 
@@ -336,7 +394,7 @@
       default:
         parts = [head('i-check', `Ghost ${st.version}`, u.phase === 'up-to-date' ? 'up to date' : null),
           h('div', null, u.checkedAt ? `Checked ${ago(u.checkedAt)}. Ghost checks for new versions every few hours.` : 'Ghost checks for new versions every few hours.'),
-          u.skipped ? h('div', { class: 'hint' }, `Ghost ${u.skipped} didn’t start on this PC, so Ghost went back to this version and is waiting for the next one.`) : null,
+          u.skipped ? h('div', { class: 'hint' }, say`Ghost ${u.skipped} didn’t start on this PC, so Ghost went back to this version and is waiting for the next one.`) : null,
           u.error ? h('div', { class: 'hint' }, u.error) : null,
           h('div', { class: 'ts-actions' }, checkBtn())];
     }
@@ -445,7 +503,7 @@
       if (name && name !== st.name) await api.save({ machineName: name });
       if (await savePin($('setupPin').value.trim(), $('setupPin2').value.trim(), $('setupError'))) {
         if (!st.wantSharing) await api.setSharing(true);
-        toast('All set. This PC is ready.');
+        toast(say`All set. This PC is ready.`);
       }
     } finally {
       go.disabled = false;

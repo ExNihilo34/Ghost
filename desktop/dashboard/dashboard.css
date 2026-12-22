@@ -50,6 +50,7 @@ body.darwin .titlebar { padding-left: 84px; padding-right: 18px; }
 .hero-name { margin: 10px 0 8px; font: 700 30px/1.15 var(--mono); letter-spacing: -.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-text { margin: 0; max-width: 560px; color: var(--text-2); font-size: 14px; line-height: 1.55; }
 .hero-actions { position: relative; flex: none; display: flex; gap: 10px; }
+.hero-actions .btn-secondary { background: rgba(2, 14, 7, .88); }
 .hero .dot { width: 9px; height: 9px; }
 
 .live {
@@ -76,6 +77,19 @@ body.darwin .titlebar { padding-left: 84px; padding-right: 18px; }
 .cols { display: grid; grid-template-columns: 1.08fr 1fr; gap: 22px; align-items: start; }
 .col { display: grid; gap: 12px; min-width: 0; }
 .col .section-title { margin: 6px 2px 0; }
+
+/* What macOS still has to allow */
+.access { display: grid; gap: 12px; padding: 18px; border-radius: var(--r-lg); border: 1px solid rgba(255, 201, 74, .35); background: linear-gradient(120deg, rgba(60, 44, 6, .35), rgba(6, 10, 5, .85)); }
+.access-head { display: flex; align-items: center; gap: 10px; }
+.access-head h2 { margin: 0; font: 700 16px/1.3 var(--mono); }
+.access-head svg { width: 20px; height: 20px; color: var(--amber); }
+.access p { margin: 0; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
+.access-item { display: grid; gap: 9px; padding: 14px 15px; border-radius: var(--r); border: 1px solid var(--line); background: rgba(0, 0, 0, .35); }
+.access-title { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.access-title svg { width: 17px; height: 17px; color: var(--amber); flex: none; }
+.access-title .pill { margin-left: auto; height: 22px; font-size: 10px; color: var(--amber); }
+.access-item.ok .access-title svg, .access-item.ok .pill { color: var(--g); }
+.access ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 
 /* Addresses */
 .addr-list { display: grid; gap: 10px; }
@@ -108,6 +122,11 @@ body.darwin .titlebar { padding-left: 84px; padding-right: 18px; }
 .how-row { display: flex; gap: 11px; align-items: flex-start; font-size: 13px; color: var(--text-2); line-height: 1.5; }
 .how-row b { color: var(--text); font-weight: 600; }
 .how-n { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: var(--g); border: 1px solid var(--line-3); margin-top: 1px; }
+
+/* Last connected */
+.recent-row { min-height: 52px; padding: 9px 15px; }
+.recent-row svg { width: 19px; height: 19px; color: var(--text-3); flex: none; }
+.recent-from { font-size: 11px; }
 
 /* Settings rows */
 .row-field .input { width: 200px; height: 38px; font-size: 14px; }

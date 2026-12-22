@@ -70,6 +70,7 @@ function createStore({ app, log = console.log }) {
     notifyOnConnect: true,
     autoUpdate: true,
     lastVersion: '',
+    recent: [],              // the last devices that connected: { name, kind, address, at, until }
     migratedFromNeonJump: false
   });
   let settings = defaults();
@@ -145,6 +146,7 @@ function createStore({ app, log = console.log }) {
         if (fromDisk) log('Settings were restored from the spare copy');
       }
       settings = { ...defaults(), ...fromDisk };
+      if (!Array.isArray(settings.recent)) settings.recent = [];
       // Never keep a plain-text PIN from an older build.
       if (settings.pin) {
         if (String(settings.pin).trim().length >= MIN_PIN_LENGTH && !settings.pinHash) settings.pinHash = await hashPin(String(settings.pin).trim());
@@ -170,6 +172,12 @@ function createStore({ app, log = console.log }) {
       if (problem) return { ok: false, error: problem };
       settings.pinHash = await hashPin(String(pin).trim());
       return persist() ? { ok: true } : { ok: false, error: 'The PIN works for now but couldn’t be saved. Check that the disk isn’t full.' };
+    },
+
+    /** Writes down that a device connected (or, a moment ago, left). Newest first, on this computer only. */
+    remember({ name, kind, address }, at, until = 0) {
+      const others = settings.recent.filter((r) => r.at !== at && !(r.name === name && r.address === address));
+      this.note({ recent: [{ name, kind, address, at, until }, ...others].slice(0, 5) });
     },
 
     /** Things Ghost remembers for itself, such as which version ran last. */

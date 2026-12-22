@@ -11,6 +11,7 @@ const MAX_TEXT = 20000;
 const MAX_CLIPBOARD = 1_000_000;
 const MAX_QUEUED = 2000;
 const DOUBLE_PRESS_MS = 60;     // a second press this soon is a stutter, not a click
+const SEPARATE_CLICKS_MS = 1000; // clicks further apart than this are never a double-click
 const PASTE_SETTLE_MS = 30;     // time for the clipboard to reach other apps before Ctrl+V
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,6 +39,8 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
   const heldButtons = new Set();
   const ignoredPress = new Set();
   const lastPressAt = {};
+  let pointer = { x: 0, y: 0 };
+  let lastPressSpot = null;
   const unknownKeys = new Set();    // keys this computer doesn't have (told once in the log)
   let scrollRest = { x: 0, y: 0 };
   let lastActivity = 0;
@@ -56,7 +59,8 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
   // ---------- pointer ----------
   function moveTo(nx, ny) {
     const p = toScreenPoint(clamp(nx, 0, 1), clamp(ny, 0, 1));
-    native.move(Math.round(p.x), Math.round(p.y));
+    pointer = { x: Math.round(p.x), y: Math.round(p.y) };
+    native.move(pointer.x, pointer.y);
   }
   function moveWith(evt) {
     if (!isNumber(evt.x) || !isNumber(evt.y)) return;
@@ -108,6 +112,13 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
     // blink of the last press: Windows would turn either into a double-click.
     const now = Date.now();
     if (heldButtons.has(b) || now - (lastPressAt[b] || 0) < DOUBLE_PRESS_MS) { ignoredPress.add(b); return; }
+    // On a Mac, the input library measures the time between clicks in processor time, so two slow
+    // clicks on one spot would count as a double-click. Being a pixel apart keeps them separate.
+    if (isMac && lastPressSpot && now - (lastPressAt[b] || 0) > SEPARATE_CLICKS_MS && pointer.x === lastPressSpot.x && pointer.y === lastPressSpot.y) {
+      pointer = { x: pointer.x + 1, y: pointer.y };
+      native.move(pointer.x, pointer.y);
+    }
+    lastPressSpot = pointer;
     lastPressAt[b] = now;
     heldButtons.add(b);
     native.button(BUTTONS[b], true);

@@ -97,7 +97,7 @@ function paintStatuses() {
 
 function subline(c) {
   const parts = [prettyAddress(c.addr)];
-  if (c.lastUsed) parts.push(`used ${timeAgo(c.lastUsed)}`);
+  if (c.lastUsed) parts.push(timeAgo(c.lastUsed));
   return parts.join('  ·  ');
 }
 
@@ -109,6 +109,7 @@ function computerTile(c, index) {
       ? h('img', { src: thumbData, alt: '', draggable: 'false', decoding: 'async' })
       : h('div', { class: 'thumb-empty' }, h('div', { class: 'thumb-glyphs', 'aria-hidden': 'true' }, glyphField(c.id)), icon('ghost-mark')),
     h('span', { class: 'thumb-status pill' }, h('span', { class: `dot ${STATE_DOT[st]}` }), h('span', { class: 'st-text' }, STATE_TEXT[st])),
+    c.platform ? h('span', { class: 'thumb-system pill' }, hostKind(c.platform).system) : null,
     h('span', { class: 'thumb-play', 'aria-hidden': 'true' }, icon('i-arrow-right')));
 
   const more = h('button', { class: 'icon-btn c-menu', type: 'button', 'aria-label': `More for ${displayName(c)}`, title: 'More' }, icon('i-more'));
@@ -196,22 +197,25 @@ function computerMenu(c, anchor) {
 // A sleeping PC can't hear Ghost. This explains the ways to wake it.
 function wakeDialog(c) {
   const name = displayName(c);
+  const isMac = c.platform === 'darwin';
   const others = computers.filter((o) => o.id !== c.id);
   const d = openDialog({
     title: `Waking ${name}`,
-    subtitle: 'A sleeping PC can only be woken from inside its own home network.',
+    subtitle: 'A sleeping computer can only be woken from inside its own home network.',
     body: [
       h('p', null, 'A web page isn’t allowed to send the wake-up signal itself, so there are two ways:'),
       h('ol', { class: 'steps' },
-        h('li', null, h('b', null, 'From another PC running Ghost at home. '), others.length
+        h('li', null, h('b', null, 'From another computer running Ghost at home. '), others.length
           ? `Connect to it, tap its name at the left of the toolbar and choose “Wake ${name}”.`
-          : 'Add that PC here, connect to it, and its status menu offers to wake this one.'),
+          : 'Add that one here, connect to it, and its status menu offers to wake this one.'),
         h('li', null, h('b', null, 'With a Wake-on-LAN app or your router. '), 'Give it this network card address:')),
       h('div', { class: 'mac-list' }, c.macs.map((mac) => h('button', {
         class: 'btn btn-quiet mono', type: 'button', title: 'Copy',
         onclick: async () => { toast(await copyText(mac) ? 'Address copied' : 'Could not copy', { type: 'ok' }); }
       }, mac.toUpperCase(), icon('i-copy')))),
-      h('p', { class: 'faint small' }, 'Wake-on-LAN also has to be switched on in the PC’s BIOS and in its network card’s settings in Windows, and it usually needs a network cable. Simpler: keep “Keep this PC awake” on in Ghost, so it never sleeps.')
+      h('p', { class: 'faint small' }, isMac
+        ? 'The Mac needs “Wake for network access” switched on in System Settings › Energy. Simpler: leave “Keep this Mac awake” on in Ghost, so it never sleeps.'
+        : 'Wake-on-LAN also has to be switched on in the PC’s BIOS and in its network card’s settings in Windows, and it usually needs a network cable. Simpler: leave “Keep this PC awake” on in Ghost, so it never sleeps.')
     ],
     foot: [h('button', { class: 'btn btn-primary', type: 'button', onclick: () => d.close(null) }, 'Done')]
   });
@@ -220,7 +224,7 @@ function wakeDialog(c) {
 async function removeComputer(c) {
   const ok = await confirmDialog({
     title: `Remove ${displayName(c)}?`,
-    message: 'It disappears from this list on this device only. The PC and its PIN stay as they are.',
+    message: 'It disappears from this list on this device only. The computer and its PIN stay as they are.',
     confirm: 'Remove',
     danger: true
   });
@@ -243,7 +247,11 @@ async function refreshStatuses() {
       if (!prev) statuses.set(c.id, { state: 'checking', info: null, at: 0 });
       const r = await probe(c.addr);
       statuses.set(c.id, { ...r, at: Date.now() });
-      if (r.info && r.info.name && !c.name) { c.name = r.info.name; saveComputers(); }
+      if (r.info && ((r.info.name && !c.name) || (r.info.platform && r.info.platform !== c.platform))) {
+        c.name = c.name || r.info.name || '';
+        c.platform = r.info.platform || c.platform;
+        saveComputers();
+      }
     }));
   } finally {
     probing = false;
@@ -305,10 +313,10 @@ function openComputerDialog(existing) {
     switch (r.state) {
       case 'online': setStatus('ok', `Found ${pcName} · Ghost ${r.info.version}`); break;
       case 'busy': setStatus('ok', `Found ${pcName} · in use by another device right now`); break;
-      case 'paused': setStatus('ok', `Found ${pcName} · sharing is paused on the PC`); break;
-      case 'outdated': setStatus('bad', `Something answered, but it isn’t Ghost. If this PC still runs NeonJump, install Ghost ${VERSION} on it.`); break;
-      case 'blocked': setStatus('bad', 'This page is open over a secure link, so it can’t reach plain addresses. Use the PC’s secure link (https) instead.'); break;
-      default: setStatus('', 'Can’t reach it right now. Check that the PC is on and, if you’re away from home, that Tailscale is on. You can still save it.');
+      case 'paused': setStatus('ok', `Found ${pcName} · sharing is paused there`); break;
+      case 'outdated': setStatus('bad', `Something answered, but it isn’t Ghost. If it still runs NeonJump, install Ghost ${VERSION} there.`); break;
+      case 'blocked': setStatus('bad', 'This page is open over a secure link, so it can’t reach plain addresses. Use the computer’s secure link (https) instead.'); break;
+      default: setStatus('', 'Can’t reach it right now. Check that the computer is on and, if you’re away from home, that Tailscale is on. You can still save it.');
     }
     return lastResolved;
   }
@@ -332,7 +340,7 @@ function openComputerDialog(existing) {
     field({
       label: 'Address',
       input: addr,
-      hint: 'Shown in Ghost on the PC, under “Connect from your devices”.',
+      hint: 'Shown in Ghost on that computer, under “Connect from your devices”.',
       error: addrError
     }),
     status,
@@ -351,7 +359,7 @@ function openComputerDialog(existing) {
 
   const d = openDialog({
     title: editing ? 'Edit computer' : 'Add a computer',
-    subtitle: editing ? null : 'Install Ghost on your PC first. Its home screen shows the address to type here.',
+    subtitle: editing ? null : 'Install Ghost on it first. Its window shows the address to type here.',
     body: [form],
     foot,
     focus: editing ? name : addr
@@ -369,7 +377,7 @@ function openComputerDialog(existing) {
     const parsed = parseAddress(raw);
     if (!parsed) {
       addr.classList.add('invalid');
-      addrError.textContent = raw ? 'That doesn’t look like an address. Try something like 100.101.102.103' : 'Type the PC’s address.';
+      addrError.textContent = raw ? 'That doesn’t look like an address. Try something like 100.101.102.103' : 'Type the computer’s address.';
       addrError.hidden = false;
       addr.focus();
       return;
@@ -398,6 +406,7 @@ function openComputerDialog(existing) {
     target.pin = pinValue;
     target.pinKind = pin.input.inputMode === 'text' || /\D/.test(pinValue) ? 'text' : 'digits';
     target.auto = false;
+    if (r && r.info && r.info.platform) target.platform = r.info.platform;
     if (!existing) computers.push(target);
     if (r) statuses.set(target.id, { state: r.state, info: r.info, at: Date.now() });
     saveComputers();
@@ -419,7 +428,7 @@ function openSettings() {
     h('div', { class: 'section-title' }, 'This device'),
     h('div', { class: 'rows' },
       h('div', { class: 'row row-field' },
-        h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, 'Name'), h('div', { class: 'row-sub' }, 'The PC shows this name while you’re connected.')),
+        h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, 'Name'), h('div', { class: 'row-sub' }, 'The computer shows this name while you’re connected.')),
         deviceName)),
 
     h('div', { class: 'section-title' }, touchLike ? 'Touch' : 'Mouse and keyboard'),
@@ -427,11 +436,13 @@ function openSettings() {
       touchLike ? settingRow('Start in', 'Touch: tap where you want to click. Trackpad: drag to move a pointer, like a laptop.',
         segmented([{ value: 'touch', label: 'Touch' }, { value: 'trackpad', label: 'Trackpad' }], settings.inputMode, (v) => saveSettings({ inputMode: v }), 'Mouse mode')) : null,
       touchLike ? settingRow('Pointer speed', 'For trackpad mode.', speed) : null,
-      settingRow('Reverse scrolling', 'Flip the scroll direction on the PC.', switchControl(settings.reverseScroll, (v) => saveSettings({ reverseScroll: v }), 'Reverse scrolling')),
-      APPLE ? settingRow('Mac shortcuts', '⌘C, ⌘V, ⌘Z… work like Ctrl on the PC. ⌥ arrows jump words.', switchControl(settings.macShortcuts, (v) => saveSettings({ macShortcuts: v }), 'Mac shortcuts')) : null,
+      settingRow('Reverse scrolling', 'Flip the scroll direction.', switchControl(settings.reverseScroll, (v) => saveSettings({ reverseScroll: v }), 'Reverse scrolling')),
+      APPLE || !touchLike ? settingRow('Shortcuts like on this device',
+        APPLE ? '⌘C, ⌘V, ⌘Z… also work on a PC, and ⌥ with the arrows jumps words.' : 'Ctrl+C, Ctrl+V, Ctrl+Z… also work on a Mac.',
+        switchControl(settings.macShortcuts, (v) => saveSettings({ macShortcuts: v }), 'Shortcuts like on this device')) : null,
       touchLike ? settingRow('On-screen keyboard types', 'Keys work with shortcuts and games. Letters handle accents and other languages.',
         segmented([{ value: 'keys', label: 'Keys' }, { value: 'text', label: 'Letters' }], settings.typeMode, (v) => saveSettings({ typeMode: v }), 'Typing mode')) : null,
-      !touchLike ? settingRow('Pointer on this screen', 'What your own pointer looks like over the PC’s screen.',
+      !touchLike ? settingRow('Pointer on this screen', 'What your own pointer looks like over the other screen.',
         segmented([{ value: 'dot', label: 'Dot' }, { value: 'arrow', label: 'Arrow' }, { value: 'none', label: 'Hidden' }], settings.localCursor, (v) => saveSettings({ localCursor: v }), 'Local pointer')) : null),
 
     h('div', { class: 'section-title' }, 'Picture and sound'),
@@ -439,7 +450,7 @@ function openSettings() {
       settingRow('Picture', 'Auto adapts to your connection.',
         segmented([{ value: 'auto', label: 'Auto' }, { value: 'sharp', label: 'Sharp' }, { value: 'smooth', label: 'Smooth' }, { value: 'saver', label: 'Saver' }],
           settings.quality, (v) => saveSettings({ quality: v }), 'Picture quality')),
-      settingRow('Sound from the PC', null, switchControl(settings.sound, (v) => saveSettings({ sound: v }), 'Sound')),
+      settingRow('Sound from the computer', null, switchControl(settings.sound, (v) => saveSettings({ sound: v }), 'Sound')),
       settingRow('Connection stats', 'Show speed and delay while connected.', switchControl(settings.showStats, (v) => saveSettings({ showStats: v }), 'Connection stats')),
       settingRow('Video format', 'Auto picks the smoothest one for this device. Takes effect next time you connect.',
         segmented([{ value: 'auto', label: 'Auto' }, { value: 'h264', label: 'H.264' }, { value: 'vp9', label: 'VP9' }, { value: 'av1', label: 'AV1' }],
@@ -455,7 +466,7 @@ function openSettings() {
       icon('ghost-mark'),
       h('div', { class: 'about-text' },
         h('b', null, 'GHOST'), ` ${VERSION}`, h('br'),
-        'Your screen travels straight from your PC to this device, encrypted, with no account and no cloud in between.'))
+        'Your screen travels straight from your computer to this device, encrypted, with no account and no cloud in between.'))
   ];
 
   const d = openDialog({

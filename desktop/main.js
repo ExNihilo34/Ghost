@@ -131,6 +131,7 @@ function snapshot() {
     sharing,
     pcLocked: locked,
     access: access.state,
+    recent: s.recent,
     session: live ? { device: live.device, since: live.since, stats: live.stats } : null,
     addresses: localAddresses(PORT),
     tailscale: { ...secureLink, job: secureLinkJob }
@@ -208,6 +209,7 @@ function keepAwake() {
 const onServer = {
   'viewer-joined'({ sessionId, device }) {
     live = { sessionId, device, since: Date.now(), stats: null };
+    store.remember(device, live.since);
     log(`Connected: ${device.name} ${device.browser} from ${device.address}`);
     if (store.settings.notifyOnConnect) notify(`${device.name} connected`, `${device.name} can now see and control ${THIS}. Open Ghost to disconnect it.`);
     if (store.settings.clipboardSync) clip.start();
@@ -217,6 +219,7 @@ const onServer = {
   'viewer-left'({ sessionId }) {
     if (!live || live.sessionId !== sessionId) return;
     log(`Disconnected: ${live.device.name}`);
+    store.remember(live.device, live.since, Date.now());
     live = null;
     input.releaseAll();
     clip.stop();

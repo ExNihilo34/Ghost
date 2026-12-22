@@ -52,7 +52,7 @@ const DEFAULT_SETTINGS = {
   inputMode: 'touch',      // touch | trackpad (phones and tablets)
   pointerSpeed: 1,         // trackpad mode speed
   reverseScroll: false,
-  macShortcuts: true,      // ⌘ works like Ctrl on the PC
+  macShortcuts: true,      // this device's own shortcuts (⌘C or Ctrl+C) work on any computer
   quality: 'auto',         // auto | sharp | smooth | saver
   sound: true,
   showStats: false,
@@ -104,7 +104,10 @@ function cleanComputer(c) {
     macs: Array.isArray(c.macs) ? c.macs.filter((m) => /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(m)).slice(0, 4) : [],
     view: c.view && Number.isFinite(c.view.zoom) ? { zoom: Number(c.view.zoom), cx: Number(c.view.cx) || 0.5, cy: Number(c.view.cy) || 0.5 } : null,
     // The Ghost version this device last saw on the PC, to say when it has updated.
-    seen: typeof c.seen === 'string' && /^\d+\.\d+\.\d+$/.test(c.seen) ? c.seen : ''
+    seen: typeof c.seen === 'string' && /^\d+\.\d+\.\d+$/.test(c.seen) ? c.seen : '',
+    // What it runs (Windows, macOS, Linux), and whether to fit its screen to this device each time.
+    platform: ['win32', 'darwin', 'linux'].includes(c.platform) ? c.platform : '',
+    autoFit: !!c.autoFit
   };
 }
 
