@@ -31,7 +31,10 @@ test('moves only go to the newest spot, and clicks happen where they were made',
   const c = make('win32');
   const did = await c.run({ type: 'mousemove', x: 0.1, y: 0.1 }, { type: 'mousemove', x: 0.2, y: 0.2 }, { type: 'mousemove', x: 0.3, y: 0.3 },
     { type: 'mousedown', button: 0, x: 0.5, y: 5 }, { type: 'mouseup', button: 0, x: 0.5, y: 1 });
-  assert.deepEqual(did, ['move 300,300', 'move 500,1000', 'left down', 'move 500,1000', 'left up']);
+  assert.deepEqual(did, ['move 500,1000', 'left down', 'move 500,1000', 'left up']);
+  // A move right behind a press isn't lost, and doesn't overtake it.
+  assert.deepEqual(await make('win32').run({ type: 'mousemove', x: 0.1, y: 0.1 }, down('KeyA', 'a'), { type: 'mousedown', button: 0, x: 0.2, y: 0.2 }, { type: 'mousemove', x: 0.4, y: 0.2 }),
+    ['move 100,100', 'a down', 'move 200,200', 'left down', 'move 400,200']);
 });
 
 test('a stuttering press doesn’t become a double-click, and stray releases are ignored', async () => {

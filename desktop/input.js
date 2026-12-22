@@ -45,8 +45,7 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
   const unknownKeys = new Set();    // keys this computer doesn't have (told once in the log)
   let scrollRest = { x: 0, y: 0 };
   let lastActivity = 0;
-  let pendingMove = null;           // newest pointer position not yet applied
-  let moveQueued = false;
+  let waitingMove = null;           // a move that hasn't happened yet, with nothing queued after it
 
   // ---------- one at a time, so fast input never gets scrambled ----------
   let queue = Promise.resolve();
@@ -70,20 +69,17 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
   }
   function moveWith(evt) {
     if (!isNumber(evt.x) || !isNumber(evt.y)) return;
-    pendingMove = null;
     moveTo(evt.x, evt.y);
   }
 
-  // Pointer moves only matter at their newest position: keep one pending, never a backlog.
+  // Pointer moves only matter at their newest position: change the one that waits, never a backlog.
   function queueMove(x, y) {
-    pendingMove = { x, y };
-    if (moveQueued) return;
-    moveQueued = true;
+    if (waitingMove) { Object.assign(waitingMove, { x, y }); return; }
+    const m = { x, y };
+    waitingMove = m;
     enqueue(() => {
-      moveQueued = false;
-      const m = pendingMove;
-      pendingMove = null;
-      if (m) moveTo(m.x, m.y);
+      if (waitingMove === m) waitingMove = null;
+      if (!m.skip) moveTo(m.x, m.y);
     });
   }
 
@@ -238,7 +234,6 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
   }
 
   function letGo() {
-    pendingMove = null;
     for (const [id, k] of [...heldKeys]) { heldKeys.delete(id); key(k, false); }
     for (const b of [...heldButtons]) {
       heldButtons.delete(b);
@@ -279,6 +274,9 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
       }
       // A flood can't pile up forever, but letting go always gets through.
       if (queued > MAX_QUEUED && !['release-all', 'keyup', 'mouseup'].includes(evt.type)) { log('Input backlog: dropping event'); return; }
+      // What comes after this happens after it. A press or release brings its own position.
+      if (waitingMove && (evt.type === 'mousedown' || evt.type === 'mouseup') && isNumber(evt.x) && isNumber(evt.y)) waitingMove.skip = true;
+      waitingMove = null;
       enqueue(() => handle(evt));
     },
     releaseAll() { return enqueue(letGo); },
