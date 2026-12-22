@@ -10,7 +10,6 @@
   let setupRain = null;
   let qrFor = null;
   let pinFormOpen = false;
-  let lastTsJob = null;
 
   document.body.classList.add(api.platform);
   remote.set(api.platform);   // here, "the other computer" is this one: it picks PC or Mac

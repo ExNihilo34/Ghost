@@ -23,10 +23,7 @@
 :root {
   color-scheme: dark;
   --bg: #000;
-  --bg-1: #020604;
   --surface: rgba(6, 18, 11, .78);
-  --surface-solid: #06120b;
-  --surface-2: #0a1b11;
   --surface-3: #0f2618;
   --line: rgba(0, 255, 65, .11);
   --line-2: rgba(0, 255, 65, .2);
@@ -34,7 +31,6 @@
   --g: #00ff41;
   --g-hi: #74ff9b;
   --g-mid: #00cc36;
-  --g-lo: #0a6e27;
   --g-wash: rgba(0, 255, 65, .07);
   --g-wash-2: rgba(0, 255, 65, .13);
   --text: #e4ffeb;
@@ -50,7 +46,6 @@
   --r: 12px;
   --r-sm: 9px;
   --shadow-lg: 0 24px 80px rgba(0, 0, 0, .7), 0 0 0 1px var(--line-2);
-  --glow: 0 0 0 1px rgba(0, 255, 65, .45), 0 0 22px rgba(0, 255, 65, .22);
   --mono: 'GhostMono', ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, system-ui, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
@@ -77,7 +72,6 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mono { font-family: var(--mono); }
 .muted { color: var(--text-2); }
 .faint { color: var(--text-3); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Thin green scrollbars */
 * { scrollbar-width: thin; scrollbar-color: rgba(0, 255, 65, .25) transparent; }
@@ -1233,7 +1227,6 @@ function prettyAddress(origin) {
     .replace(/^http:\/\//, '');
 }
 
-function isSecureOrigin(origin) { return /^https:/.test(origin || ''); }
 function wsUrl(origin) { return `${origin.replace(/^http/, 'ws')}/`; }
 
 // A page opened over https can't reach plain http addresses (browsers block it).
@@ -1364,8 +1357,6 @@ function formatBytes(n) {
   return `${n < 10 ? n.toFixed(1) : Math.round(n)} ${u[i]}`;
 }
 
-function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
-
 // ---------- Clipboard on this device ----------
 // Works over plain http too: falls back to the old copy command, which browsers
 // allow during a tap or key press.
@@ -1378,7 +1369,7 @@ function copyWithCommand(text) {
   ta.select();
   try { ta.setSelectionRange(0, text.length); } catch { /* ignore */ }
   let ok = false;
-  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  try { ok = document.execCommand('copy'); } catch { /* not copied */ }
   ta.remove();
   if (active && typeof active.focus === 'function' && active !== document.body) {
     try { active.focus({ preventScroll: true }); } catch { /* ignore */ }
@@ -4559,7 +4550,7 @@ function truncate(s, n) {
   const HOLD_MS = 520;          // press and hold = right-click
   const SECOND_HOLD_MS = 360;   // tap, then press and hold = hold the button down
   const NUDGE_PX = 6;           // PC pixels: keeps tap-then-drag from reading as a double-click
-  const PAD = '​​​​';
+  const PAD = '\u200b'.repeat(4);
 
   const SHIFTED = {
     '!': 'Digit1', '@': 'Digit2', '#': 'Digit3', $: 'Digit4', '%': 'Digit5', '^': 'Digit6', '&': 'Digit7', '*': 'Digit8',
@@ -4784,12 +4775,12 @@ function truncate(s, n) {
     const el = kbd();
     const v = el.value;
     let lead = 0;
-    while (lead < v.length && v[lead] === '​') lead++;
+    while (lead < v.length && v[lead] === '\u200b') lead++;
     let trail = 0;
-    while (trail < v.length - lead && v[v.length - 1 - trail] === '​') trail++;
+    while (trail < v.length - lead && v[v.length - 1 - trail] === '\u200b') trail++;
     const back = Math.max(0, PAD.length - lead);
     const fwd = Math.max(0, PAD.length - trail);
-    const text = v.replace(/​/g, '');
+    const text = v.replace(/\u200b/g, '');
     for (let i = 0; i < back; i++) tapKey('Backspace');
     for (let i = 0; i < fwd; i++) tapKey('Delete');
     if (text) typeText(text, forceText);

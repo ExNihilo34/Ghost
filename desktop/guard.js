@@ -79,7 +79,7 @@ function createGuard({ verify, onAlarm = () => {}, now = Date.now, limits = {} }
     const minutes = lockedFor(address);
     if (minutes) return { ok: false, code: 'locked', minutes };
     let ok = false;
-    try { ok = (await verify(pin)) === true; } catch { ok = false; }
+    try { ok = (await verify(pin)) === true; } catch { /* counts as wrong */ }
     if (ok) { devices.delete(address); return { ok: true }; }
     const left = recordWrong(address);
     return left ? { ok: false, code: 'bad-pin', left } : { ok: false, code: 'locked', minutes: minutesUntil(now() + L.lockoutMs) };

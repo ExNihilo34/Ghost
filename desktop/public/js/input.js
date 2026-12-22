@@ -15,7 +15,7 @@
   const HOLD_MS = 520;          // press and hold = right-click
   const SECOND_HOLD_MS = 360;   // tap, then press and hold = hold the button down
   const NUDGE_PX = 6;           // PC pixels: keeps tap-then-drag from reading as a double-click
-  const PAD = '​​​​';
+  const PAD = '\u200b'.repeat(4);
 
   const SHIFTED = {
     '!': 'Digit1', '@': 'Digit2', '#': 'Digit3', $: 'Digit4', '%': 'Digit5', '^': 'Digit6', '&': 'Digit7', '*': 'Digit8',
@@ -240,12 +240,12 @@
     const el = kbd();
     const v = el.value;
     let lead = 0;
-    while (lead < v.length && v[lead] === '​') lead++;
+    while (lead < v.length && v[lead] === '\u200b') lead++;
     let trail = 0;
-    while (trail < v.length - lead && v[v.length - 1 - trail] === '​') trail++;
+    while (trail < v.length - lead && v[v.length - 1 - trail] === '\u200b') trail++;
     const back = Math.max(0, PAD.length - lead);
     const fwd = Math.max(0, PAD.length - trail);
-    const text = v.replace(/​/g, '');
+    const text = v.replace(/\u200b/g, '');
     for (let i = 0; i < back; i++) tapKey('Backspace');
     for (let i = 0; i < fwd; i++) tapKey('Delete');
     if (text) typeText(text, forceText);

@@ -173,7 +173,6 @@ function prettyAddress(origin) {
     .replace(/^http:\/\//, '');
 }
 
-function isSecureOrigin(origin) { return /^https:/.test(origin || ''); }
 function wsUrl(origin) { return `${origin.replace(/^http/, 'ws')}/`; }
 
 // A page opened over https can't reach plain http addresses (browsers block it).
@@ -304,8 +303,6 @@ function formatBytes(n) {
   return `${n < 10 ? n.toFixed(1) : Math.round(n)} ${u[i]}`;
 }
 
-function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
-
 // ---------- Clipboard on this device ----------
 // Works over plain http too: falls back to the old copy command, which browsers
 // allow during a tap or key press.
@@ -318,7 +315,7 @@ function copyWithCommand(text) {
   ta.select();
   try { ta.setSelectionRange(0, text.length); } catch { /* ignore */ }
   let ok = false;
-  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  try { ok = document.execCommand('copy'); } catch { /* not copied */ }
   ta.remove();
   if (active && typeof active.focus === 'function' && active !== document.body) {
     try { active.focus({ preventScroll: true }); } catch { /* ignore */ }
