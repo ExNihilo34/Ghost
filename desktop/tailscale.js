@@ -1,5 +1,5 @@
 // Ghost: optional Tailscale helpers.
-// Finds this PC's Tailscale name, and can turn on a "secure link" with
+// Finds this computer's Tailscale name, and can turn on a "secure link" with
 // `tailscale serve`: an https:// address (with a real certificate) that only
 // your own Tailscale devices can open. Browsers allow more on https pages:
 // automatic clipboard sync and keeping a phone's screen awake.
@@ -23,9 +23,13 @@ function findCli() {
   return list.find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || null;
 }
 
+// On a Mac, Tailscale's program is its window and its command line in one. Started by another
+// app it opens the window, unless told to be the command line.
+const CLI_ENV = { ...process.env, TAILSCALE_BE_CLI: '1' };
+
 function run(cli, args, timeout = 8000) {
   return new Promise((resolve) => {
-    execFile(cli, args, { timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(cli, args, { env: CLI_ENV, timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
       resolve({ ok: !err, code: err ? err.code : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
     });
   });
@@ -79,7 +83,7 @@ let serveJob = null;
  */
 async function enableServe(port, onUpdate) {
   const cli = findCli();
-  if (!cli) return onUpdate({ phase: 'error', error: 'Tailscale is not installed on this PC.' });
+  if (!cli) return onUpdate({ phase: 'error', error: 'Tailscale is not installed on this computer.' });
   if (serveJob) return onUpdate({ phase: 'waiting', enableUrl: serveJob.enableUrl || null });
 
   const ss = await run(cli, ['serve', 'status', '--json']);
@@ -92,7 +96,7 @@ async function enableServe(port, onUpdate) {
   if (!httpsPort) return onUpdate({ phase: 'error', error: 'Tailscale Serve is already using its https ports for other things.' });
 
   const args = ['serve', '--bg', `--https=${httpsPort}`, `http://127.0.0.1:${port}`];
-  const child = spawn(cli, args, { windowsHide: true });
+  const child = spawn(cli, args, { env: CLI_ENV, windowsHide: true });
   serveJob = { child, enableUrl: null, output: '' };
   const killTimer = setTimeout(() => { try { child.kill(); } catch { /* ignore */ } }, 10 * 60 * 1000);
   const onData = (buf) => {

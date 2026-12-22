@@ -161,12 +161,12 @@ function startServer(opts) {
     safeSend(ws, lastWords);
     ws.close();
   }
-  const kickViewer = (message, reason) => dropViewer({ type: 'kicked', reason: reason || 'host', message: message || 'The PC ended this session.' });
+  const kickViewer = (message, reason) => dropViewer({ type: 'kicked', reason: reason || 'host', message: message || 'That computer ended this session.' });
 
   function hostJoin(ws, data) {
     // Checked against the real socket, never a forwarded address.
     if (!sameSecret(data.token, hostToken) || !isLoopback(ws.directAddress)) {
-      safeSend(ws, { type: 'auth-error', code: 'not-host', message: 'Only the Ghost app on this PC can share its screen.' });
+      safeSend(ws, { type: 'auth-error', code: 'not-host', message: 'Only the Ghost app on this computer can share its screen.' });
       return;
     }
     if (host) {
@@ -193,7 +193,7 @@ function startServer(opts) {
     const wait = guard.lockedFor(ws.address);
     if (wait) { refuse('locked', `Too many wrong PINs. Try again in ${wait} min.`, { minutes: wait }); return; }
     const pin = String(data.pin || '').trim().slice(0, 200);
-    if (!pin) { refuse('pin-required', 'Enter the PIN for this PC.'); return; }
+    if (!pin) { refuse('pin-required', 'Enter the PIN for this computer.'); return; }
 
     const res = await guard.try(ws.address, pin);
     if (!res.ok) {
@@ -203,11 +203,11 @@ function startServer(opts) {
       return;
     }
     if (!isOpen(ws) || ws.role) return;
-    if (!isOpen(host)) { refuse('not-sharing', 'Ghost is running on this PC, but sharing is paused.'); return; }
+    if (!isOpen(host)) { refuse('not-sharing', 'Ghost is running on this computer, but sharing is paused.'); return; }
 
     // One viewer at a time: the newest device takes over.
     const device = cleanDevice(data.device);
-    if (viewer) kickViewer(`${device.name} took over this PC.`, 'replaced');
+    if (viewer) kickViewer(`${device.name} took over this computer.`, 'replaced');
 
     clearTimeout(ws.signInTimer);
     ws.role = 'viewer';

@@ -152,6 +152,18 @@ test('a picture can be pasted on the computer', async () => {
   assert.deepEqual(p.files, ['image/png']);
 });
 
+test('a picture of the screen can be saved, in full size', async () => {
+  await page.evaluate(() => view.toolbar.expand(0));
+  await page.locator('#toolbar [data-act="files"]').click();
+  const saved = page.waitForEvent('download', { timeout: 5000 });
+  await page.getByText('Save a picture of the screen').click();
+  const file = await saved;
+  assert.match(file.suggestedFilename(), /^.+ \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.png$/);
+  const png = fs.readFileSync(await file.path());
+  const size = await page.evaluate(() => [document.getElementById('screen').videoWidth, document.getElementById('screen').videoHeight]);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], size);
+});
+
 test('files go both ways without a byte changed', async () => {
   const data = Buffer.alloc(9 * 1024 * 1024 + 123);
   for (let i = 0; i < data.length; i += 4) data.writeUInt32LE((i * 2654435761) >>> 0, Math.min(i, data.length - 4));

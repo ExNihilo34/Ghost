@@ -83,7 +83,7 @@ If you can see the Mac but your taps do nothing, the second OK is missing. After
 - **Hand / trackpad**: switches between **Touch** (tap exactly where you want to click) and **Trackpad** (drag anywhere to move a pointer, like a laptop trackpad).
 - **⌘**: Windows shortcuts such as Start menu, Switch apps, Task Manager and Lock.
 - **Clipboard**: copy text from the PC to your iPhone, or send text to the PC.
-- **Upload**: send photos or files to the PC. They land in **Downloads › Ghost** on the PC.
+- **Files**: send photos or files to the PC (they land in **Downloads › Ghost**), get files from it, paste a picture, or save a picture of the screen.
 - **Sliders**: picture quality (Auto, Sharp, Smooth, Data saver) and sound.
 - **Power**: disconnect.
 
@@ -127,6 +127,8 @@ If a new version ever fails to start after an update, Ghost puts the previous ve
 
 - **Files, both ways.** The files button in the toolbar sends files to the PC (they land in Downloads › Ghost) or gets files from it: a normal "Open" window appears on the PC, you pick the files there through the live picture, and they download to your device.
 - **Make the PC's screen fit your device.** Toolbar › picture button › **Screen size on the PC…** › **Fit this phone or tablet** (or pick a size). Turn on **Fit every time I connect** to have it done by itself. Ghost puts the PC's screen back to normal when you disconnect. Windows PCs only.
+- **Connect when Ghost opens.** Computers screen › **⋯** on a computer › **Connect when Ghost opens**. Ghost then goes straight to it, unless someone else is using it.
+- **Save a picture of the screen.** Files button › **Save a picture of the screen**.
 - **Paste a picture.** Copy a picture or take a screenshot on your device, then press **⌘V** (or **Ctrl+V**) to paste it on the PC. On a phone: files button › **Paste a picture**.
 - **PC health.** Tap the PC's name (or the dot) in the toolbar: you see the delay as a live line, how busy its processor and memory are, free disk space and how long it has been on.
 - **Zoom is remembered** on phones and tablets, separately for each PC.

@@ -546,7 +546,7 @@ class Session {
         recv: inbound.packetsReceived || 0, decoded: inbound.framesDecoded
       };
     }
-    view.onStats();
+    view.onStats(true);
   }
 
   // ----- input to the PC -----
@@ -1110,6 +1110,8 @@ const keepAwake = (() => {
     if (video) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) request(); });
+  // Connected without a tap (Connect when Ghost opens)? Then the first tap starts it.
+  document.addEventListener('pointerup', () => { if (wanted && video && video.paused) request(); });
   return {
     // Phones need a tap before a video may play: get it ready during one.
     prime() {

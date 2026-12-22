@@ -403,6 +403,8 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .c-meta { display: flex; align-items: center; gap: 10px; padding: 13px 10px 14px 16px; }
 .c-text { flex: 1; min-width: 0; }
 .c-name { font: 700 15px/1.25 var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 7px; }
+.c-name .start-with { display: flex; flex: none; color: var(--g-mid); }
+.c-name .start-with svg { width: 14px; height: 14px; }
 .c-name .fav { width: 14px; height: 14px; color: var(--amber); flex: none; }
 .c-sub { margin-top: 4px; font: 500 11.5px/1.3 var(--mono); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-menu { flex: none; color: var(--text-3); }
@@ -928,6 +930,8 @@ p.small { font-size: 12px; line-height: 1.5; }
       <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
       <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.5-4 3.5 3 3.5-4 4.5 4.5"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7.5h3l1.6-2.5h5.8l1.6 2.5h3a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.4"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></symbol>
       <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M8.5 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-2"/></symbol>
       <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6A2 2 0 0 0 13.5 4h-7.5a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
       <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
@@ -1119,7 +1123,8 @@ const DEFAULT_SETTINGS = {
   keepAwake: true,
   typeMode: 'keys',        // keys | text: how the on-screen keyboard types
   codec: 'auto',           // auto | h264 | vp9 | av1 | vp8
-  deviceName: ''
+  deviceName: '',
+  startWith: ''            // the computer to connect to when Ghost opens (its id)
 };
 
 const settings = (() => {
@@ -1962,7 +1967,8 @@ function computerTile(c, index) {
   thumb,
   h('div', { class: 'c-meta' },
     h('div', { class: 'c-text' },
-      h('div', { class: 'c-name' }, c.favorite ? icon('i-star-fill', 'fav') : null, h('span', { class: 'c-name-text' }, displayName(c))),
+      h('div', { class: 'c-name' }, c.favorite ? icon('i-star-fill', 'fav') : null, h('span', { class: 'c-name-text' }, displayName(c)),
+        settings.startWith === c.id ? h('span', { class: 'start-with', title: 'Connects when Ghost opens' }, icon('i-bolt')) : null),
       h('div', { class: 'c-sub mono' }, subline(c))),
     h('span', { class: 'c-state pill' }, h('span', { class: `dot ${STATE_DOT[st]}` }), h('span', { class: 'st-text' }, STATE_TEXT[st])),
     more));
@@ -2014,6 +2020,17 @@ function computerMenu(c, anchor) {
       icon: c.favorite ? 'i-star-fill' : 'i-star',
       label: c.favorite ? 'Remove from favorites' : 'Add to favorites',
       onClick: () => { c.favorite = !c.favorite; saveComputers(); renderHome(); }
+    }),
+    menuItem({
+      icon: 'i-bolt',
+      label: 'Connect when Ghost opens',
+      sub: 'If it’s ready and not in use',
+      checked: settings.startWith === c.id,
+      onClick: () => {
+        saveSettings({ startWith: settings.startWith === c.id ? '' : c.id });
+        renderHome();
+        if (settings.startWith) toast(`Next time, Ghost goes straight to ${name}`, { type: 'ok', id: 'start-with' });
+      }
     }),
     menuItem({
       icon: 'i-copy',
@@ -2070,6 +2087,7 @@ async function removeComputer(c) {
   computers = computers.filter((x) => x.id !== c.id);
   store.remove(thumbKey(c.id));
   statuses.delete(c.id);
+  if (settings.startWith === c.id) saveSettings({ startWith: '' });
   saveComputers();
   renderHome();
   toast(`${displayName(c)} removed`, { type: 'ok' });
@@ -2375,6 +2393,15 @@ function initHome() {
   // Keep "used 5 min ago" fresh.
   setInterval(() => { if (!$('home').hidden && !document.hidden) paintStatuses(); }, 60000);
   installHint();
+}
+
+// "Connect when Ghost opens". Never takes a computer over from another device, and never
+// interrupts someone who already started doing something else.
+async function connectAtStart() {
+  const c = findComputer(settings.startWith);
+  if (!c || IS_LOCAL) return;
+  const r = await probe(c.addr);
+  if (r.state === 'online' && !session && !$('home').hidden && !overlayOpen() && !menuState) startConnect(c);
 }
 
 // The PC that served this page belongs in the list.
@@ -2940,7 +2967,7 @@ class Session {
         recv: inbound.packetsReceived || 0, decoded: inbound.framesDecoded
       };
     }
-    view.onStats();
+    view.onStats(true);
   }
 
   // ----- input to the PC -----
@@ -3504,6 +3531,8 @@ const keepAwake = (() => {
     if (video) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) request(); });
+  // Connected without a tap (Connect when Ghost opens)? Then the first tap starts it.
+  document.addEventListener('pointerup', () => { if (wanted && video && video.paused) request(); });
   return {
     // Phones need a tap before a video may play: get it ready during one.
     prime() {
@@ -3854,12 +3883,13 @@ const view = {
   filesMenu(anchor) {
     const s = this.s;
     const canPull = !!(s.hostInfo && s.hostInfo.pull);
-    if (!canPull) { $('filePick').click(); this.toolbar.arm(2500); return; }
     openMenu(anchor, [
       menuTitle('Files'),
       menuItem({ icon: 'i-upload', label: say`Send files to the PC`, sub: 'They land in Downloads › Ghost', onClick: () => $('filePick').click() }),
-      menuItem({ icon: 'i-download', label: say`Get files from the PC`, sub: say`Pick them in a window on the PC`, onClick: () => s.files.requestFromPc() }),
-      s.hostInfo.picture ? menuItem({ icon: 'i-image', label: 'Paste a picture', sub: say`Goes straight into the app that’s open on the PC`, onClick: () => $('picturePick').click() }) : null
+      canPull ? menuItem({ icon: 'i-download', label: say`Get files from the PC`, sub: say`Pick them in a window on the PC`, onClick: () => s.files.requestFromPc() }) : null,
+      menuSep(),
+      s.hostInfo && s.hostInfo.picture ? menuItem({ icon: 'i-image', label: 'Paste a picture', sub: say`Goes straight into the app that’s open on the PC`, onClick: () => $('picturePick').click() }) : null,
+      menuItem({ icon: 'i-camera', label: 'Save a picture of the screen', sub: 'Exactly what you see now, on this device', onClick: () => this.saveScreenshot() })
     ], { onClose: () => this.menuClosed() });
   },
 
@@ -3952,7 +3982,6 @@ const view = {
   // ---------- menus ----------
   statusMenu(anchor) {
     const s = this.s;
-    const st = s.localStats || {};
     const live = h('div');
     this.paintStatus = () => live.replaceChildren(...this.statusFigures());
     this.paintStatus();
@@ -4255,7 +4284,8 @@ const view = {
     if (preset && preset !== settings.quality && QUALITY_INFO.some((q) => q.value === preset)) saveSettings({ quality: preset });
   },
 
-  onStats() {
+  // fresh: this device just measured the delay itself (the computer's own figures come in between).
+  onStats(fresh) {
     const s = this.s;
     if (!s) return;
     const st = s.localStats || {};
@@ -4264,7 +4294,7 @@ const view = {
     const loss = st.loss || 0;
     const good = rtt == null ? null : rtt < 60 && loss < 0.02 ? 'online' : rtt < 150 && loss < 0.08 ? 'busy' : 'error';
     $('tbDot').className = `dot ${s.live ? good || 'online' : 'checking'}`;
-    if (rtt != null) { this.delays.push(rtt); if (this.delays.length > 60) this.delays.shift(); }
+    if (fresh && rtt != null) { this.delays.push(rtt); if (this.delays.length > 60) this.delays.shift(); }
     if (this.paintStatus) this.paintStatus();
     if (this.hudOn) this.paintHud();
   },
@@ -4341,8 +4371,8 @@ const view = {
             : `Reconnecting to ${displayName(s.c)}…`,
       text: paused
         ? say`Waiting for it to resume. On the PC: ghost icon ${remote.trayPlace} › Resume sharing.`
-        : away === 'sleep' ? say`A sleeping PC can’t be reached. Ghost keeps trying and reconnects by itself when the PC wakes: press a key on it, or use Wake in the menu of another PC on the same network. To stop it sleeping, turn on “Keep this PC awake” in Ghost on the PC.`
-          : away === 'shutdown' ? 'If it’s restarting, Ghost comes back once someone has signed in to ${remote.system}. This reconnects by itself.'
+        : away === 'sleep' ? say`A sleeping PC can’t be reached. Ghost keeps trying and reconnects by itself when the PC wakes: press a key on it, or use Wake in the menu of another computer on the same network. To stop it sleeping, turn on “Keep this PC awake” in Ghost on the PC.`
+          : away === 'shutdown' ? say`If it’s restarting, Ghost comes back once someone has signed in to ${remote.system}. This reconnects by itself.`
             : long ? say`Still trying. Check that the PC is on and, if you’re away from home, that Tailscale is on.` : 'The connection dropped for a moment.',
       actions: [
         { label: 'Disconnect', onClick: () => s.end('user') },
@@ -4408,6 +4438,28 @@ const view = {
       if (lit < 8) return;
       store.setRaw(thumbKey(s.c.id), c.toDataURL('image/jpeg', 0.72));
     } catch { /* storage full or picture unavailable */ }
+  },
+
+  // The picture on screen now, in full size, as a file on this device.
+  async saveScreenshot() {
+    const s = this.s;
+    const v = $('screen');
+    if (!s || !s.live || !v.videoWidth) return;
+    const c = h('canvas', { width: v.videoWidth, height: v.videoHeight });
+    c.getContext('2d').drawImage(v, 0, 0);
+    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+    if (!blob) { toast('The picture couldn’t be saved.', { type: 'error', id: 'shot' }); return; }
+    const two = (n) => String(n).padStart(2, '0');
+    const d = new Date();
+    const when = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}`;
+    const name = `${displayName(s.c).replace(/[\\/:*?"<>|]/g, '-')} ${when}.png`;
+    // Phones: the share sheet can put it straight in Photos. Browsers offer it on secure links only.
+    const file = new File([blob], name, { type: 'image/png' });
+    if (IS_TOUCH_DEVICE && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === 'AbortError') return; }
+    }
+    saveBlob(blob, name);
+    toast(IS_TOUCH_DEVICE ? 'Picture ready: your browser asks where to save it' : 'Saved in this device’s Downloads', { type: 'ok', icon: 'i-camera', id: 'shot' });
   },
 
   init() {
@@ -5597,6 +5649,7 @@ function truncate(s, n) {
   connectScreen.init();
   addServingComputer();
   showHome();
+  connectAtStart();
   // Nothing on screen may be dragged or selected by accident.
   document.addEventListener('dragstart', (e) => { if (e.target && e.target.tagName === 'IMG') e.preventDefault(); });
   // iPhones zoom the page on double-tap and pinch outside the picture: keep the app still.

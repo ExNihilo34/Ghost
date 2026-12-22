@@ -362,7 +362,7 @@
       this.pullCancelled = false;
       try {
         const picked = await host.pull({ op: 'pick' });
-        if (!picked || !picked.ok) { this.sendFileMsg({ type: 'pull-none', error: (picked && picked.error) || 'The PC couldn’t open its file window.' }); return; }
+        if (!picked || !picked.ok) { this.sendFileMsg({ type: 'pull-none', error: (picked && picked.error) || 'That computer couldn’t open its file window.' }); return; }
         if (!picked.files.length) { this.sendFileMsg({ type: 'pull-none' }); return; }
         const ch = this.files;
         for (const f of picked.files) {
@@ -551,16 +551,7 @@
         break;
       case 'viewer-ready':
         endPeer('a new viewer connected');
-        peer = new PeerSession(msg);
-        try {
-          await peer.start();
-        } catch (err) {
-          log(`Could not start streaming: ${err && err.message}`);
-          endPeer('screen capture failed');
-          send({ type: 'kick-viewer', message: cfg.platform === 'darwin'
-            ? 'The Mac didn’t allow Ghost to record its screen. On the Mac, open System Settings, then Privacy & Security, then Screen & System Audio Recording, switch Ghost on, and restart Ghost.'
-            : 'That computer couldn’t capture its screen. Restart Ghost there and try again.' });
-        }
+        await startPeer(new PeerSession(msg));
         break;
       case 'viewer-left':
         if (peer && peer.sessionId === msg.sessionId) endPeer('viewer left');
@@ -572,6 +563,20 @@
         if (peer && peer.sessionId === msg.sessionId && msg.candidate) await peer.addIce(msg.candidate);
         break;
       default:
+    }
+  }
+
+  async function startPeer(next) {
+    peer = next;
+    try {
+      await next.start();
+    } catch (err) {
+      if (peer !== next) return;       // another device took over meanwhile: leave that one alone
+      log(`Could not start streaming: ${err && err.message}`);
+      endPeer('screen capture failed');
+      send({ type: 'kick-viewer', message: cfg.platform === 'darwin'
+        ? 'The Mac didn’t allow Ghost to record its screen. On the Mac, open System Settings, then Privacy & Security, then Screen & System Audio Recording, switch Ghost on, and restart Ghost.'
+        : 'That computer couldn’t capture its screen. Restart Ghost there and try again.' });
     }
   }
 

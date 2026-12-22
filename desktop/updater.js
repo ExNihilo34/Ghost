@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const { pipeline } = require('stream/promises');
 
 const REPO = 'ExNihilo34/Ghost';
 // GHOST_UPDATE_TEST=1 with GHOST_UPDATE_API lets a test point Ghost at a pretend GitHub.
@@ -107,23 +108,21 @@ function createUpdater(o) {
     if (!res.ok || !res.body) throw new Error(`Download failed (${res.status}).`);
     const total = Number(res.headers.get('content-length')) || asset.size || 0;
     const tmp = `${target}.part`;
-    const out = fs.createWriteStream(tmp);
     const hash = crypto.createHash('sha256');
     let got = 0;
     let lastPush = 0;
-    try {
+    async function* measured() {
       for await (const chunk of res.body) {
         const buf = Buffer.from(chunk);
         hash.update(buf);
         got += buf.length;
-        if (!out.write(buf)) await new Promise((r) => out.once('drain', r));
         if (total && Date.now() - lastPush > 500) { lastPush = Date.now(); set({ progress: got / total }); }
+        yield buf;
       }
-      await new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve())));
-    } catch (err) {
-      out.destroy();
+    }
+    try { await pipeline(measured, fs.createWriteStream(tmp)); } catch (err) {
       fs.rmSync(tmp, { force: true });
-      throw err;
+      throw err.code === 'ENOSPC' ? new Error('The disk is full, so the update couldn’t be downloaded.') : err;
     }
     const sha = hash.digest('hex');
     const want = /^sha256:([0-9a-f]{64})$/i.exec(String(asset.digest || ''));
@@ -206,7 +205,7 @@ function createUpdater(o) {
     set({ phase: 'installing' });
     try { o.beforeInstall && o.beforeInstall(); } catch { /* ignore */ }
     // /S = quiet install. The installer closes Ghost, swaps the files and starts the new Ghost.
-    const child = spawn(file, ['/S', '--update'], { detached: true, stdio: 'ignore', windowsHide: true });
+    const child = spawn(file, ['/S', '--update'], { cwd: path.dirname(file), detached: true, stdio: 'ignore', windowsHide: true });
     child.on('error', (err) => {
       o.log(`Update: installer didn't start: ${err.message}`);
       set({ phase: 'ready', error: `The installer didn't start (${err.message}). Try Update now again, or restart the PC.` });

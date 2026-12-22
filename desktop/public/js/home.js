@@ -124,7 +124,8 @@ function computerTile(c, index) {
   thumb,
   h('div', { class: 'c-meta' },
     h('div', { class: 'c-text' },
-      h('div', { class: 'c-name' }, c.favorite ? icon('i-star-fill', 'fav') : null, h('span', { class: 'c-name-text' }, displayName(c))),
+      h('div', { class: 'c-name' }, c.favorite ? icon('i-star-fill', 'fav') : null, h('span', { class: 'c-name-text' }, displayName(c)),
+        settings.startWith === c.id ? h('span', { class: 'start-with', title: 'Connects when Ghost opens' }, icon('i-bolt')) : null),
       h('div', { class: 'c-sub mono' }, subline(c))),
     h('span', { class: 'c-state pill' }, h('span', { class: `dot ${STATE_DOT[st]}` }), h('span', { class: 'st-text' }, STATE_TEXT[st])),
     more));
@@ -176,6 +177,17 @@ function computerMenu(c, anchor) {
       icon: c.favorite ? 'i-star-fill' : 'i-star',
       label: c.favorite ? 'Remove from favorites' : 'Add to favorites',
       onClick: () => { c.favorite = !c.favorite; saveComputers(); renderHome(); }
+    }),
+    menuItem({
+      icon: 'i-bolt',
+      label: 'Connect when Ghost opens',
+      sub: 'If it’s ready and not in use',
+      checked: settings.startWith === c.id,
+      onClick: () => {
+        saveSettings({ startWith: settings.startWith === c.id ? '' : c.id });
+        renderHome();
+        if (settings.startWith) toast(`Next time, Ghost goes straight to ${name}`, { type: 'ok', id: 'start-with' });
+      }
     }),
     menuItem({
       icon: 'i-copy',
@@ -232,6 +244,7 @@ async function removeComputer(c) {
   computers = computers.filter((x) => x.id !== c.id);
   store.remove(thumbKey(c.id));
   statuses.delete(c.id);
+  if (settings.startWith === c.id) saveSettings({ startWith: '' });
   saveComputers();
   renderHome();
   toast(`${displayName(c)} removed`, { type: 'ok' });
@@ -537,6 +550,15 @@ function initHome() {
   // Keep "used 5 min ago" fresh.
   setInterval(() => { if (!$('home').hidden && !document.hidden) paintStatuses(); }, 60000);
   installHint();
+}
+
+// "Connect when Ghost opens". Never takes a computer over from another device, and never
+// interrupts someone who already started doing something else.
+async function connectAtStart() {
+  const c = findComputer(settings.startWith);
+  if (!c || IS_LOCAL) return;
+  const r = await probe(c.addr);
+  if (r.state === 'online' && !session && !$('home').hidden && !overlayOpen() && !menuState) startConnect(c);
 }
 
 // The PC that served this page belongs in the list.

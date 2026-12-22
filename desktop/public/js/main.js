@@ -8,6 +8,7 @@
   connectScreen.init();
   addServingComputer();
   showHome();
+  connectAtStart();
   // Nothing on screen may be dragged or selected by accident.
   document.addEventListener('dragstart', (e) => { if (e.target && e.target.tagName === 'IMG') e.preventDefault(); });
   // iPhones zoom the page on double-tap and pinch outside the picture: keep the app still.

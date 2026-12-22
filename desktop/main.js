@@ -36,7 +36,8 @@ const wol = require('./wake');
 
 const APP_ID = 'com.ghost.desktop';
 const PORT = Number(process.env.GHOST_PORT) || 3000;
-const START_HIDDEN = process.argv.includes('--hidden');
+// Started by the computer itself at sign-in: stay in the tray (or menu bar) without opening the window.
+const START_HIDDEN = process.argv.includes('--hidden') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin);
 const VERSION = app.getVersion();
 const IS_WIN = process.platform === 'win32';
 const IS_MAC = process.platform === 'darwin';

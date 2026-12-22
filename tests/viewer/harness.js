@@ -98,4 +98,4 @@ async function touchSequence(page, frames, gapMs = 16) {
   await cdp.detach();
 }
 
-module.exports = { openViewer, touchSequence };
+module.exports = { openViewer, touchSequence, serve };

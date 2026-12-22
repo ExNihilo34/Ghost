@@ -63,7 +63,8 @@ const DEFAULT_SETTINGS = {
   keepAwake: true,
   typeMode: 'keys',        // keys | text: how the on-screen keyboard types
   codec: 'auto',           // auto | h264 | vp9 | av1 | vp8
-  deviceName: ''
+  deviceName: '',
+  startWith: ''            // the computer to connect to when Ghost opens (its id)
 };
 
 const settings = (() => {

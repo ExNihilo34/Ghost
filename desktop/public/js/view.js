@@ -321,12 +321,13 @@ const view = {
   filesMenu(anchor) {
     const s = this.s;
     const canPull = !!(s.hostInfo && s.hostInfo.pull);
-    if (!canPull) { $('filePick').click(); this.toolbar.arm(2500); return; }
     openMenu(anchor, [
       menuTitle('Files'),
       menuItem({ icon: 'i-upload', label: say`Send files to the PC`, sub: 'They land in Downloads › Ghost', onClick: () => $('filePick').click() }),
-      menuItem({ icon: 'i-download', label: say`Get files from the PC`, sub: say`Pick them in a window on the PC`, onClick: () => s.files.requestFromPc() }),
-      s.hostInfo.picture ? menuItem({ icon: 'i-image', label: 'Paste a picture', sub: say`Goes straight into the app that’s open on the PC`, onClick: () => $('picturePick').click() }) : null
+      canPull ? menuItem({ icon: 'i-download', label: say`Get files from the PC`, sub: say`Pick them in a window on the PC`, onClick: () => s.files.requestFromPc() }) : null,
+      menuSep(),
+      s.hostInfo && s.hostInfo.picture ? menuItem({ icon: 'i-image', label: 'Paste a picture', sub: say`Goes straight into the app that’s open on the PC`, onClick: () => $('picturePick').click() }) : null,
+      menuItem({ icon: 'i-camera', label: 'Save a picture of the screen', sub: 'Exactly what you see now, on this device', onClick: () => this.saveScreenshot() })
     ], { onClose: () => this.menuClosed() });
   },
 
@@ -419,7 +420,6 @@ const view = {
   // ---------- menus ----------
   statusMenu(anchor) {
     const s = this.s;
-    const st = s.localStats || {};
     const live = h('div');
     this.paintStatus = () => live.replaceChildren(...this.statusFigures());
     this.paintStatus();
@@ -722,7 +722,8 @@ const view = {
     if (preset && preset !== settings.quality && QUALITY_INFO.some((q) => q.value === preset)) saveSettings({ quality: preset });
   },
 
-  onStats() {
+  // fresh: this device just measured the delay itself (the computer's own figures come in between).
+  onStats(fresh) {
     const s = this.s;
     if (!s) return;
     const st = s.localStats || {};
@@ -731,7 +732,7 @@ const view = {
     const loss = st.loss || 0;
     const good = rtt == null ? null : rtt < 60 && loss < 0.02 ? 'online' : rtt < 150 && loss < 0.08 ? 'busy' : 'error';
     $('tbDot').className = `dot ${s.live ? good || 'online' : 'checking'}`;
-    if (rtt != null) { this.delays.push(rtt); if (this.delays.length > 60) this.delays.shift(); }
+    if (fresh && rtt != null) { this.delays.push(rtt); if (this.delays.length > 60) this.delays.shift(); }
     if (this.paintStatus) this.paintStatus();
     if (this.hudOn) this.paintHud();
   },
@@ -808,8 +809,8 @@ const view = {
             : `Reconnecting to ${displayName(s.c)}…`,
       text: paused
         ? say`Waiting for it to resume. On the PC: ghost icon ${remote.trayPlace} › Resume sharing.`
-        : away === 'sleep' ? say`A sleeping PC can’t be reached. Ghost keeps trying and reconnects by itself when the PC wakes: press a key on it, or use Wake in the menu of another PC on the same network. To stop it sleeping, turn on “Keep this PC awake” in Ghost on the PC.`
-          : away === 'shutdown' ? 'If it’s restarting, Ghost comes back once someone has signed in to ${remote.system}. This reconnects by itself.'
+        : away === 'sleep' ? say`A sleeping PC can’t be reached. Ghost keeps trying and reconnects by itself when the PC wakes: press a key on it, or use Wake in the menu of another computer on the same network. To stop it sleeping, turn on “Keep this PC awake” in Ghost on the PC.`
+          : away === 'shutdown' ? say`If it’s restarting, Ghost comes back once someone has signed in to ${remote.system}. This reconnects by itself.`
             : long ? say`Still trying. Check that the PC is on and, if you’re away from home, that Tailscale is on.` : 'The connection dropped for a moment.',
       actions: [
         { label: 'Disconnect', onClick: () => s.end('user') },
@@ -875,6 +876,28 @@ const view = {
       if (lit < 8) return;
       store.setRaw(thumbKey(s.c.id), c.toDataURL('image/jpeg', 0.72));
     } catch { /* storage full or picture unavailable */ }
+  },
+
+  // The picture on screen now, in full size, as a file on this device.
+  async saveScreenshot() {
+    const s = this.s;
+    const v = $('screen');
+    if (!s || !s.live || !v.videoWidth) return;
+    const c = h('canvas', { width: v.videoWidth, height: v.videoHeight });
+    c.getContext('2d').drawImage(v, 0, 0);
+    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+    if (!blob) { toast('The picture couldn’t be saved.', { type: 'error', id: 'shot' }); return; }
+    const two = (n) => String(n).padStart(2, '0');
+    const d = new Date();
+    const when = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}`;
+    const name = `${displayName(s.c).replace(/[\\/:*?"<>|]/g, '-')} ${when}.png`;
+    // Phones: the share sheet can put it straight in Photos. Browsers offer it on secure links only.
+    const file = new File([blob], name, { type: 'image/png' });
+    if (IS_TOUCH_DEVICE && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === 'AbortError') return; }
+    }
+    saveBlob(blob, name);
+    toast(IS_TOUCH_DEVICE ? 'Picture ready: your browser asks where to save it' : 'Saved in this device’s Downloads', { type: 'ok', icon: 'i-camera', id: 'shot' });
   },
 
   init() {

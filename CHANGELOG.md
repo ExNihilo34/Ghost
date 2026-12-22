@@ -10,10 +10,14 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - **Mac keys and shortcuts.** Paste is ⌘V, the key row on the iPhone shows ⌘ ⌥ ⌃ ⇧, and the shortcuts menu has Spotlight, Mission Control, Force quit and more. The ⌘ key itself never worked on a Mac before; it does now.
 - **Your own shortcuts work everywhere:** ⌘C from a Mac on a PC, Ctrl+C from a PC on a Mac, and the same for moving by word or line.
 - Two slow clicks on one spot no longer count as a double-click.
+- Ghost now finds Tailscale on a Mac properly. Before, asking it could open Tailscale's own window instead.
+- After a restart of the Mac, Ghost starts quietly in the menu bar.
 
 ### New
 - **Paste a picture.** Copy a picture or take a screenshot, then press ⌘V or Ctrl+V to paste it on the other computer. On the iPhone: files button › **Paste a picture**. Copied files can be sent the same way.
 - **Fit every time I connect** (Windows): the PC's screen can take your device's shape by itself each time, and goes back when you leave.
+- **Connect when Ghost opens.** In a computer's ⋯ menu: Ghost goes straight to it when you open the app, if it's ready and nobody else is using it.
+- **Save a picture of the screen,** in full size, from the files button. On an iPhone with the secure link it opens the share sheet, so it can go straight into Photos.
 - **Last connected:** Ghost's window lists the last five devices that connected, when, and for how long.
 - **A live delay graph** in the status menu, and all figures there now update while it's open.
 - **Lock the PC or Mac** now asks first, because Ghost can't unlock it again.
@@ -28,6 +32,8 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - Displays were numbered one too high.
 - On a phone, the list view and the "Couldn't connect" screen didn't fit.
 - If the picture stopped because the screen capture ended, Ghost now starts it again by itself.
+- When a second device took over at just the wrong moment, both could lose the connection.
+- An update that ran into a full disk could stop Ghost from looking for updates until its next start.
 - A big file sent to a slow disk no longer fills up the memory, and a full disk is reported at once.
 
 ### Safer
@@ -35,7 +41,7 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - **A current Electron** (45, was 32), with years of security fixes in the parts that handle the picture.
 - Updates are only installed when GitHub publishes a fingerprint for the file and it matches.
 - Settings keep a spare copy, so a power cut can't make Ghost forget your PIN.
-- The Windows installer keeps trying for 15 seconds if Windows is still holding on to the old files, so the safety net for updates always gets its chance.
+- **The safety net for updates now really works on Windows.** The installer couldn't set the old version aside when Ghost itself had started it (Windows doesn't move a folder that is in use), so a bad update might not have been undone. It now steps out of that folder first, and keeps trying for 15 seconds.
 
 ### Under the hood
 - About 170 fewer building blocks inside, and a smaller program. The web server, input and file code were rewritten as small parts with one job each.

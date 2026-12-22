@@ -27,9 +27,10 @@ function Wait-For([scriptblock]$test, [int]$seconds, [string]$what) {
 function Ghost-Version {
   try { return (Invoke-RestMethod -Uri 'http://127.0.0.1:3000/api/info' -TimeoutSec 3).version } catch { return $null }
 }
-function Run-Setup([string]$exe) {
+# $from: the folder the installer is started in. Ghost starts it from Ghost's own folder.
+function Run-Setup([string]$exe, [string]$from = $root) {
   # Wait for the installer only. (Start-Process -Wait would also wait for the Ghost it starts, forever.)
-  $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru
+  $p = Start-Process -FilePath $exe -ArgumentList '/S' -WorkingDirectory $from -PassThru
   $null = $p.Handle
   if (-not $p.WaitForExit(300000)) {
     $p | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -49,10 +50,13 @@ if (-not (Test-Path "$inst\Uninstall Ghost.exe")) { Fail 'The uninstaller is mis
 Write-Host "Ghost $version is running."
 
 Step "2. Quiet update over a running Ghost (what self-update does)"
-$code = Run-Setup $setup
+# A mark in the installed folder: it is gone afterwards only if the old version was really set aside.
+Set-Content "$inst\old-version.txt" 'old'
+$code = Run-Setup $setup $inst
 if ($code -ne 0) { Fail "The update ended with code $code (expected 0)" }
 if (-not (Test-Path $started)) { Fail 'After the update, Ghost had not said it started' }
 if (Test-Path "$inst.previous") { Fail 'The set-aside copy was not cleaned up after a good update' }
+if (Test-Path "$inst\old-version.txt") { Fail 'The old version was not set aside, so a bad update could not have been undone' }
 Wait-For { (Ghost-Version) -eq $version } 30 'Ghost did not come back after the update'
 Write-Host "Ghost restarted by itself after the update."
 
@@ -68,7 +72,7 @@ if (-not $makensis) { Fail 'makensis was not found' }
 $brokenSetup = "$broken-setup.exe"
 & $makensis -V2 "-DVERSION=9.9.9" "-DAPPDIR=$broken" "-DOUTFILE=$brokenSetup" "-DSTART_WAIT_ROUNDS=10" "$root\desktop\installer\ghost.nsi"
 if ($LASTEXITCODE -ne 0) { Fail 'Could not build the broken test installer' }
-$code = Run-Setup $brokenSetup
+$code = Run-Setup $brokenSetup $inst
 if ($code -ne 3) { Fail "The broken update ended with code $code (expected 3 = rolled back)" }
 if (-not (Test-Path $failed) -or (Get-Content $failed -Raw).Trim() -ne '9.9.9') { Fail 'update-failed.txt does not name the broken version' }
 if (-not (Test-Path "$inst\resources\app.asar")) { Fail 'The working Ghost was not put back' }

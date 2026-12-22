@@ -139,6 +139,9 @@ Section "Ghost" SecMain
   ; Safety net, part 1. A quiet install (/S) is Ghost updating itself, often with nobody at
   ; the PC. Set the working version aside first, so it can be put back if the new one won't start.
   StrCpy $R0 "0"
+  ; Windows refuses to move a folder that a program is "in". Ghost, and so the installer it
+  ; starts, is usually in its own folder: step out of it first.
+  SetOutPath "$TEMP"
   RMDir /r "${PREVIOUS_DIR}"
   ${If} ${Silent}
   ${AndIf} ${FileExists} "$INSTDIR\${EXE}"
@@ -202,6 +205,10 @@ Section "Ghost" SecMain
       SetOutPath "$TEMP"
       RMDir /r "$INSTDIR"
       !insertmacro MoveFolder "${PREVIOUS_DIR}" "$INSTDIR"
+      ${If} $R9 == "0"
+        ; Something still holds the folder: copy the working version back instead.
+        CopyFiles /SILENT "${PREVIOUS_DIR}\*.*" "$INSTDIR"
+      ${EndIf}
       FileOpen $R3 "${FAILED_FILE}" w
       FileWrite $R3 "${VERSION}"
       FileClose $R3
