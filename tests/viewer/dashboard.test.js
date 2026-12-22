@@ -10,7 +10,7 @@ const { guide } = require('../../desktop/macaccess');
 const PAGE = pathToFileURL(path.join(__dirname, '..', '..', 'desktop', 'dashboard', 'index.html')).href;
 const HOUR = 3600000;
 const state = (over = {}) => ({
-  version: '9.9.9', name: 'Study', platform: 'win32', hasPin: true, serverError: null, wantSharing: true, sharing: true,
+  version: '9.9.9', name: 'Study', platform: 'win32', canShareSound: true, hasPin: true, serverError: null, wantSharing: true, sharing: true,
   prefs: { autoShare: true, startAtLogin: true, keepAwake: true, shareSound: true, clipboardSync: true, notifyOnConnect: true, autoUpdate: true },
   update: { phase: 'up-to-date', checkedAt: Date.now() }, access: { control: true, screen: true }, recent: [], session: null,
   addresses: [{ kind: 'lan', url: 'http://192.168.1.5:3000' }], tailscale: { installed: false }, ...over

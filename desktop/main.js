@@ -25,7 +25,7 @@ const { createTray } = require('./tray');
 const { createScreens } = require('./screens');
 const { createClipboard } = require('./clipboard');
 const { createTransfers } = require('./transfers');
-const { createMacAccess } = require('./macaccess');
+const { createMacAccess, canShareSound } = require('./macaccess');
 const { createUpdater } = require('./updater');
 const { createHealth } = require('./health');
 const { createDisplayModes } = require('./displaymode');
@@ -39,6 +39,8 @@ const PORT = Number(process.env.GHOST_PORT) || 3000;
 const VERSION = app.getVersion();
 const IS_WIN = process.platform === 'win32';
 const IS_MAC = process.platform === 'darwin';
+// Electron can hear this computer's own sound on Windows, and on macOS 14.2 or newer.
+const HAS_SOUND = IS_WIN || (IS_MAC && canShareSound(process.getSystemVersion()));
 const THIS = IS_MAC ? 'this Mac' : 'this PC';
 // Lets the automatic tests stand in for GitHub and the file window. Never set on a normal computer.
 const TESTING = process.env.GHOST_UPDATE_TEST === '1';
@@ -116,6 +118,7 @@ function snapshot() {
   return {
     version: VERSION,
     platform: process.platform,
+    canShareSound: HAS_SOUND,
     port: PORT,
     name: s.machineName,
     hasPin: store.hasPin(),
@@ -167,7 +170,7 @@ function engineConfig() {
     token: hostToken,
     port: PORT,
     sharing: wantSharing,
-    shareSound: IS_WIN && s.shareSound,
+    shareSound: HAS_SOUND && s.shareSound,
     clipboardSync: s.clipboardSync,
     version: VERSION,
     name: s.machineName,
@@ -469,8 +472,7 @@ function setUpPermissions() {
     try {
       const video = await screens.source();
       if (!video) return callback({});
-      // Electron can capture this computer's own sound on Windows only.
-      const audio = IS_WIN && request.audioRequested && store.settings.shareSound ? { audio: 'loopback' } : {};
+      const audio = HAS_SOUND && request.audioRequested && store.settings.shareSound ? { audio: 'loopback' } : {};
       return callback({ video, ...audio });
     } catch (err) {
       log(`Screen capture failed: ${err.message}`);

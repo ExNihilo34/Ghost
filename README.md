@@ -118,7 +118,7 @@ Ghost on your PC runs a small web server (port 3000) and shares the screen. Your
 - **Fast picture**: H.264 when available, frames shown the moment they arrive, and Auto, Sharp, Smooth or Data saver quality
 - **Touch like Jump Desktop**: tap, double-tap, tap-and-drag, hold or two-finger tap to right-click, two-finger scroll with momentum, pinch to zoom, three-finger tap for the keyboard, and a Touch or Trackpad mode
 - **Keyboard**: physical keys are sent as keys (shortcuts work), your own device's shortcuts work on either system (⌘C on a PC, Ctrl+C on a Mac), and on the iPhone a row of extra keys (Esc, Tab, Ctrl, Alt, Shift, Win or ⌘ ⌥ ⌃ ⇧, arrows, F-keys) with sticky and locked modifiers
-- **Clipboard** both ways, **files** both ways (they land in Downloads › Ghost), **paste a picture** from your device, the PC's **sound** (Windows), and **multiple monitors**
+- **Clipboard** both ways, **files** both ways (they land in Downloads › Ghost), **paste a picture** from your device, the computer's **sound** (Windows, and Macs with macOS 14.2 or newer), and **multiple monitors**
 - **Stays connected**: reconnects by itself after Wi-Fi blips, sleep, or a paused share; heartbeats on both sides; the PC lets go of held keys and buttons if a device goes quiet
 - **Safety**: a PIN of 6+ characters stored hashed, a 15-minute lockout after 5 wrong tries (per device and overall), one device at a time, only the PC itself can turn sharing on, a notification on the PC when a device connects, and a list of the last devices that did
 
@@ -172,7 +172,7 @@ Once a week, Dependabot (`.github/dependabot.yml`) checks the parts the desktop 
 ## Known limitations
 - **The Windows sign-in and lock screen, Ctrl+Alt+Del, and admin prompts** ("Do you want to allow this app to make changes?") can't be seen or controlled, and windows that run as administrator, such as Task Manager, don't respond to clicks or typing. Windows keeps these away from normal apps.
 - Ghost can't **wake** the PC you're connecting to from outside your home. Another computer at home that runs Ghost can wake it (status menu › **Wake …**), and Ghost keeps the PC awake while sharing is on.
-- **Mac and Linux** as the controlled computer: no sound, and no screen-size changes.
+- **Mac and Linux** as the controlled computer: no screen-size changes. Linux: no sound either.
 - **One device at a time:** a second device takes over, and the first is told.
 
 ## Security

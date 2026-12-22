@@ -14,6 +14,7 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - After a restart of the Mac, Ghost starts quietly in the menu bar.
 
 ### New
+- **Hear your Mac** (macOS 14.2 or newer). Switch on **Share this Mac's sound** in Ghost's window on the Mac; macOS asks for permission the first time. Until now only Windows PCs could share their sound.
 - **Paste a picture.** Copy a picture or take a screenshot, then press ⌘V or Ctrl+V to paste it on the other computer. On the iPhone: files button › **Paste a picture**. Copied files can be sent the same way.
 - **Fit every time I connect** (Windows): the PC's screen can take your device's shape by itself each time, and goes back when you leave.
 - **Connect when Ghost opens.** In a computer's ⋯ menu: Ghost goes straight to it when you open the app, if it's ready and nobody else is using it.
@@ -31,6 +32,7 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - ⌘+click and ⌥+click from a Mac didn't reach the PC as Ctrl+click and Alt+click.
 - Full screen and the clipboard didn't work in Ghost's own viewer window.
 - Displays were numbered one too high.
+- The "Reconnecting" message had a stray word ("null") in it.
 - On a phone held sideways, the computers' names were below the edge of the screen. The tiles are smaller there now.
 - On a phone, the list view and the "Couldn't connect" screen didn't fit.
 - Screen readers now get a name for every button and menu.

@@ -27,6 +27,12 @@ function guide(osVersion) {
   };
 }
 
+/** macOS lets apps hear the Mac's own sound since version 14.2. */
+function canShareSound(osVersion) {
+  const [major = 0, minor = 0] = String(osVersion || '').split('.').map(Number);
+  return major > 14 || (major === 14 && minor >= 2);
+}
+
 /**
  * Watches the two permissions. On other systems everything is always allowed.
  * @param {object} o
@@ -65,4 +71,4 @@ function createMacAccess({ platform, osVersion, systemPreferences, onChange }) {
   };
 }
 
-module.exports = { createMacAccess, guide };
+module.exports = { createMacAccess, guide, canShareSound };

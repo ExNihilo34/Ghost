@@ -8,7 +8,7 @@ const path = require('node:path');
 const { createTransfers, safeFileName } = require('../transfers');
 const { createClipboard } = require('../clipboard');
 const { createStore } = require('../settings');
-const { createMacAccess, guide } = require('../macaccess');
+const { createMacAccess, guide, canShareSound } = require('../macaccess');
 const { createScreens } = require('../screens');
 const { localAddresses } = require('../addresses');
 
@@ -164,6 +164,7 @@ test('mac: names the right page for each macOS, and notices a permission being g
   assert.equal(guide('27.0').page, 'Device Control and Data Access');
   assert.equal(guide('27.3').page, 'System & App Protection Override');
   assert.equal(guide('28.0').page, 'System & App Protection Override');
+  assert.deepEqual(['13.6', '14.1', '14.2', '15.0', '27.3', ''].map(canShareSound), [false, false, true, true, true, false]);
   let trusted = false;
   const seen = [];
   const prefs = { isTrustedAccessibilityClient: () => trusted, getMediaAccessStatus: () => 'granted' };

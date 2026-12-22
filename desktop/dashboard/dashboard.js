@@ -339,7 +339,7 @@
     { key: 'autoShare', title: 'Share when Ghost starts', sub: 'Otherwise, resume sharing by hand each time.' },
     { key: 'startAtLogin', title: 'Start Ghost when you sign in', sub: say`So this PC is reachable after a restart.`, only: ['win32', 'darwin'] },
     { key: 'keepAwake', title: say`Keep this PC awake`, sub: 'Stops it from going to sleep while sharing is on.' },
-    { key: 'shareSound', title: say`Share this PC’s sound`, sub: 'Play its sound on the connected device.', only: 'win32' },
+    { key: 'shareSound', title: say`Share this PC’s sound`, sub: api.platform === 'darwin' ? 'Play its sound on the connected device. macOS asks for permission the first time.' : 'Play its sound on the connected device.', when: (st) => st.canShareSound },
     { key: 'clipboardSync', title: 'Share clipboard', sub: 'Copy on one device, paste on the other.' },
     { key: 'notifyOnConnect', title: 'Tell me when a device connects', sub: say`Shows a notification on this PC.` },
     { key: 'autoUpdate', title: 'Update Ghost by itself', sub: 'Installs new versions while nobody is connected.', only: 'win32' }
@@ -412,7 +412,7 @@
     const key = JSON.stringify(st.prefs);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
-    fill(box, ...PREFS.filter((p) => !p.only || [].concat(p.only).includes(st.platform)).map((p) => {
+    fill(box, ...PREFS.filter((p) => (!p.only || [].concat(p.only).includes(st.platform)) && (!p.when || p.when(st))).map((p) => {
       const input = h('input', { type: 'checkbox', role: 'switch', 'aria-label': p.title });
       input.checked = !!st.prefs[p.key];
       input.addEventListener('change', async () => {

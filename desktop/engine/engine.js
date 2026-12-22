@@ -23,6 +23,7 @@
   // Messages a viewer may send that become mouse/keyboard input on this PC.
   const INPUT_TYPES = new Set(['mousemove', 'mousedown', 'mouseup', 'wheel', 'keydown', 'keyup', 'tap', 'combo', 'text', 'paste', 'clipboard', 'release-all', 'ping']);
 
+  const SOUND_WAIT_MS = 5000;         // how long the picture waits for the sound
   const GOT_EVERY = 1024 * 1024;      // how often a file's progress is confirmed
 
   let cfg = null;
@@ -178,10 +179,20 @@
     async capture(withAudio) {
       const ask = (audio) => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio });
       if (!withAudio) return ask(false);
-      try { return await ask(true); } catch (err) {
+      // Sound must never hold up the picture: macOS may be waiting for an answer to a question of its own.
+      const both = ask(true);
+      let timer;
+      const tooSlow = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('no answer')), SOUND_WAIT_MS); });
+      try {
+        const stream = await Promise.race([both, tooSlow]);
+        // Without permission macOS hands over sound that has already ended.
+        for (const t of stream.getAudioTracks()) if (t.readyState === 'ended') { stream.removeTrack(t); log('The system isn’t letting Ghost hear the sound'); }
+        return stream;
+      } catch (err) {
+        both.then((late) => late.getTracks().forEach((t) => t.stop()), () => {});
         log(`Sound capture failed (${err.message}); sharing the picture only`);
         return ask(false);
-      }
+      } finally { clearTimeout(timer); }
     }
 
     // The system can end a capture by itself (a graphics driver restart, a screen that was

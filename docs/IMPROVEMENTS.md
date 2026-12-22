@@ -9,7 +9,7 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
 - One-tap wake from the iPhone app (the Capacitor phone app could send the wake-up packet itself on home Wi-Fi; a web page can't).
 - Get a whole folder from the PC as one zip.
 - Check the PIN without ever sending it (a "SRP" exchange), so it stays secret even on plain home Wi-Fi.
-- The sound of a Mac or Linux computer.
+- The sound of a Linux computer. (A Mac's works since 2.0.0, but was only tried on GitHub's Macs, not on a real one.)
 - Rest while nothing on the screen moves. Tried for 2.0.0 (10 frames a second after 4 quiet seconds) and left out: a still
   screen really is sent 60 times a second, but both `setParameters` and `applyConstraints` make the encoder start over and
   send the whole picture again, which would slow down the first click after a pause. Needs a way around that, and a try on real Windows hardware.

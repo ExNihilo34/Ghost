@@ -157,7 +157,7 @@ If a new version ever fails to start after an update, Ghost puts the previous ve
 | A key or mouse button seems stuck | Right-click the ghost icon › **Release stuck keys and mouse**. On your device: tap the dot at the left of the toolbar › **Release stuck keys and mouse**. |
 | **In use** on your computer list | Another device is connected. Connect anyway to take over. |
 | The picture is blurry | Sliders › **Sharp**. On a slow connection, **Data saver**. |
-| No sound | Sliders › turn on **Sound from the PC**. On the PC, Ghost's **Share sound** setting must be on too. |
+| No sound | Sliders › turn on **Sound from the PC**. On the PC, Ghost's **Share this PC's sound** setting must be on too. On a Mac that setting starts off (it needs macOS 14.2 or newer): switch it on in Ghost's window, reconnect, and allow Ghost under System Settings › Privacy & Security › **Screen & System Audio Recording**. |
 | A window ignores clicks and typing | It's running as administrator (Task Manager is one). Windows keeps those away from normal apps: use it at the PC. |
 
 ---

@@ -31,7 +31,7 @@ async function start({ port = 3900 + Math.floor(Math.random() * 90), env = {} } 
   for (const d of ['userData', 'downloads']) fs.mkdirSync(path.join(dir, d));
   const store = createStore({ app: { getPath: (n) => path.join(dir, n) }, log: () => {} });
   await store.load();
-  store.save({ machineName: 'Test computer', startAtLogin: false, autoUpdate: false });
+  store.save({ machineName: 'Test computer', startAtLogin: false, autoUpdate: false, shareSound: true });
   await store.setPin(PIN);
 
   // ---------- Ghost itself ----------
