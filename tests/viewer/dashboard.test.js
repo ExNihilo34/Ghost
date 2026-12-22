@@ -31,6 +31,8 @@ async function open(st) {
   }, st);
   await page.goto(PAGE);
   await page.waitForFunction(() => document.getElementById('version').textContent);
+  // Keys pressed before a page has been drawn once are thrown away by the browser.
+  await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
   return page;
 }
 

@@ -29,6 +29,7 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - Pressing Enter didn't submit the PIN or the "Add a computer" form.
 - The first click right after connecting was sometimes lost.
 - Scrolling sideways went the wrong way.
+- The first movement of a very quick drag could get lost.
 - Accents, emoji and some signs came out wrong when typed from a phone. On Windows and Linux they now arrive exactly as typed, and your clipboard is put back afterwards.
 - ⌘+click and ⌥+click from a Mac didn't reach the PC as Ctrl+click and Alt+click.
 - Full screen and the clipboard didn't work in Ghost's own viewer window.
@@ -51,7 +52,7 @@ Ghost rebuilt from the ground up: the same app and settings, with new insides, p
 - **The safety net for updates now really works on Windows.** The installer couldn't set the old version aside when Ghost itself had started it (Windows doesn't move a folder that is in use), so a bad update might not have been undone. It now steps out of that folder first, and keeps trying for 15 seconds.
 
 ### Under the hood
-- About 170 fewer building blocks inside, and a smaller program. The web server, input and file code were rewritten as small parts with one job each.
+- About 200 fewer building blocks inside the app (9 instead of 206). The download is about 23 MB bigger all the same, because the new Electron is. The web server, input and file code were rewritten as small parts with one job each.
 - **The whole app is now tried from start to finish** on every build: a real Ghost shares a real screen, and a real viewer connects, clicks, types, copies, pastes and sends files.
 - Macs now need macOS 12 or newer.
 

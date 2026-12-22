@@ -224,6 +224,7 @@ jobs:
           node --test desktop/test/*.test.js
       - name: Check keys, touch gestures and pinch in a real browser
         working-directory: tests
+        timeout-minutes: 15
         run: |
           npm ci
           npx playwright install --with-deps chromium
