@@ -68,7 +68,8 @@ function createInput({ native, toScreenPoint, setClipboard, borrowClipboard, onC
     return { ...pointer, clicks: lastPress.clicks, held: held === undefined ? null : BUTTONS[held], modifiers: [...new Set([...heldKeys.values()].map(modifierOf).filter(Boolean))] };
   }
   function moveWith(evt) {
-    if (!isNumber(evt.x) || !isNumber(evt.y)) return;
+    // Without a position it happens where the pointer is now (someone may have moved the real mouse).
+    if (!isNumber(evt.x) || !isNumber(evt.y)) { if (native.position) pointer = native.position(); return; }
     moveTo(evt.x, evt.y);
   }
 

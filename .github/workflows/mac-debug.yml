@@ -66,7 +66,7 @@ jobs:
           X
           swiftc /tmp/tap.swift -o /tmp/tap && (/tmp/tap > /tmp/tap.log 2>&1 &)
           osascript /tmp/answer.scpt > /tmp/answer.log 2>&1 &
-          (until grep -q "type 3 " /tmp/tap.log; do sleep 0.1; done; sleep 0.6; screencapture -x -t jpg /tmp/s.jpg && sips -Z 900 -s formatOptions 45 /tmp/s.jpg >/dev/null && echo "SHOT $(base64 -i /tmp/s.jpg | tr -d '\n')") &
           npx node --test --test-reporter=spec e2e/*.test.js 2>&1 | head -150 || true
-          head -40 /tmp/tap.log
+          sips -Z 900 -s formatOptions 45 /tmp/s.jpg >/dev/null && echo "SHOT $(base64 -i /tmp/s.jpg | tr -d '\n')"
+          head -14 /tmp/tap.log
           sort /tmp/answer.log | uniq -c | head -20

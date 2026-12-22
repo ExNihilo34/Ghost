@@ -13,7 +13,8 @@ function make(platform, over = {}) {
     button: (b, down, mouse) => { did.push(`${b} ${down ? 'down' : 'up'}`); told.push({ what: 'button', ...mouse }); },
     scroll: (x, y) => did.push(`scroll ${x},${y}`),
     key: (k, down) => { if (missing.has(k)) throw new Error('no such key'); did.push(`${k} ${down ? 'down' : 'up'}`); },
-    type: (s) => did.push(`type ${s}`)
+    type: (s) => did.push(`type ${s}`),
+    position: () => over.position || { x: 0, y: 0 }
   };
   const input = createInput({
     native, platform, log: () => {},
@@ -131,4 +132,10 @@ test('a Mac is told the spot, the held button and the held keys', async () => {
   c.told.length = 0;
   await c.run({ type: 'release-all' }, { type: 'mousemove', x: 0.4, y: 0.2 });
   assert.deepEqual(c.told.at(-1), { what: 'move', x: 400, y: 200, clicks: 1, held: null, modifiers: [] });
+});
+
+test('a click without a position happens where the pointer already is', async () => {
+  const c = make('darwin', { position: { x: 640, y: 360 } });
+  await c.run({ type: 'mousedown', button: 0 }, { type: 'mouseup', button: 0 });
+  assert.deepEqual(c.told.map((m) => [m.what, m.x, m.y]), [['button', 640, 360], ['button', 640, 360]]);
 });

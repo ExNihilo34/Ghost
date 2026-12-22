@@ -61,6 +61,27 @@ test('a wrong PIN is refused, the right one connects, and the picture is the rea
   assert.equal((await g.info()).busy, true);
 });
 
+// TEMPORARY-MAC
+if (process.env.GHOST_E2E_SOUND) {
+  test('TEMP what right-clicks do', async () => {
+    const { execSync } = require('node:child_process');
+    for (let i = 1; i <= 5; i++) {
+      await fresh();
+      await clickAt(0.2, 0.2 + i * 0.03, { button: i === 4 ? 'middle' : 'right', delay: i === 3 ? 120 : 0 });
+      await wait(900);
+      console.error(`TEMP try ${i}: ${(await events()).map((e) => `${e.type}/${e.button}`).join(' ')}`);
+    }
+    await clickAt(0.0522, 0.96, { button: 'right' });
+    await wait(1300);
+    execSync('screencapture -x -t jpg /tmp/s.jpg');
+    await page.keyboard.press('Escape');
+    await wait(500);
+    await clickAt(0.2, 0.25);
+    await wait(900);
+  });
+}
+// END-TEMPORARY-MAC
+
 test('clicks land on the right spot, with every button', async () => {
   await fresh();
   await clickAt(0.25, 0.25);
@@ -124,6 +145,7 @@ test('typing, shortcuts, accents and emoji arrive as typed', async () => {
 
 test('text with accents and emoji is typed without losing the clipboard', async () => {
   await g.target.reload();
+  await wait(600);          // a page that has only just appeared ignores clicks
   await clickAt(0.5, 0.5);
   await page.evaluate(() => session.send({ type: 'clipboard', text: 'keep me' }));
   await wait(200);
