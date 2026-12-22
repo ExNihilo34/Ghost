@@ -1,8 +1,8 @@
 # Ghost: free, private remote desktop
 
-![version](https://img.shields.io/badge/version-1.3.1-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
+![version](https://img.shields.io/badge/version-2.0.0-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
 
-See and control your Windows PC from your iPhone, iPad, Android phone, Mac, or any computer's web browser, at home or away.
+See and control your Windows PC or Mac from your iPhone, iPad, Android phone, Mac, or any computer's web browser, at home or away.
 Green-on-black "digital rain" look, and it works much like Jump Desktop: a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending.
 Built with Electron, WebRTC and Capacitor. Ghost was called **NeonJump** until version 1.0.4.
 
@@ -19,7 +19,7 @@ Get the latest files from the [**Releases page**](../../releases/latest):
 | iPhone and iPad | Nothing to download: open the PC's address in Safari and add it to the Home Screen (see [SETUP-GUIDE.md](SETUP-GUIDE.md)). An app built with Xcode is optional. |
 | Any computer, without installing | `Ghost-Viewer-<version>.html`: the viewer in a single file. Double-click it to open it in your browser. |
 
-- **Mac:** the app isn't signed by Apple (that needs a paid Apple developer certificate). If macOS won't open it, go to **System Settings → Privacy & Security** and click **Open Anyway**. If it says the app is damaged, run `xattr -cr /Applications/Ghost.app` in Terminal and open it again. To control a Mac from elsewhere, allow Ghost under **Screen Recording** and **Accessibility** in the same settings. To control your PC *from* a Mac, you don't need this app: use the browser or the one-file viewer.
+- **Mac:** the app isn't signed by Apple (that needs a paid Apple developer certificate). If macOS won't open it, go to **System Settings → Privacy & Security** and click **Open Anyway**. If it says the app is damaged, run `xattr -cr /Applications/Ghost.app` in Terminal and open it again. To control a Mac from elsewhere, macOS needs your OK twice (to show the screen and to press keys): Ghost's window on the Mac shows the exact steps for your macOS version, with a button to the right settings page. After an update of Ghost, macOS may ask again. Needs macOS 12 or newer. To control your PC *from* a Mac, you don't need this app: use the browser or the one-file viewer.
 - **Android:** the `.apk` is a test ("debug") build, signed with a temporary key because the project has no permanent Android signing key yet. A newer version may refuse to install over an older one: uninstall Ghost first, then install the new file. A debug build can be inspected by anyone who connects the phone to a computer with USB debugging on, so don't let it remember your PIN on a phone other people can get at.
 
 ## Install (Windows, 3 steps)
@@ -60,16 +60,20 @@ Ghost/
 ├── .github/dependabot.yml            # Suggests updates to the apps' parts once a week
 ├── README.md · SETUP-GUIDE.md · SECURITY.md · CHANGELOG.md · LICENSE · VERSION
 ├── desktop/                          # The PC app (Windows; also macOS and Linux)
-│   ├── main.js                       #   the app: tray icon, windows, start at sign-in, keep awake
-│   ├── server.js                     #   web server and connection set-up, PIN check, lockouts, heartbeat
-│   ├── input.js                      #   moves the mouse and types on the PC (nut-js), lets go of stuck keys
+│   ├── main.js                       #   the app: puts the parts below together
+│   ├── server.js · static.js · guard.js   # web server, connection set-up, PIN check and lockouts
+│   ├── input.js · keymap.js · native.js   # moves the mouse and types, lets go of stuck keys
+│   ├── screens.js · displaymode.js   #   which screen is shown, and its size
+│   ├── clipboard.js · transfers.js   #   copy and paste, files and pictures
 │   ├── settings.js · tailscale.js    #   settings (PIN stored hashed), Tailscale status and secure link
+│   ├── macaccess.js · updater.js · wake.js · health.js · windows.js · tray.js   # one job each
 │   ├── engine/                       #   hidden window that captures the screen and streams it
 │   ├── dashboard/                    #   the Ghost window you see on the PC
 │   ├── public/                       #   the viewer your devices open (the PC serves it)
 │   ├── build/                        #   icons, tray icons and installer pictures
 │   └── installer/ghost.nsi           #   the Windows installer (per-user, replaces NeonJump)
 ├── mobile/                           # The phone app (iPhone via Xcode, Android .apk)
+├── tests/                            # Checks in a real browser, and the whole app from end to end
 └── tools/                            # Build helpers (see below)
 ```
 
@@ -77,9 +81,14 @@ Ghost/
 
 | File | What it does |
 | --- | --- |
-| `desktop/main.js` | The PC app's main program: the tray icon, the Ghost window, starting at sign-in, keeping the PC awake, and passing mouse and keyboard to `input.js`. |
-| `desktop/server.js` | The small built-in server. It serves the viewer, checks the PIN, locks a device out after 5 wrong tries, and introduces the device and the PC to each other. The picture and controls then flow directly between them, encrypted. On a home-Wi-Fi address this introduction, including the PIN, is not encrypted (see [SECURITY.md](SECURITY.md)). |
-| `desktop/input.js` | Moves the mouse and presses keys on the PC, and lets go of anything held down if a device goes quiet. |
+| `desktop/main.js` | The PC app's main program. It connects the parts below: starting at sign-in, keeping the PC awake, notifications, and passing messages between the windows. |
+| `desktop/windows.js` · `tray.js` | Ghost's windows (and who may ask the app for what), and its icon by the clock. |
+| `desktop/server.js` | The small built-in server. It serves the viewer (`static.js`), checks the PIN and locks a device out after 5 wrong tries (`guard.js`), and introduces the device and the PC to each other. The picture and controls then flow directly between them, encrypted. On a home-Wi-Fi address this introduction, including the PIN, is not encrypted (see [SECURITY.md](SECURITY.md)). |
+| `desktop/input.js` | Moves the mouse and presses keys on the PC, and lets go of anything held down if a device goes quiet. `keymap.js` says which key is which on Windows, Mac and Linux; `native.js` is the only file that touches the input library. |
+| `desktop/screens.js` · `displaymode.js` | Which screen is shown, where a tap lands on it, and changing the screen size (Windows). |
+| `desktop/clipboard.js` · `transfers.js` | The shared clipboard, and files and pictures in both directions. |
+| `desktop/macaccess.js` | Watches the two permissions a Mac needs, and knows where they are in each macOS version. |
+| `desktop/updater.js` · `wake.js` · `health.js` | Installing new versions, waking another computer, and the processor, memory and disk figures. |
 | `desktop/settings.js` | Saves the PC name, the PIN (hashed, never as plain text) and the settings, and carries them over from NeonJump. |
 | `desktop/tailscale.js` | Finds this PC's Tailscale address, and turns on the optional `https://` secure link. |
 | `desktop/engine/` | A hidden window that captures the screen and sound and streams them over WebRTC. |
@@ -92,6 +101,7 @@ Ghost/
 | `mobile/capacitor.config.json` · `package.json` | Settings that turn that page into an iPhone and Android app. |
 | `mobile/scripts/patch-ios.js` | Run once after adding iOS: lets the iPhone app reach your PC on your private network. |
 | `mobile/assets/logo.png` | The ghost logo. The phone setup steps turn it into the app icon and start screen. |
+| `tests/viewer/` · `tests/e2e/` | Automatic checks: the viewer in a real browser with a pretend PC, and the real app controlled by the real viewer. |
 | `tools/build-viewer.js` | Makes the one-file viewer, `Ghost-Viewer-<version>.html`, and copies it into the phone app. |
 | `tools/build-installer.js` | Makes the Windows installer with NSIS. |
 | `tools/brand-exe.js` | Gives `Ghost.exe` its icon, name and version, without needing Windows. |
@@ -107,10 +117,10 @@ Ghost on your PC runs a small web server (port 3000) and shares the screen. Your
 - **Computers list** with live status (Ready, In use, Paused, Offline), the last picture, favorites and search
 - **Fast picture**: H.264 when available, frames shown the moment they arrive, and Auto, Sharp, Smooth or Data saver quality
 - **Touch like Jump Desktop**: tap, double-tap, tap-and-drag, hold or two-finger tap to right-click, two-finger scroll with momentum, pinch to zoom, three-finger tap for the keyboard, and a Touch or Trackpad mode
-- **Keyboard**: physical keys are sent as keys (shortcuts work), Mac ⌘ shortcuts are translated for Windows, and on the iPhone a row of PC keys (Esc, Tab, Ctrl, Alt, Shift, Win, arrows, F-keys) with sticky and locked modifiers
-- **Clipboard** both ways, **send files** to the PC (they land in Downloads › Ghost), the PC's **sound** (Windows), and **multiple monitors**
+- **Keyboard**: physical keys are sent as keys (shortcuts work), your own device's shortcuts work on either system (⌘C on a PC, Ctrl+C on a Mac), and on the iPhone a row of extra keys (Esc, Tab, Ctrl, Alt, Shift, Win or ⌘ ⌥ ⌃ ⇧, arrows, F-keys) with sticky and locked modifiers
+- **Clipboard** both ways, **files** both ways (they land in Downloads › Ghost), **paste a picture** from your device, the PC's **sound** (Windows), and **multiple monitors**
 - **Stays connected**: reconnects by itself after Wi-Fi blips, sleep, or a paused share; heartbeats on both sides; the PC lets go of held keys and buttons if a device goes quiet
-- **Safety**: a PIN of 6+ characters stored hashed, a 15-minute lockout after 5 wrong tries (per device and overall), one device at a time, only the PC itself can turn sharing on, and a notification on the PC when a device connects
+- **Safety**: a PIN of 6+ characters stored hashed, a 15-minute lockout after 5 wrong tries (per device and overall), one device at a time, only the PC itself can turn sharing on, a notification on the PC when a device connects, and a list of the last devices that did
 
 > **Safety:** never "port-forward" port 3000 on your router. Use Tailscale to connect from outside your home.
 
@@ -120,7 +130,7 @@ First get the files: click **Code → Download ZIP** on this page and unzip it (
 ### Desktop (`cd desktop && npm install`)
 - **Windows installer:** `npm run build:win` → `dist/Ghost-Setup-<version>.exe`. Needs NSIS 3 for the last step: on Windows from nsis.sourceforge.io (or `choco install nsis`), on a Mac `brew install makensis`, on Ubuntu `sudo apt install nsis`. It also works on a Mac or Linux PC.
 - **macOS:** `npm run build:mac` (then allow Ghost under System Settings › Privacy & Security › Screen Recording and Accessibility)
-- **Linux:** `npm run build:linux` (remote control needs an X11 session; on Ubuntu first run `sudo apt install libxtst-dev libpng-dev`)
+- **Linux:** `npm run build:linux` (remote control needs an X11 session; that is the default on many desktops, see above)
 - **One-file viewer:** `npm run build:viewer` → `dist/Ghost-Viewer-<version>.html` (also copied into `mobile/www/`)
 - **Try it without installing:** `npm start`
 
@@ -153,7 +163,7 @@ To get the files without publishing a release, open the **Actions** tab, choose 
 To publish a new version:
 1. Raise the version number everywhere it appears: `VERSION`, `desktop/package.json` and `mobile/package.json` (run `npm version X.Y.Z --no-git-tag-version` in `desktop` and in `mobile`, so each `package-lock.json` updates too), `VERSION` at the top of `desktop/public/js/core.js`, the badge at the top of this README, and the title of `SETUP-GUIDE.md`. Then run `node tools/build-viewer.js` (it stops if the version numbers don't match) and commit `mobile/www/index.html` too.
 2. Add an entry to `CHANGELOG.md` and commit.
-3. Push a tag with the same number, for example `git tag v1.1.1 && git push origin v1.1.1`. This publishes a GitHub Release with the installers attached. The release step stops if the tag doesn't match the version files.
+3. Merge it into `main`. GitHub sees a version that has no release yet, builds everything and publishes the release with the files attached. It stops if the version numbers don't match or the changelog has no entry.
 
 A secret scan (gitleaks) checks every push and pull request and flags any key or password it finds, so it can be removed and the key changed. It runs after the upload, so it can't stop the upload itself.
 
@@ -161,9 +171,9 @@ Once a week, Dependabot (`.github/dependabot.yml`) checks the parts the desktop 
 
 ## Known limitations
 - **The Windows sign-in and lock screen, Ctrl+Alt+Del, and admin prompts** ("Do you want to allow this app to make changes?") can't be seen or controlled, and windows that run as administrator, such as Task Manager, don't respond to clicks or typing. Windows keeps these away from normal apps.
-- Ghost can't **wake a sleeping or switched-off PC**, or **change the PC's screen resolution**. It keeps the PC awake while sharing is on.
+- Ghost can't **wake** the PC you're connecting to from outside your home. Another computer at home that runs Ghost can wake it (status menu › **Wake …**), and Ghost keeps the PC awake while sharing is on.
+- **Mac and Linux** as the controlled computer: no sound, and no screen-size changes.
 - **One device at a time:** a second device takes over, and the first is told.
-- **Older Electron:** the PC app is built on Electron 32, which stopped getting security fixes in early 2025, including fixes to the Chromium parts that handle the screen video. Moving to a current Electron needs testing on real Windows, Mac and Linux PCs, so it is planned for a later release. Until then, use Ghost only on a network you trust or through Tailscale, never port-forward port 3000, and quit it when you don't need it.
 
 ## Security
 Ghost gives full control of a PC, so please read [SECURITY.md](SECURITY.md). In short: use a strong PIN, never port-forward port 3000, and use Tailscale for remote access and on any Wi-Fi you don't fully trust (on the home-Wi-Fi address the PIN is sent unencrypted).

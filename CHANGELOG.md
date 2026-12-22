@@ -2,6 +2,46 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 2.0.0 (2026-12-22)
+Ghost rebuilt from the ground up: the same app and settings, with new insides, proper Mac support and a long list of fixes. Your PIN, name and computer list carry over.
+
+### Controlling a Mac
+- **Ghost now tells you when macOS is blocking your taps.** Until you allow it, macOS silently ignores every click and key from Ghost. Your iPhone now says so with the exact steps, and Ghost's window on the Mac shows them too, with a button to the right settings page (its name depends on the macOS version) and one to restart Ghost.
+- **Mac keys and shortcuts.** Paste is ⌘V, the key row on the iPhone shows ⌘ ⌥ ⌃ ⇧, and the shortcuts menu has Spotlight, Mission Control, Force quit and more. The ⌘ key itself never worked on a Mac before; it does now.
+- **Your own shortcuts work everywhere:** ⌘C from a Mac on a PC, Ctrl+C from a PC on a Mac, and the same for moving by word or line.
+- Two slow clicks on one spot no longer count as a double-click.
+
+### New
+- **Paste a picture.** Copy a picture or take a screenshot, then press ⌘V or Ctrl+V to paste it on the other computer. On the iPhone: files button › **Paste a picture**. Copied files can be sent the same way.
+- **Fit every time I connect** (Windows): the PC's screen can take your device's shape by itself each time, and goes back when you leave.
+- **Last connected:** Ghost's window lists the last five devices that connected, when, and for how long.
+- **A live delay graph** in the status menu, and all figures there now update while it's open.
+- **Lock the PC or Mac** now asks first, because Ghost can't unlock it again.
+
+### Fixed
+- Pressing Enter didn't submit the PIN or the "Add a computer" form.
+- The first click right after connecting was sometimes lost.
+- Scrolling sideways went the wrong way.
+- Accents, emoji and some signs came out wrong when typed from a phone. On Windows and Linux they now arrive exactly as typed, and your clipboard is put back afterwards.
+- ⌘+click and ⌥+click from a Mac didn't reach the PC as Ctrl+click and Alt+click.
+- Full screen and the clipboard didn't work in Ghost's own viewer window.
+- Displays were numbered one too high.
+- On a phone, the list view and the "Couldn't connect" screen didn't fit.
+- If the picture stopped because the screen capture ended, Ghost now starts it again by itself.
+- A big file sent to a slow disk no longer fills up the memory, and a full disk is reported at once.
+
+### Safer
+- **Guessing the PIN is harder.** Sending many guesses at the same time, or hanging up before the answer, used to get extra tries. Every guess now waits its turn and counts.
+- **A current Electron** (45, was 32), with years of security fixes in the parts that handle the picture.
+- Updates are only installed when GitHub publishes a fingerprint for the file and it matches.
+- Settings keep a spare copy, so a power cut can't make Ghost forget your PIN.
+- The Windows installer keeps trying for 15 seconds if Windows is still holding on to the old files, so the safety net for updates always gets its chance.
+
+### Under the hood
+- About 170 fewer building blocks inside, and a smaller program. The web server, input and file code were rewritten as small parts with one job each.
+- **The whole app is now tried from start to finish** on every build: a real Ghost shares a real screen, and a real viewer connects, clicks, types, copies, pastes and sends files.
+- Macs now need macOS 12 or newer.
+
 ## 1.3.1 (2026-12-13)
 A small one from Ghost's weekly self-improvement.
 

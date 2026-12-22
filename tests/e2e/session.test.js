@@ -109,7 +109,11 @@ test('typing, shortcuts, accents and emoji arrive as typed', async () => {
   await until('an empty box', async () => (await box()) === '');
   await fresh();
   for (const k of ['F8', 'ArrowLeft', 'Home', 'PageDown', 'Tab']) await page.keyboard.press(k);
-  await until('the special keys', async () => (await events('keyup')).filter((e) => ['F8', 'ArrowLeft', 'Home', 'PageDown', 'Tab'].includes(e.code)).length === 5);
+  const wanted = ['F8', 'ArrowLeft', 'Home', 'PageDown', 'Tab'];
+  await until('the special keys', async () => {
+    const up = new Set((await events('keyup')).map((e) => e.code));
+    return wanted.every((k) => up.has(k)) || Promise.reject(new Error(`so far: ${[...up]}`));
+  });
   assert.ok((await events('keydown')).every((e) => !e.ctrl && !e.shift && !e.alt && !e.meta), 'nothing stays held');
 });
 
@@ -121,7 +125,7 @@ test('text with accents and emoji is typed without losing the clipboard', async 
   await page.evaluate(() => session.send({ type: 'text', text: 'Café 😀 1€' }));
   await until('the text', async () => (await box()) === 'Café 😀 1€');
   await wait(600);
-  await page.evaluate(() => session.send({ type: 'combo', keys: [navigator.platform && session.hostInfo.platform === 'darwin' ? 'MetaLeft' : 'ControlLeft', 'KeyV'] }));
+  await page.evaluate(() => session.send({ type: 'combo', keys: [remote.command, 'KeyV'] }));
   await until('the old clipboard', async () => (await box()) === 'Café 😀 1€keep me');
 });
 
@@ -129,10 +133,10 @@ test('copy and paste work in both directions', async () => {
   await emptyBox();
   await page.evaluate(() => navigator.clipboard.writeText('from the viewer ✓'));
   await clickAt(0.5, 0.5);
-  await page.keyboard.press('Control+v');
+  await page.keyboard.press(`${COMMAND}+v`);
   await until('the pasted text', async () => (await box()) === 'from the viewer ✓');
   await g.target.evaluate(() => { const b = document.getElementById('box'); b.value = 'from the computer ✓'; b.select(); });
-  await page.keyboard.press('Control+c');
+  await page.keyboard.press(`${COMMAND}+c`);
   await until('the copied text', () => page.evaluate(async () => (await navigator.clipboard.readText()) === 'from the computer ✓'));
 });
 

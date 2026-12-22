@@ -18,5 +18,6 @@
   }
   addEventListener('wheel', (e) => note('wheel', e, { dx: Math.sign(e.deltaX), dy: Math.sign(e.deltaY) }));
   for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => note(type, e, { code: e.code, key: e.key, ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey, repeat: e.repeat }), true);
+  addEventListener('keydown', (e) => { if (e.code === 'Tab') e.preventDefault(); });   // or the focus would leave the page
   addEventListener('paste', (e) => note('paste', e, { files: [...e.clipboardData.files].map((f) => f.type) }), true);
 </script>

@@ -1,6 +1,6 @@
-# Ghost 1.3.1: setup guide
+# Ghost 2.0.0: setup guide
 
-Ghost lets you see and use your Windows PC from your iPhone, Android phone or Mac, at home or away. It's the new version of NeonJump: a new name, a new green-on-black look, and it now works much like Jump Desktop (a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending).
+Ghost lets you see and use your Windows PC (or a Mac) from your iPhone, Android phone or another computer, at home or away. It works much like Jump Desktop (a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending). It was called NeonJump until 1.0.4.
 
 Setting it up takes about 10 minutes. The files are on the [Releases page](../../releases/latest).
 
@@ -8,7 +8,7 @@ Setting it up takes about 10 minutes. The files are on the [Releases page](../..
 
 ## 1. Install Ghost on the PC (3 minutes)
 
-1. On the PC, double-click **Ghost-Setup-1.3.1.exe**.
+1. On the PC, double-click **Ghost-Setup-2.0.0.exe**.
 2. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**. This appears because Ghost isn't signed with a paid certificate. It doesn't mean anything is wrong.
 3. Click **Install**. If NeonJump is on the PC, it's closed and removed for you, and Ghost keeps your PC name and PIN.
 4. If Windows asks whether Ghost may use networks, click **Allow**. Your other devices can't reach the PC without this.
@@ -28,6 +28,15 @@ Right-click the icon to pause sharing, disconnect a device, release stuck keys, 
 
 The PC has to be **on and signed in to Windows**. Ghost keeps it from going to sleep while sharing is on.
 
+### Is the computer you want to control a Mac?
+
+1. Download **Ghost-2.0.0-arm64.dmg** (Macs with an Apple chip: M1 or newer) or **Ghost-2.0.0.dmg** (Intel), open it and drag Ghost to **Applications**. It needs macOS 12 or newer.
+2. Open Ghost. If macOS refuses, go to **System Settings › Privacy & Security** and click **Open Anyway**.
+3. macOS needs your OK twice before Ghost can work: once to **show the screen**, once to **press keys and move the pointer**. Ghost's window shows the exact steps for your version of macOS and has an **Open System Settings** button. When both say *allowed*, click **Restart Ghost**.
+4. Name the Mac and choose a PIN, as above.
+
+If you can see the Mac but your taps do nothing, the second OK is missing. After Ghost is updated on a Mac, macOS can ask for both again: remove Ghost from the list with **−** and add it again.
+
 ---
 
 ## 2. Connect from your Mac (2 minutes)
@@ -39,11 +48,11 @@ The PC has to be **on and signed in to Windows**. Ghost keeps it from going to s
 **Using it**
 
 - Your mouse, trackpad and keyboard work as usual.
-- Mac shortcuts are translated for Windows: **⌘C, ⌘V, ⌘X, ⌘Z, ⌘A** become Ctrl shortcuts, **⌘← / ⌘→** go to the start and end of a line, and **⌥⌫** deletes a word.
+- Mac shortcuts are translated for Windows: **⌘C, ⌘V, ⌘X, ⌘Z, ⌘A** become Ctrl shortcuts, **⌘← / ⌘→** go to the start and end of a line, and **⌥⌫** deletes a word. (Controlling a Mac from a Windows PC works the other way round: your Ctrl shortcuts become ⌘.)
 - Move the pointer to the **top edge** to show the toolbar. It has Windows shortcuts (Start menu, Task Manager and more), clipboard, sending files, picture quality and sound, full screen, and disconnect.
 - Copy on the PC, and paste on the Mac (and the other way round).
 
-**Another way:** double-click **Ghost-Viewer-1.3.1.html** on the Mac. It's the same viewer in a single file, so you don't need to remember the address. Click **Add computer** and type the address once.
+**Another way:** double-click **Ghost-Viewer-2.0.0.html** on the Mac. It's the same viewer in a single file, so you don't need to remember the address. Click **Add computer** and type the address once.
 
 > **Home Wi-Fi only:** on an address like `http://192.168.1.20:3000`, your PIN and the set-up of each connection are sent **unencrypted**. Anyone who can watch or tamper with that network could capture them and take control of the PC. Only use it on Wi-Fi you trust. The Tailscale address from step 5 encrypts everything, so you can use it at home too.
 
@@ -86,7 +95,7 @@ Prefer a real app? You can build one with Xcode on a Mac: see **Build it yoursel
 
 ## 4. Connect from an Android phone (3 minutes)
 
-1. On the phone, open the Ghost **Releases** page on GitHub, download **Ghost-1.3.1-Android.apk**, and tap it.
+1. On the phone, open the Ghost **Releases** page on GitHub, download **Ghost-2.0.0-Android.apk**, and tap it.
 2. If Android says your browser isn't allowed to install unknown apps, tap **Settings**, turn on **Allow from this source**, and go back.
 3. If Google Play Protect warns about the app, tap **More details**, then **Install anyway**. It warns because the app doesn't come from the Play Store.
 4. Open Ghost, tap **Add computer**, type the PC's address from step 2, then tap your PC and type your PIN. The gestures and toolbar are the same as on the iPhone.
@@ -117,8 +126,9 @@ If a new version ever fails to start after an update, Ghost puts the previous ve
 ## Handy extras
 
 - **Files, both ways.** The files button in the toolbar sends files to the PC (they land in Downloads › Ghost) or gets files from it: a normal "Open" window appears on the PC, you pick the files there through the live picture, and they download to your device.
-- **Make the PC's screen fit your device.** Toolbar › picture button › **Screen size on the PC…** › **Fit this phone or tablet** (or pick a size). Ghost puts the PC's screen back to normal when you disconnect. Windows PCs only.
-- **PC health.** Tap the PC's name in the toolbar: you see how busy its processor and memory are, free disk space and how long it has been on.
+- **Make the PC's screen fit your device.** Toolbar › picture button › **Screen size on the PC…** › **Fit this phone or tablet** (or pick a size). Turn on **Fit every time I connect** to have it done by itself. Ghost puts the PC's screen back to normal when you disconnect. Windows PCs only.
+- **Paste a picture.** Copy a picture or take a screenshot on your device, then press **⌘V** (or **Ctrl+V**) to paste it on the PC. On a phone: files button › **Paste a picture**.
+- **PC health.** Tap the PC's name (or the dot) in the toolbar: you see the delay as a live line, how busy its processor and memory are, free disk space and how long it has been on.
 - **Zoom is remembered** on phones and tablets, separately for each PC.
 - **Weak connection?** On the Automatic picture setting, Ghost lowers the frame rate first and keeps text sharp, then speeds up again when the connection recovers.
 - **Waking a sleeping PC.** A sleeping PC can only be woken from inside your home network. If you have a second PC running Ghost there, connect to it, tap its name in the toolbar, and choose **Wake** for the sleeping one. Otherwise, in the computer list, open a PC's menu › **How to wake it** for its network card address to use with a Wake-on-LAN app or your router. Simplest of all: leave **Keep this PC awake** on.
@@ -139,6 +149,7 @@ If a new version ever fails to start after an update, Ghost puts the previous ve
 |---|---|
 | **Can't reach** your PC | Check the PC is on and the ghost icon is by the clock. Away from home, check Tailscale is on, on both devices. |
 | **Sharing is paused** | On the PC, open Ghost and click **Resume sharing**. Your device reconnects by itself. |
+| You see a Mac, but **taps do nothing** | macOS hasn't allowed Ghost to control it. Open Ghost on the Mac and follow the steps at the top of its window. |
 | **Wrong PIN** | After 5 wrong tries, that device waits 15 minutes. |
 | A key or mouse button seems stuck | Right-click the ghost icon › **Release stuck keys and mouse**. On your device: tap the dot at the left of the toolbar › **Release stuck keys and mouse**. |
 | **In use** on your computer list | Another device is connected. Connect anyway to take over. |

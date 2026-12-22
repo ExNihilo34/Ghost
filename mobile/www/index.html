@@ -223,6 +223,8 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
   font: 500 11px/1 var(--mono); letter-spacing: .06em; color: var(--text-2); white-space: nowrap;
 }
 
+.pill.warn { color: var(--amber); border-color: rgba(255, 201, 74, .35); }
+
 kbd, .kbd {
   font: 600 11px/1 var(--mono); color: var(--text); padding: 3px 6px; border-radius: 6px;
   border: 1px solid var(--line-3); border-bottom-width: 2px; background: rgba(0, 20, 8, .8);
@@ -234,7 +236,7 @@ kbd, .kbd {
   background: rgba(0, 0, 0, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   animation: fade-in .2s var(--ease);
 }
-.scrim.closing { animation: fade-out .18s var(--ease) forwards; }
+.scrim.closing { pointer-events: none; animation: fade-out .18s var(--ease) forwards; }
 .dialog {
   width: min(460px, 100%); max-height: min(720px, calc(100% - 20px)); overflow: auto;
   background: linear-gradient(180deg, rgba(10, 30, 18, .97), rgba(4, 13, 8, .98));
@@ -387,6 +389,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .thumb-empty svg { width: 54px; height: 54px; opacity: .85; filter: drop-shadow(0 0 16px rgba(0, 255, 65, .5)); }
 .thumb-glyphs { position: absolute; inset: 0; font: 500 11px/13px var(--mono); color: rgba(0, 255, 65, .16); white-space: pre; overflow: hidden; padding: 6px 8px; letter-spacing: 3px; }
 .thumb-status { position: absolute; left: 12px; top: 12px; z-index: 2; }
+.thumb-system { position: absolute; right: 12px; top: 12px; z-index: 2; color: var(--text-3); border-color: var(--line); }
 .thumb-play {
   position: absolute; z-index: 2; right: 12px; bottom: 12px; width: 40px; height: 40px; border-radius: 50%;
   display: grid; place-items: center; background: var(--g); color: var(--on-g);
@@ -408,10 +411,15 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .computers.list .computer { flex-direction: row; align-items: center; animation-duration: .3s; }
 .computers.list .computer:hover { transform: none; }
 .computers.list .thumb { width: 116px; flex: none; aspect-ratio: 16 / 10; border-bottom: 0; border-right: 1px solid var(--line); }
-.computers.list .thumb-status, .computers.list .thumb-play { display: none; }
-.computers.list .c-meta { flex: 1; padding: 10px 10px 10px 16px; }
+.computers.list .thumb-status, .computers.list .thumb-system, .computers.list .thumb-play { display: none; }
+.computers.list .c-meta { flex: 1; min-width: 0; padding: 10px 10px 10px 16px; }
 .computers.list .c-state { display: inline-flex; }
 .c-state { display: none; }
+@media (max-width: 560px) {
+  .computers.list .thumb { width: 84px; }
+  .computers.list .c-state { padding: 0; border: 0; background: none; }
+  .computers.list .c-state .st-text { display: none; }
+}
 
 /* Empty state */
 .empty { max-width: 520px; margin: 7vh auto 0; text-align: center; padding: 0 12px; animation: rise .5s var(--ease-out); }
@@ -486,7 +494,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 
 /* ================= Connecting ================= */
 .connecting {
-  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px;
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; overflow-y: auto;
   background: radial-gradient(60% 60% at 50% 45%, rgba(0, 30, 10, .55), rgba(0, 0, 0, .85));
   animation: fade-in .25s var(--ease);
 }
@@ -513,6 +521,13 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .conn-error { margin: 18px 0 0; padding: 13px 14px; border-radius: 12px; border: 1px solid rgba(255, 82, 99, .3); background: var(--red-wash); color: #ffd5da; font-size: 13.5px; text-align: left; line-height: 1.5; }
 .conn-error b { color: #fff; display: block; margin-bottom: 3px; }
 .conn-error ul { margin: 6px 0 0; padding-left: 18px; color: #ffc3c9; }
+.connecting.failed .conn-steps li:not(.done):not(.fail) { display: none; }
+@media (max-width: 560px), (max-height: 700px) {
+  .conn-card { padding: 24px 20px 20px; }
+  .connecting.failed .conn-emblem { width: 60px; height: 60px; margin-bottom: 14px; }
+  .connecting.failed .conn-emblem svg { width: 34px; height: 34px; }
+  .connecting.failed .conn-steps { margin-top: 14px; }
+}
 .conn-actions { display: flex; justify-content: center; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
 
 /* ================= Session ================= */
@@ -600,15 +615,17 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 /* Notices over the picture (reconnecting, PC locked) */
 .notice {
   position: absolute; z-index: 18; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: min(420px, calc(100% - 32px)); padding: 24px 22px; text-align: center; border-radius: 20px;
+  width: min(440px, calc(100% - 32px)); padding: 24px 22px; text-align: center; border-radius: 20px;
   background: rgba(3, 12, 7, .92); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg);
   animation: pop-in .3s var(--ease-out);
 }
+.notice { max-height: calc(100% - 150px); overflow-y: auto; }
 .notice h3 { margin: 12px 0 6px; font: 700 16px/1.35 var(--mono); }
 .notice p { margin: 0; color: var(--text-2); font-size: 13.5px; line-height: 1.55; }
 .notice .notice-icon { width: 44px; height: 44px; margin: 0 auto; display: grid; place-items: center; border-radius: 14px; background: var(--g-wash-2); color: var(--g); }
 .notice .notice-icon svg { width: 22px; height: 22px; }
-.notice .notice-actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.notice .notice-actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; position: sticky; bottom: -24px; margin-bottom: -24px; padding: 8px 0 24px; background: linear-gradient(180deg, transparent, rgba(3, 12, 7, 1) 24%); }
+.notice .steps { margin: 12px 0 0; text-align: left; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .notice.warn .notice-icon { background: var(--amber-wash); color: var(--amber); }
 
 /* Extra keys bar for touch devices */
@@ -687,7 +704,7 @@ body.in-session .vignette { display: none; }
 .toast .progress { width: 100%; min-width: 160px; }
 body:has(#keybar:not([hidden])) .toasts { bottom: calc(var(--kb-covered, 0px) + 66px + env(safe-area-inset-bottom)); }
 
-.connecting.leaving { animation: fade-out .26s var(--ease) forwards; }
+.connecting.leaving { pointer-events: none; animation: fade-out .26s var(--ease) forwards; }
 .connecting.leaving .conn-card { animation: pop-out .26s var(--ease) forwards; }
 
 .menu-row.small { min-height: 30px; padding-top: 2px; padding-bottom: 6px; font-size: 12px; }
@@ -698,6 +715,10 @@ body:has(#keybar:not([hidden])) .toasts { bottom: calc(var(--kb-covered, 0px) + 
 .menu-stats .stat { display: grid; gap: 3px; padding: 8px 10px; border-radius: 9px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); }
 .menu-stats .stat-k { font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
 .menu-stats .stat-v { font-size: 13px; font-weight: 700; color: var(--text); }
+.menu-stats .stat-wide { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; column-gap: 14px; }
+.stat-wide .spark { grid-column: 2; grid-row: 1 / 3; width: 100%; height: 30px; }
+.spark polyline { fill: none; stroke: var(--g); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.spark polygon { fill: var(--g-wash-2); }
 .menu-foot { padding: 8px 10px 6px; font-size: 11.5px; line-height: 1.45; color: var(--text-3); }
 .menu-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .menu-clip { width: min(340px, calc(100vw - 20px)); }
@@ -725,7 +746,7 @@ body:has(#keybar:not([hidden])) .toasts { bottom: calc(var(--kb-covered, 0px) + 
 /* The toolbar belongs to a working session: keep it out of sight while connecting */
 .session:not(.live):not(.reconnecting) .tb-wrap { opacity: 0; pointer-events: none; }
 
-/* Wake help */
+/* Numbered steps */
 .steps { margin: 8px 0 12px; padding-left: 20px; display: grid; gap: 8px; }
 .mac-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .mac-list .btn svg { width: 16px; height: 16px; margin-left: 8px; }
@@ -775,8 +796,8 @@ p.small { font-size: 12px; line-height: 1.5; }
         <div class="empty-art" aria-hidden="true">
           <svg viewBox="0 0 64 64"><use href="#ghost-mark"/></svg>
         </div>
-        <h2>Control your PC from anywhere</h2>
-        <p>Install Ghost on the PC you want to control and choose a PIN. Ghost shows the PC's address. Add it here, and you're one tap away.</p>
+        <h2>Your computers, from anywhere</h2>
+        <p>Install Ghost on the PC or Mac you want to control and choose a PIN. Ghost shows its address there. Add it here, and you’re one tap away.</p>
         <button id="btnAddEmpty" class="btn btn-primary btn-lg" type="button"><svg><use href="#i-plus"/></svg>Add your first computer</button>
       </div>
     </section>
@@ -798,7 +819,7 @@ p.small { font-size: 12px; line-height: 1.5; }
       <div class="conn-title mono"><span id="connVerb">Connecting to</span> <span id="connName"></span></div>
       <div id="connAddr" class="conn-addr mono"></div>
       <ol class="conn-steps mono" id="connSteps">
-        <li data-step="reach"><i></i><span>Reaching the PC</span></li>
+        <li data-step="reach"><i></i><span data-say="Reaching the PC">Reaching the PC</span></li>
         <li data-step="auth"><i></i><span>Checking your PIN</span></li>
         <li data-step="stream"><i></i><span>Starting a direct, encrypted stream</span></li>
       </ol>
@@ -819,7 +840,7 @@ p.small { font-size: 12px; line-height: 1.5; }
       </div>
       <div id="pointerRing" class="pointer-ring" hidden></div>
       <div id="touchFx" class="touch-fx" aria-hidden="true"></div>
-      <div id="dropZone" class="drop-zone" hidden><div><svg><use href="#i-upload"/></svg><span class="mono">Drop to send to the PC</span></div></div>
+      <div id="dropZone" class="drop-zone" hidden><div><svg><use href="#i-upload"/></svg><span class="mono" data-say="Drop to send to the PC">Drop to send to the PC</span></div></div>
     </div>
 
     <div id="tbWrap" class="tb-wrap">
@@ -835,7 +856,7 @@ p.small { font-size: 12px; line-height: 1.5; }
         <button class="icon-btn" data-act="displays" title="Displays" aria-label="Displays" hidden><svg><use href="#i-monitor"/></svg></button>
         <button class="icon-btn" data-act="keys" title="Shortcuts" aria-label="Shortcuts"><svg><use href="#i-command"/></svg></button>
         <button class="icon-btn" data-act="clipboard" title="Clipboard" aria-label="Clipboard"><svg><use href="#i-clipboard"/></svg></button>
-        <button class="icon-btn" data-act="files" title="Files: send to the PC or get from it" aria-label="Files"><svg><use href="#i-upload"/></svg></button>
+        <button class="icon-btn" data-act="files" title="Files: send to the PC or get from it" data-say-title="Files: send to the PC or get from it" aria-label="Files"><svg><use href="#i-upload"/></svg></button>
         <button class="icon-btn" data-act="quality" title="Picture and sound" aria-label="Picture and sound"><svg><use href="#i-sliders"/></svg></button>
         <button class="icon-btn" data-act="scale" data-desktop title="Fit to window / actual size" aria-label="Scale"><svg><use id="scaleIcon" href="#i-fit"/></svg></button>
         <button class="icon-btn" data-act="fullscreen" data-desktop title="Full screen" aria-label="Full screen"><svg><use id="fsIcon" href="#i-expand"/></svg></button>
@@ -857,6 +878,7 @@ p.small { font-size: 12px; line-height: 1.5; }
 
     <textarea id="kbd" class="kbd-capture" aria-label="Keyboard input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" rows="1"></textarea>
     <input id="filePick" type="file" multiple hidden />
+    <input id="picturePick" type="file" accept="image/*" hidden />
   </section>
 
   <div id="menu" class="menu panel" role="menu" hidden></div>
@@ -905,6 +927,7 @@ p.small { font-size: 12px; line-height: 1.5; }
       <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.5-4 3.5 3 3.5-4 4.5 4.5"/></symbol>
       <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M8.5 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-2"/></symbol>
       <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6A2 2 0 0 0 13.5 4h-7.5a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
       <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
@@ -1034,7 +1057,7 @@ p.small { font-size: 12px; line-height: 1.5; }
 // Ghost viewer: environment, storage, and the small UI kit every screen uses.
 'use strict';
 
-const VERSION = '1.3.1';
+const VERSION = '2.0.0';
 // Is version a ("1.10.0") newer than version b ("1.9.3")?
 function isNewerVersion(a, b) {
   const x = String(a || '').split('.').map(Number);
@@ -1085,7 +1108,7 @@ const DEFAULT_SETTINGS = {
   inputMode: 'touch',      // touch | trackpad (phones and tablets)
   pointerSpeed: 1,         // trackpad mode speed
   reverseScroll: false,
-  macShortcuts: true,      // ⌘ works like Ctrl on the PC
+  macShortcuts: true,      // this device's own shortcuts (⌘C or Ctrl+C) work on any computer
   quality: 'auto',         // auto | sharp | smooth | saver
   sound: true,
   showStats: false,
@@ -1137,7 +1160,10 @@ function cleanComputer(c) {
     macs: Array.isArray(c.macs) ? c.macs.filter((m) => /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(m)).slice(0, 4) : [],
     view: c.view && Number.isFinite(c.view.zoom) ? { zoom: Number(c.view.zoom), cx: Number(c.view.cx) || 0.5, cy: Number(c.view.cy) || 0.5 } : null,
     // The Ghost version this device last saw on the PC, to say when it has updated.
-    seen: typeof c.seen === 'string' && /^\d+\.\d+\.\d+$/.test(c.seen) ? c.seen : ''
+    seen: typeof c.seen === 'string' && /^\d+\.\d+\.\d+$/.test(c.seen) ? c.seen : '',
+    // What it runs (Windows, macOS, Linux), and whether to fit its screen to this device each time.
+    platform: ['win32', 'darwin', 'linux'].includes(c.platform) ? c.platform : '',
+    autoFit: !!c.autoFit
   };
 }
 
@@ -1499,8 +1525,9 @@ function openDialog(o) {
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
-    e.stopPropagation();
   }
+  // Keys typed in a dialog reach its own boxes and buttons, but nothing behind it.
+  scrim.addEventListener('keydown', (e) => e.stopPropagation());
   document.addEventListener('keydown', onKey, true);
 
   document.body.append(scrim);
@@ -1708,6 +1735,107 @@ function migrateFromNeonJump() {
 
 </script>
   <script>
+// Ghost viewer: what differs between the computers you can control. The wording
+// ("the PC" or "the Mac"), the key that goes with C and V, and the shortcuts on offer.
+'use strict';
+
+const HOSTS = {
+  win32: {
+    noun: 'PC', system: 'Windows', trayPlace: 'by the clock',
+    command: 'ControlLeft', wordKey: 'ControlLeft', paste: 'Ctrl+V',
+    keybar: [['ctrl', 'ControlLeft', 'Ctrl'], ['alt', 'AltLeft', 'Alt'], ['shift', 'ShiftLeft', 'Shift'], ['win', 'MetaLeft', 'Windows key']],
+    redo: ['ControlLeft', 'KeyY'], lineStart: ['Home'],
+    firewall: 'On the PC, allow Ghost through Windows Firewall. Windows asks the first time Ghost runs.',
+    cannot: 'Ctrl+Alt+Del and the Windows sign-in screen can’t be controlled remotely.',
+    shortcuts: [
+      { label: 'Start menu', keys: ['MetaLeft'], show: 'Win' },
+      { label: 'Switch apps', keys: ['AltLeft', 'Tab'], show: 'Alt Tab' },
+      { label: 'Task view', keys: ['MetaLeft', 'Tab'], show: 'Win Tab' },
+      { label: 'Show desktop', keys: ['MetaLeft', 'KeyD'], show: 'Win D' },
+      { label: 'File Explorer', keys: ['MetaLeft', 'KeyE'], show: 'Win E' },
+      { label: 'Search', keys: ['MetaLeft', 'KeyS'], show: 'Win S' },
+      { label: 'Snip a screenshot', keys: ['MetaLeft', 'ShiftLeft', 'KeyS'], show: 'Win Shift S' },
+      { label: 'Close window', keys: ['AltLeft', 'F4'], show: 'Alt F4' },
+      { label: 'Task Manager', keys: ['ControlLeft', 'ShiftLeft', 'Escape'], show: 'Ctrl Shift Esc' },
+      { sep: true },
+      { label: 'Copy', keys: ['ControlLeft', 'KeyC'], show: 'Ctrl C' },
+      { label: 'Paste', keys: ['ControlLeft', 'KeyV'], show: 'Ctrl V' },
+      { label: 'Undo', keys: ['ControlLeft', 'KeyZ'], show: 'Ctrl Z' },
+      { label: 'Select all', keys: ['ControlLeft', 'KeyA'], show: 'Ctrl A' }
+    ]
+  },
+  darwin: {
+    noun: 'Mac', system: 'macOS', trayPlace: 'in the menu bar',
+    command: 'MetaLeft', wordKey: 'AltLeft', paste: '⌘V',
+    keybar: [['⌘', 'MetaLeft', 'Command'], ['⌥', 'AltLeft', 'Option'], ['⌃', 'ControlLeft', 'Control'], ['⇧', 'ShiftLeft', 'Shift']],
+    redo: ['MetaLeft', 'ShiftLeft', 'KeyZ'], lineStart: ['MetaLeft', 'ArrowLeft'],
+    firewall: 'If the Mac’s firewall is on, allow Ghost in System Settings › Network › Firewall › Options.',
+    cannot: 'The Mac’s sign-in screen and Touch ID can’t be controlled remotely.',
+    shortcuts: [
+      { label: 'Spotlight search', keys: ['MetaLeft', 'Space'], show: '⌘ Space' },
+      { label: 'Switch apps', keys: ['MetaLeft', 'Tab'], show: '⌘ Tab' },
+      { label: 'Mission Control', keys: ['ControlLeft', 'ArrowUp'], show: '⌃ ↑' },
+      { label: 'Windows of this app', keys: ['ControlLeft', 'ArrowDown'], show: '⌃ ↓' },
+      { label: 'New window', keys: ['MetaLeft', 'KeyN'], show: '⌘ N' },
+      { label: 'Screenshot tools', keys: ['ShiftLeft', 'MetaLeft', 'Digit5'], show: '⇧ ⌘ 5' },
+      { label: 'Close window', keys: ['MetaLeft', 'KeyW'], show: '⌘ W' },
+      { label: 'Quit app', keys: ['MetaLeft', 'KeyQ'], show: '⌘ Q' },
+      { label: 'Force quit…', keys: ['AltLeft', 'MetaLeft', 'Escape'], show: '⌥ ⌘ Esc' },
+      { sep: true },
+      { label: 'Copy', keys: ['MetaLeft', 'KeyC'], show: '⌘ C' },
+      { label: 'Paste', keys: ['MetaLeft', 'KeyV'], show: '⌘ V' },
+      { label: 'Undo', keys: ['MetaLeft', 'KeyZ'], show: '⌘ Z' },
+      { label: 'Select all', keys: ['MetaLeft', 'KeyA'], show: '⌘ A' }
+    ]
+  }
+};
+HOSTS.linux = {
+  ...HOSTS.win32, system: 'Linux', trayPlace: 'in the system tray',
+  keybar: [...HOSTS.win32.keybar.slice(0, 3), ['super', 'MetaLeft', 'Super key']],
+  redo: ['ControlLeft', 'ShiftLeft', 'KeyZ'],
+  firewall: 'If the PC has a firewall, allow Ghost’s port (3000) through it.',
+  cannot: 'The sign-in screen can’t be controlled remotely.',
+  shortcuts: [
+    { label: 'Overview', keys: ['MetaLeft'], show: 'Super' },
+    { label: 'Switch apps', keys: ['AltLeft', 'Tab'], show: 'Alt Tab' },
+    { label: 'Show desktop', keys: ['MetaLeft', 'KeyD'], show: 'Super D' },
+    { label: 'Close window', keys: ['AltLeft', 'F4'], show: 'Alt F4' },
+    { sep: true },
+    ...HOSTS.win32.shortcuts.slice(-4)
+  ]
+};
+
+const hostKind = (platform) => HOSTS[platform] || HOSTS.win32;
+
+// The computer you are connecting to, or connected to.
+const remote = {
+  ...HOSTS.win32,
+  platform: 'win32',
+  get isMac() { return this.platform === 'darwin'; },
+  get isWindows() { return this.platform === 'win32'; },
+
+  set(platform) {
+    const next = HOSTS[platform] ? platform : 'win32';
+    const changed = next !== this.platform;
+    Object.assign(this, HOSTS[next], { platform: next });
+    if (changed && window.ghostInput) window.ghostInput.hostChanged();
+    // Fixed texts on the page that mention the computer.
+    for (const el of document.querySelectorAll('[data-say]')) el.textContent = this.worded(el.dataset.say);
+    for (const el of document.querySelectorAll('[data-say-title]')) el.title = this.worded(el.dataset.sayTitle);
+  },
+
+  // Ghost's texts are written for "the PC".
+  worded(text) { return this.noun === 'PC' ? text : text.replace(/\bPC\b/g, this.noun); }
+};
+
+// say`Send files to the PC` says "Mac" when that is what you control. Only the text itself
+// changes: names put in with ${...} stay as they are.
+function say(strings, ...values) {
+  return strings.reduce((out, s, i) => out + (i ? values[i - 1] : '') + remote.worded(s), '');
+}
+
+</script>
+  <script>
 // Ghost viewer: the Computers screen, adding and editing computers, and Settings.
 'use strict';
 
@@ -1807,7 +1935,7 @@ function paintStatuses() {
 
 function subline(c) {
   const parts = [prettyAddress(c.addr)];
-  if (c.lastUsed) parts.push(`used ${timeAgo(c.lastUsed)}`);
+  if (c.lastUsed) parts.push(timeAgo(c.lastUsed));
   return parts.join('  ·  ');
 }
 
@@ -1819,6 +1947,7 @@ function computerTile(c, index) {
       ? h('img', { src: thumbData, alt: '', draggable: 'false', decoding: 'async' })
       : h('div', { class: 'thumb-empty' }, h('div', { class: 'thumb-glyphs', 'aria-hidden': 'true' }, glyphField(c.id)), icon('ghost-mark')),
     h('span', { class: 'thumb-status pill' }, h('span', { class: `dot ${STATE_DOT[st]}` }), h('span', { class: 'st-text' }, STATE_TEXT[st])),
+    c.platform ? h('span', { class: 'thumb-system pill' }, hostKind(c.platform).system) : null,
     h('span', { class: 'thumb-play', 'aria-hidden': 'true' }, icon('i-arrow-right')));
 
   const more = h('button', { class: 'icon-btn c-menu', type: 'button', 'aria-label': `More for ${displayName(c)}`, title: 'More' }, icon('i-more'));
@@ -1906,22 +2035,25 @@ function computerMenu(c, anchor) {
 // A sleeping PC can't hear Ghost. This explains the ways to wake it.
 function wakeDialog(c) {
   const name = displayName(c);
+  const isMac = c.platform === 'darwin';
   const others = computers.filter((o) => o.id !== c.id);
   const d = openDialog({
     title: `Waking ${name}`,
-    subtitle: 'A sleeping PC can only be woken from inside its own home network.',
+    subtitle: 'A sleeping computer can only be woken from inside its own home network.',
     body: [
       h('p', null, 'A web page isn’t allowed to send the wake-up signal itself, so there are two ways:'),
       h('ol', { class: 'steps' },
-        h('li', null, h('b', null, 'From another PC running Ghost at home. '), others.length
+        h('li', null, h('b', null, 'From another computer running Ghost at home. '), others.length
           ? `Connect to it, tap its name at the left of the toolbar and choose “Wake ${name}”.`
-          : 'Add that PC here, connect to it, and its status menu offers to wake this one.'),
+          : 'Add that one here, connect to it, and its status menu offers to wake this one.'),
         h('li', null, h('b', null, 'With a Wake-on-LAN app or your router. '), 'Give it this network card address:')),
       h('div', { class: 'mac-list' }, c.macs.map((mac) => h('button', {
         class: 'btn btn-quiet mono', type: 'button', title: 'Copy',
         onclick: async () => { toast(await copyText(mac) ? 'Address copied' : 'Could not copy', { type: 'ok' }); }
       }, mac.toUpperCase(), icon('i-copy')))),
-      h('p', { class: 'faint small' }, 'Wake-on-LAN also has to be switched on in the PC’s BIOS and in its network card’s settings in Windows, and it usually needs a network cable. Simpler: keep “Keep this PC awake” on in Ghost, so it never sleeps.')
+      h('p', { class: 'faint small' }, isMac
+        ? 'The Mac needs “Wake for network access” switched on in System Settings › Energy. Simpler: leave “Keep this Mac awake” on in Ghost, so it never sleeps.'
+        : 'Wake-on-LAN also has to be switched on in the PC’s BIOS and in its network card’s settings in Windows, and it usually needs a network cable. Simpler: leave “Keep this PC awake” on in Ghost, so it never sleeps.')
     ],
     foot: [h('button', { class: 'btn btn-primary', type: 'button', onclick: () => d.close(null) }, 'Done')]
   });
@@ -1930,7 +2062,7 @@ function wakeDialog(c) {
 async function removeComputer(c) {
   const ok = await confirmDialog({
     title: `Remove ${displayName(c)}?`,
-    message: 'It disappears from this list on this device only. The PC and its PIN stay as they are.',
+    message: 'It disappears from this list on this device only. The computer and its PIN stay as they are.',
     confirm: 'Remove',
     danger: true
   });
@@ -1953,7 +2085,11 @@ async function refreshStatuses() {
       if (!prev) statuses.set(c.id, { state: 'checking', info: null, at: 0 });
       const r = await probe(c.addr);
       statuses.set(c.id, { ...r, at: Date.now() });
-      if (r.info && r.info.name && !c.name) { c.name = r.info.name; saveComputers(); }
+      if (r.info && ((r.info.name && !c.name) || (r.info.platform && r.info.platform !== c.platform))) {
+        c.name = c.name || r.info.name || '';
+        c.platform = r.info.platform || c.platform;
+        saveComputers();
+      }
     }));
   } finally {
     probing = false;
@@ -2015,10 +2151,10 @@ function openComputerDialog(existing) {
     switch (r.state) {
       case 'online': setStatus('ok', `Found ${pcName} · Ghost ${r.info.version}`); break;
       case 'busy': setStatus('ok', `Found ${pcName} · in use by another device right now`); break;
-      case 'paused': setStatus('ok', `Found ${pcName} · sharing is paused on the PC`); break;
-      case 'outdated': setStatus('bad', `Something answered, but it isn’t Ghost. If this PC still runs NeonJump, install Ghost ${VERSION} on it.`); break;
-      case 'blocked': setStatus('bad', 'This page is open over a secure link, so it can’t reach plain addresses. Use the PC’s secure link (https) instead.'); break;
-      default: setStatus('', 'Can’t reach it right now. Check that the PC is on and, if you’re away from home, that Tailscale is on. You can still save it.');
+      case 'paused': setStatus('ok', `Found ${pcName} · sharing is paused there`); break;
+      case 'outdated': setStatus('bad', `Something answered, but it isn’t Ghost. If it still runs NeonJump, install Ghost ${VERSION} there.`); break;
+      case 'blocked': setStatus('bad', 'This page is open over a secure link, so it can’t reach plain addresses. Use the computer’s secure link (https) instead.'); break;
+      default: setStatus('', 'Can’t reach it right now. Check that the computer is on and, if you’re away from home, that Tailscale is on. You can still save it.');
     }
     return lastResolved;
   }
@@ -2042,7 +2178,7 @@ function openComputerDialog(existing) {
     field({
       label: 'Address',
       input: addr,
-      hint: 'Shown in Ghost on the PC, under “Connect from your devices”.',
+      hint: 'Shown in Ghost on that computer, under “Connect from your devices”.',
       error: addrError
     }),
     status,
@@ -2061,7 +2197,7 @@ function openComputerDialog(existing) {
 
   const d = openDialog({
     title: editing ? 'Edit computer' : 'Add a computer',
-    subtitle: editing ? null : 'Install Ghost on your PC first. Its home screen shows the address to type here.',
+    subtitle: editing ? null : 'Install Ghost on it first. Its window shows the address to type here.',
     body: [form],
     foot,
     focus: editing ? name : addr
@@ -2079,7 +2215,7 @@ function openComputerDialog(existing) {
     const parsed = parseAddress(raw);
     if (!parsed) {
       addr.classList.add('invalid');
-      addrError.textContent = raw ? 'That doesn’t look like an address. Try something like 100.101.102.103' : 'Type the PC’s address.';
+      addrError.textContent = raw ? 'That doesn’t look like an address. Try something like 100.101.102.103' : 'Type the computer’s address.';
       addrError.hidden = false;
       addr.focus();
       return;
@@ -2108,6 +2244,7 @@ function openComputerDialog(existing) {
     target.pin = pinValue;
     target.pinKind = pin.input.inputMode === 'text' || /\D/.test(pinValue) ? 'text' : 'digits';
     target.auto = false;
+    if (r && r.info && r.info.platform) target.platform = r.info.platform;
     if (!existing) computers.push(target);
     if (r) statuses.set(target.id, { state: r.state, info: r.info, at: Date.now() });
     saveComputers();
@@ -2129,7 +2266,7 @@ function openSettings() {
     h('div', { class: 'section-title' }, 'This device'),
     h('div', { class: 'rows' },
       h('div', { class: 'row row-field' },
-        h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, 'Name'), h('div', { class: 'row-sub' }, 'The PC shows this name while you’re connected.')),
+        h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, 'Name'), h('div', { class: 'row-sub' }, 'The computer shows this name while you’re connected.')),
         deviceName)),
 
     h('div', { class: 'section-title' }, touchLike ? 'Touch' : 'Mouse and keyboard'),
@@ -2137,11 +2274,13 @@ function openSettings() {
       touchLike ? settingRow('Start in', 'Touch: tap where you want to click. Trackpad: drag to move a pointer, like a laptop.',
         segmented([{ value: 'touch', label: 'Touch' }, { value: 'trackpad', label: 'Trackpad' }], settings.inputMode, (v) => saveSettings({ inputMode: v }), 'Mouse mode')) : null,
       touchLike ? settingRow('Pointer speed', 'For trackpad mode.', speed) : null,
-      settingRow('Reverse scrolling', 'Flip the scroll direction on the PC.', switchControl(settings.reverseScroll, (v) => saveSettings({ reverseScroll: v }), 'Reverse scrolling')),
-      APPLE ? settingRow('Mac shortcuts', '⌘C, ⌘V, ⌘Z… work like Ctrl on the PC. ⌥ arrows jump words.', switchControl(settings.macShortcuts, (v) => saveSettings({ macShortcuts: v }), 'Mac shortcuts')) : null,
+      settingRow('Reverse scrolling', 'Flip the scroll direction.', switchControl(settings.reverseScroll, (v) => saveSettings({ reverseScroll: v }), 'Reverse scrolling')),
+      APPLE || !touchLike ? settingRow('Shortcuts like on this device',
+        APPLE ? '⌘C, ⌘V, ⌘Z… also work on a PC, and ⌥ with the arrows jumps words.' : 'Ctrl+C, Ctrl+V, Ctrl+Z… also work on a Mac.',
+        switchControl(settings.macShortcuts, (v) => saveSettings({ macShortcuts: v }), 'Shortcuts like on this device')) : null,
       touchLike ? settingRow('On-screen keyboard types', 'Keys work with shortcuts and games. Letters handle accents and other languages.',
         segmented([{ value: 'keys', label: 'Keys' }, { value: 'text', label: 'Letters' }], settings.typeMode, (v) => saveSettings({ typeMode: v }), 'Typing mode')) : null,
-      !touchLike ? settingRow('Pointer on this screen', 'What your own pointer looks like over the PC’s screen.',
+      !touchLike ? settingRow('Pointer on this screen', 'What your own pointer looks like over the other screen.',
         segmented([{ value: 'dot', label: 'Dot' }, { value: 'arrow', label: 'Arrow' }, { value: 'none', label: 'Hidden' }], settings.localCursor, (v) => saveSettings({ localCursor: v }), 'Local pointer')) : null),
 
     h('div', { class: 'section-title' }, 'Picture and sound'),
@@ -2149,7 +2288,7 @@ function openSettings() {
       settingRow('Picture', 'Auto adapts to your connection.',
         segmented([{ value: 'auto', label: 'Auto' }, { value: 'sharp', label: 'Sharp' }, { value: 'smooth', label: 'Smooth' }, { value: 'saver', label: 'Saver' }],
           settings.quality, (v) => saveSettings({ quality: v }), 'Picture quality')),
-      settingRow('Sound from the PC', null, switchControl(settings.sound, (v) => saveSettings({ sound: v }), 'Sound')),
+      settingRow('Sound from the computer', null, switchControl(settings.sound, (v) => saveSettings({ sound: v }), 'Sound')),
       settingRow('Connection stats', 'Show speed and delay while connected.', switchControl(settings.showStats, (v) => saveSettings({ showStats: v }), 'Connection stats')),
       settingRow('Video format', 'Auto picks the smoothest one for this device. Takes effect next time you connect.',
         segmented([{ value: 'auto', label: 'Auto' }, { value: 'h264', label: 'H.264' }, { value: 'vp9', label: 'VP9' }, { value: 'av1', label: 'AV1' }],
@@ -2165,7 +2304,7 @@ function openSettings() {
       icon('ghost-mark'),
       h('div', { class: 'about-text' },
         h('b', null, 'GHOST'), ` ${VERSION}`, h('br'),
-        'Your screen travels straight from your PC to this device, encrypted, with no account and no cloud in between.'))
+        'Your screen travels straight from your computer to this device, encrypted, with no account and no cloud in between.'))
   ];
 
   const d = openDialog({
@@ -2383,7 +2522,7 @@ function askPin(c, message) {
     pin.input.addEventListener('input', () => { pin.input.classList.remove('invalid'); });
     const d = openDialog({
       title: `PIN for ${displayName(c)}`,
-      subtitle: 'The PIN you chose in Ghost on the PC.',
+      subtitle: say`The PIN you chose in Ghost on the PC.`,
       body: [
         h('div', { class: 'field' }, pin.wrap, err),
         h('div', { class: 'rows' }, settingRow('Remember on this device', null, switchControl(true, (v) => { remember = v; }, 'Remember PIN')))
@@ -2456,6 +2595,7 @@ class Session {
 
   start() {
     hideHome();
+    remote.set(this.c.platform);
     connectScreen.show(this.c);
     view.open(this);
     this.connect();
@@ -2526,6 +2666,8 @@ class Session {
           this.c.macs = m.macs.filter((x) => /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(x)).slice(0, 4);
           saveComputers();
         }
+        if (m.platform && m.platform !== this.c.platform) { this.c.platform = m.platform; saveComputers(); }
+        remote.set(m.platform);
         if (m.name && !this.c.name) { this.c.name = m.name; saveComputers(); }
         if (this.rememberPin && this.pin && this.c.pin !== this.pin) { this.c.pin = this.pin; saveComputers(); }
         this.c.pinKind = /\D/.test(this.pin) ? 'text' : 'digits';
@@ -2878,7 +3020,7 @@ class Session {
       return view.notice({
         kind: 'warn', icon: 'i-alert',
         title: `Lost the connection to ${displayName(this.c)}`,
-        text: 'Check that the PC is on and, if you’re away from home, that Tailscale is on.',
+        text: say`Check that the PC is on and, if you’re away from home, that Tailscale is on.`,
         actions: [
           { label: 'Close', onClick: () => this.end('user') },
           { label: 'Reconnect', primary: true, onClick: () => { this.lostAt = Date.now(); this.retry = 0; this.connect(); view.reconnecting(this); } }
@@ -2905,7 +3047,7 @@ class Session {
     if (wasLost && this.updatingPc) {
       this.updatingPc = false;
       if (this.pcVersion !== this.versionBeforeUpdate) toast(`${displayName(this.c)} now runs Ghost ${this.pcVersion}`, { type: 'ok', id: 'update', duration: 9000, action: whatsNew });
-      else toast('The update didn’t install. Ghost on the PC says why, and tries again later.', { type: 'warn', id: 'update' });
+      else toast(say`The update didn’t install. Ghost on the PC says why, and tries again later.`, { type: 'warn', id: 'update' });
       return;
     }
     if (wasLost) return;
@@ -2914,13 +3056,13 @@ class Session {
       toast(`${displayName(this.c)} updated itself to Ghost ${this.pcVersion}`, { type: 'ok', icon: 'i-info', id: 'updated', duration: 9000, action: whatsNew });
     }
     if (this.pcUpdate) {
-      toast(`Ghost ${this.pcUpdate} is ready for this PC`, {
+      toast(say`Ghost ${this.pcUpdate} is ready for this PC`, {
         type: 'info', icon: 'i-info', id: 'update', duration: 9000,
         action: { label: 'Update now', onClick: () => this.updatePc() }
       });
     } else if (isNewerVersion(this.pcVersion, VERSION) && !/^https?:$/.test(location.protocol)) {
       // The one-file viewer and the phone app don't update with the PC.
-      toast(`The PC runs Ghost ${this.pcVersion}, this viewer is ${VERSION}. Open the PC’s address in your browser for the newest viewer.`, { type: 'info', id: 'viewer-old', duration: 8000 });
+      toast(say`The PC runs Ghost ${this.pcVersion}, this viewer is ${VERSION}. Open the PC’s address in your browser for the newest viewer.`, { type: 'info', id: 'viewer-old', duration: 8000 });
     }
   }
 
@@ -2939,7 +3081,7 @@ class Session {
       this.updatingPc = true;
       this.pausedOnPc = true;
       if (this.everLive) {
-        toast(message || 'Ghost is updating on the PC. It reconnects by itself.', { type: 'info', spinner: true, id: 'update', duration: 60000 });
+        toast(message || say`Ghost is updating on the PC. It reconnects by itself.`, { type: 'info', spinner: true, id: 'update', duration: 60000 });
         return this.lose('paused');
       }
       return this.fail('paused');
@@ -2953,13 +3095,13 @@ class Session {
     this.wasKicked = true;
     this.teardown();
     if (!this.everLive) {
-      return connectScreen.fail(this.stage, reason === 'replaced' ? 'Another device took over' : 'The PC ended the session', [message || ''].filter(Boolean), {});
+      return connectScreen.fail(this.stage, reason === 'replaced' ? 'Another device took over' : say`The PC ended the session`, [message || ''].filter(Boolean), {});
     }
     this.live = false;
     view.notice({
       kind: 'warn',
       icon: 'i-info',
-      title: reason === 'replaced' ? 'Another device took over' : 'Session ended on the PC',
+      title: reason === 'replaced' ? 'Another device took over' : say`Session ended on the PC`,
       text: message || '',
       actions: [
         { label: 'Close', onClick: () => this.end('user') },
@@ -3061,9 +3203,9 @@ function failText(kind, c, detail) {
       return {
         title: `Can’t reach ${name}`,
         tips: [
-          'Check that the PC is on and awake (not asleep), and that Ghost is running: look for the ghost icon by the clock.',
-          'Just restarted the PC? Ghost starts once someone has signed in to Windows.',
-          'Away from home? Turn on Tailscale on this device and on the PC.',
+          say`Check that the PC is on and awake (not asleep), and that Ghost is running: look for the ghost icon ${remote.trayPlace}.`,
+          say`Just restarted the PC? Ghost starts once someone has signed in to ${remote.system}.`,
+          say`Away from home? Turn on Tailscale on this device and on the PC.`,
           `Check the address: ${prettyAddress(c.addr)}`
         ],
         edit: true
@@ -3071,15 +3213,15 @@ function failText(kind, c, detail) {
     case 'no-signal':
       return {
         title: `${name} answered, but wouldn’t start a session`,
-        tips: ['Something between the two devices is blocking the live connection. Try again, or restart Ghost on the PC.'],
+        tips: [say`Something between the two devices is blocking the live connection. Try again, or restart Ghost on the PC.`],
         edit: true
       };
     case 'outdated':
       return {
         title: `${name} needs Ghost`,
         tips: [
-          'Something answered at this address, but it isn’t Ghost. If the PC still runs NeonJump, that’s it.',
-          `Install Ghost ${VERSION} on the PC. It replaces NeonJump and keeps your PIN and settings.`
+          say`Something answered at this address, but it isn’t Ghost. If the PC still runs NeonJump, that’s it.`,
+          say`Install Ghost ${VERSION} on the PC. It replaces NeonJump and keeps your PIN and settings.`
         ],
         edit: true
       };
@@ -3088,14 +3230,14 @@ function failText(kind, c, detail) {
         title: 'This page can’t open plain addresses',
         tips: [
           'You opened Ghost through a secure (https) link, and browsers block plain http addresses from secure pages.',
-          'Edit this computer to use the PC’s secure link instead.'
+          say`Edit this computer to use the PC’s secure link instead.`
         ],
         edit: true
       };
     case 'paused':
       return {
         title: `Sharing is paused on ${name}`,
-        tips: ['On the PC, click the ghost icon by the clock and choose Resume sharing.']
+        tips: [say`On the PC, click the ghost icon ${remote.trayPlace} and choose Resume sharing.`]
       };
     case 'locked':
       return { title: 'Too many wrong PINs', tips: [detail || 'Wait a few minutes, then try again.'], retry: true };
@@ -3105,8 +3247,8 @@ function failText(kind, c, detail) {
       return {
         title: `${name} isn’t answering`,
         tips: [
-          'Ghost on the PC may be busy starting up. Try again in a few seconds.',
-          'If the PC has just been turned on, sign in to Windows first: Ghost starts after you sign in.'
+          say`Ghost on the PC may be busy starting up. Try again in a few seconds.`,
+          say`If the PC has just been turned on, sign in to ${remote.system} first: Ghost starts after you sign in.`
         ]
       };
     case 'no-stream':
@@ -3115,7 +3257,7 @@ function failText(kind, c, detail) {
         title: 'Your PIN worked, but the picture couldn’t get through',
         tips: [
           'Away from home? Make sure Tailscale is on, on both devices.',
-          'On the PC, allow Ghost through Windows Firewall. Windows asks the first time Ghost runs.',
+          remote.firewall,
           detail ? `Details: ${detail}` : null
         ].filter(Boolean)
       };
@@ -3131,7 +3273,18 @@ function saveBlob(blob, name) {
   setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
 }
 
+// Any picture this browser can show, as a PNG.
+async function toPng(blob) {
+  const img = await createImageBitmap(blob);
+  const canvas = h('canvas', { width: img.width, height: img.height });
+  canvas.getContext('2d').drawImage(img, 0, 0);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('unreadable'))), 'image/png'));
+}
+
 // ---------- Sending files to the PC, and getting files from it ----------
+const FILE_CHUNK = 60 * 1024;
+const MAX_AHEAD = 24 * 1024 * 1024;     // how much may be on its way before the PC confirms it
+
 class FileSender {
   constructor(s) {
     this.s = s;
@@ -3163,7 +3316,7 @@ class FileSender {
   wait(id, type, ms) {
     return new Promise((resolve, reject) => {
       const key = `${id}:${type}`;
-      const timer = setTimeout(() => { this.waiters.delete(key); reject(new Error('the PC didn’t answer')); }, ms);
+      const timer = setTimeout(() => { this.waiters.delete(key); reject(new Error(say`the PC didn’t answer`)); }, ms);
       this.waiters.set(key, (m) => { clearTimeout(timer); this.waiters.delete(key); resolve(m); });
     });
   }
@@ -3173,6 +3326,13 @@ class FileSender {
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (typeof m.type === 'string' && m.type.startsWith('pull-')) return this.onPull(m);
+    const job = this.current;
+    if (job && job.id === m.id) {
+      if (m.type === 'file-got') job.stored = Number(m.bytes) || 0;
+      // The PC stopped saving (a full disk, for example).
+      if (m.type === 'file-failed') { job.error = m.error || say`The PC couldn’t save this file.`; this.answer(m.id, { ok: false, error: job.error }); }
+      if (job.wake) job.wake();
+    }
     const w = this.waiters.get(`${m.id}:${m.type}`);
     if (w) w(m);
   }
@@ -3181,10 +3341,10 @@ class FileSender {
   // The files are picked in a window on the PC (you see and use it through the picture).
   requestFromPc() {
     if (!this.s.live) { toast('Connect first.', { type: 'warn' }); return; }
-    if (this.pull || this.pullAsked) { toast('Pick the files in the window on the PC.', { type: 'info', id: 'pull-ask' }); return; }
+    if (this.pull || this.pullAsked) { toast(say`Pick the files in the window on the PC.`, { type: 'info', id: 'pull-ask' }); return; }
     this.pullAsked = true;
     this.s.send({ type: 'file-pull' });
-    toast('A file window opened on the PC. Pick the files there and press Send.', { type: 'info', icon: 'i-download', id: 'pull-ask', duration: 9000 });
+    toast(say`A file window opened on the PC. Pick the files there and press Send.`, { type: 'info', icon: 'i-download', id: 'pull-ask', duration: 9000 });
   }
 
   onPull(m) {
@@ -3196,7 +3356,7 @@ class FileSender {
         if (m.error) toast(m.error, { type: 'error' });
         return;
       case 'pull-skip':
-        toast(`${m.name} is too big (${formatBytes(m.size)}). ${m.error || ''}`.trim(), { type: 'warn', duration: 7000 });
+        toast(m.tooBig ? `${m.name} is too big (${formatBytes(m.size)}). ${m.error}` : `${m.name}: ${m.error}`, { type: 'warn', duration: 7000 });
         return;
       case 'pull-start': {
         this.pullAsked = false;
@@ -3240,68 +3400,88 @@ class FileSender {
     }
   }
 
+  // Puts a picture on the PC's clipboard and pastes it there.
+  async addPicture(blob) {
+    try {
+      const ready = /^image\/(png|jpeg)$/.test(blob.type) ? blob : await toPng(blob);
+      this.queue.push(Object.assign(new File([ready], 'picture'), { picture: true }));
+      this.pump();
+    } catch { toast('This picture can’t be read here.', { type: 'error' }); }
+  }
+
   async sendOne(file) {
     const ch = this.s.channels.files;
     if (!ch || ch.readyState !== 'open') throw new Error('not connected');
-    const id = uid();
-    const job = { id, cancelled: false };
+    const { picture = false } = file;
+    const what = picture ? 'the picture' : file.name;
+    const job = { id: uid(), cancelled: false, error: null, stored: null, wake: null };
+    const { id } = job;
     this.current = job;
-    const t = toast(`Sending ${file.name}`, {
+    const t = toast(`Sending ${what}`, {
       spinner: true, progress: true, duration: 0, id: `file-${id}`,
-      action: { label: 'Cancel', onClick: () => { job.cancelled = true; } }
+      action: { label: 'Cancel', onClick: () => { job.cancelled = true; if (job.wake) job.wake(); } }
+    });
+    // Waits for news: more room on the line, more saved on the PC, or a cancel.
+    const news = () => new Promise((resolve) => {
+      const done = () => { clearTimeout(timer); ch.removeEventListener('bufferedamountlow', done); job.wake = null; resolve(); };
+      const timer = setTimeout(done, 1000);
+      ch.addEventListener('bufferedamountlow', done);
+      job.wake = done;
     });
     try {
-      ch.send(JSON.stringify({ type: 'file-start', id, name: file.name, size: file.size }));
+      ch.send(JSON.stringify({ type: 'file-start', id, name: file.name, size: file.size, picture }));
       const ack = await this.wait(id, 'file-ack', 15000);
-      if (!ack.ok) { t.fail(ack.error || 'The PC couldn’t save this file.'); return; }
-      const CHUNK = 60 * 1024;
+      if (!ack.ok) { t.fail(ack.error || say`The PC couldn’t save this file.`); return; }
       ch.bufferedAmountLowThreshold = 512 * 1024;
       let sent = 0;
       let lastPaint = 0;
       while (sent < file.size) {
+        if (job.error) { t.fail(job.error); return; }
         if (job.cancelled || !this.s.live) {
           try { ch.send(JSON.stringify({ type: 'file-abort', id })); } catch { /* ignore */ }
-          toast(`Stopped sending ${file.name}`, { type: 'info', icon: 'i-x' });
+          toast(`Stopped sending ${what}`, { type: 'info', icon: 'i-x' });
           return;
         }
-        if (ch.bufferedAmount > 4 * 1024 * 1024) {
-          await new Promise((r) => {
-            const done = () => { ch.removeEventListener('bufferedamountlow', done); clearTimeout(tm); r(); };
-            const tm = setTimeout(done, 1000);
-            ch.addEventListener('bufferedamountlow', done);
-          });
-          continue;
-        }
-        const buf = await file.slice(sent, sent + CHUNK).arrayBuffer();
+        // Never far ahead of the network, nor of a slow disk on the PC.
+        const farAhead = job.stored !== null && sent - job.stored > MAX_AHEAD;
+        if (ch.bufferedAmount > 4 * 1024 * 1024 || farAhead) { await news(); continue; }
+        const buf = await file.slice(sent, sent + FILE_CHUNK).arrayBuffer();
+        if (ch.readyState !== 'open') continue;
         ch.send(buf);
         sent += buf.byteLength;
         const now = performance.now();
         if (now - lastPaint > 120 || sent >= file.size) {
           lastPaint = now;
-          t.progress(file.size ? sent / file.size : 1);
-          t.text(`Sending ${file.name} · ${formatBytes(sent)} of ${formatBytes(file.size)}`);
+          t.progress(sent / file.size);
+          t.text(`Sending ${what} · ${formatBytes(sent)} of ${formatBytes(file.size)}`);
         }
       }
+      const saved = this.wait(id, 'file-done', 120000);
       ch.send(JSON.stringify({ type: 'file-end', id }));
-      t.text(`Saving ${file.name} on the PC…`);
-      const done = await this.wait(id, 'file-done', 120000);
-      if (done.ok) t.done(`${done.savedAs || file.name} is in Downloads › Ghost on the PC`, 5000);
-      else t.fail(`The PC couldn’t save ${file.name}.`);
+      t.text(picture ? say`Pasting the picture on the PC…` : say`Saving ${file.name} on the PC…`);
+      const done = await saved;
+      if (!done.ok) t.fail(done.error || say`The PC couldn’t save ${what}.`);
+      else t.done(picture ? say`Pasted on the PC` : say`${done.savedAs || file.name} is in Downloads › Ghost on the PC`, picture ? 2500 : 5000);
     } finally {
       if (t.el.isConnected && t.el.querySelector('.spinner')) t.dismiss();
       this.current = null;
     }
   }
 
+  // Answers everything still waiting for this file.
+  answer(id, m) {
+    for (const [key, fn] of [...this.waiters]) if (key.startsWith(`${id}:`)) fn({ id, ...m });
+  }
+
   abortAll() {
     if (this.pull) { this.pull.toast.dismiss(); this.pull = null; }
     this.pullAsked = false;
-    if (this.current) this.current.cancelled = true;
     this.queue = [];
-    for (const [key, fn] of [...this.waiters]) {
-      const [id, type] = key.split(':');
-      fn({ id, type, ok: false, error: 'Disconnected' });
-    }
+    const job = this.current;
+    if (!job) return;
+    job.cancelled = true;
+    this.answer(job.id, { ok: false, error: 'The connection dropped before the file was complete.' });
+    if (job.wake) job.wake();
   }
 }
 
@@ -3362,24 +3542,6 @@ const QUALITY_INFO = [
   { value: 'saver', label: 'Data saver', sub: 'For slow or metered connections' }
 ];
 
-const SHORTCUTS = [
-  { label: 'Start menu', keys: ['MetaLeft'], show: 'Win' },
-  { label: 'Switch apps', keys: ['AltLeft', 'Tab'], show: 'Alt Tab' },
-  { label: 'Task view', keys: ['MetaLeft', 'Tab'], show: 'Win Tab' },
-  { label: 'Show desktop', keys: ['MetaLeft', 'KeyD'], show: 'Win D' },
-  { label: 'File Explorer', keys: ['MetaLeft', 'KeyE'], show: 'Win E' },
-  { label: 'Search', keys: ['MetaLeft', 'KeyS'], show: 'Win S' },
-  { label: 'Snip a screenshot', keys: ['MetaLeft', 'ShiftLeft', 'KeyS'], show: 'Win Shift S' },
-  { label: 'Close window', keys: ['AltLeft', 'F4'], show: 'Alt F4' },
-  { label: 'Task Manager', keys: ['ControlLeft', 'ShiftLeft', 'Escape'], show: 'Ctrl Shift Esc' },
-  { label: 'Lock the PC', keys: ['MetaLeft', 'KeyL'], show: 'Win L', warn: true },
-  { sep: true },
-  { label: 'Copy', keys: ['ControlLeft', 'KeyC'], show: 'Ctrl C' },
-  { label: 'Paste', keys: ['ControlLeft', 'KeyV'], show: 'Ctrl V' },
-  { label: 'Undo', keys: ['ControlLeft', 'KeyZ'], show: 'Ctrl Z' },
-  { label: 'Select all', keys: ['ControlLeft', 'KeyA'], show: 'Ctrl A' }
-];
-
 const view = {
   s: null,
   remoteClip: '',
@@ -3396,6 +3558,13 @@ const view = {
     this.locked = false;
     this.displayMode = null;
     this.sizeMenuOpen = false;
+    this.watchOnly = false;
+    this.noInput = false;
+    this.guide = null;
+    this.paintStatus = null;
+    this.quietFit = false;
+    this.fittedFor = null;
+    this.delays = [];
     this.remoteClip = '';
     this.pendingClip = null;
     this.layout.zoom = 1;
@@ -3437,7 +3606,7 @@ const view = {
     $('keybar').hidden = true;
     $('pointerRing').hidden = true;
     document.body.classList.remove('in-session');
-    for (const t of document.querySelectorAll('.toast[data-toast^="file-"], .toast[data-toast="clip"], .toast[data-toast="sound"]')) t.remove();
+    for (const t of document.querySelectorAll('.toast[data-toast^="file-"], .toast[data-toast="clip"], .toast[data-toast="sound"], .toast[data-toast="tip"]')) t.remove();
     this.s = null;
   },
 
@@ -3445,7 +3614,7 @@ const view = {
     const el = $('session');
     el.classList.add('live');
     el.classList.remove('reconnecting');
-    this.notice(this.locked ? this.lockedNotice() : null);
+    this.notice(this.stateNotice());
     this.relayout();
     keepAwake.on();
     this.applyStatsVisibility();
@@ -3463,12 +3632,12 @@ const view = {
   },
 
   firstTips() {
-    if (!IS_TOUCH_DEVICE || store.getRaw('ghost.tip.gestures')) return;
+    if (!IS_TOUCH_DEVICE || !$('notice').hidden || store.getRaw('ghost.tip.gestures')) return;
     store.setRaw('ghost.tip.gestures', '1');
     toast(settings.inputMode === 'trackpad'
       ? 'Trackpad mode: drag to move the pointer, tap to click, two fingers to scroll or right-click.'
       : 'Tap to click. Two fingers scroll, pinch to zoom, two-finger tap right-clicks. Three fingers: keyboard.',
-    { type: 'info', icon: 'i-touch', duration: 7000 });
+    { type: 'info', icon: 'i-touch', id: 'tip', duration: 7000 });
   },
 
   // ---------- picture layout ----------
@@ -3688,8 +3857,9 @@ const view = {
     if (!canPull) { $('filePick').click(); this.toolbar.arm(2500); return; }
     openMenu(anchor, [
       menuTitle('Files'),
-      menuItem({ icon: 'i-upload', label: 'Send files to the PC', sub: 'They land in Downloads › Ghost', onClick: () => $('filePick').click() }),
-      menuItem({ icon: 'i-download', label: 'Get files from the PC', sub: 'Pick them in a window on the PC', onClick: () => s.files.requestFromPc() })
+      menuItem({ icon: 'i-upload', label: say`Send files to the PC`, sub: 'They land in Downloads › Ghost', onClick: () => $('filePick').click() }),
+      menuItem({ icon: 'i-download', label: say`Get files from the PC`, sub: say`Pick them in a window on the PC`, onClick: () => s.files.requestFromPc() }),
+      s.hostInfo.picture ? menuItem({ icon: 'i-image', label: 'Paste a picture', sub: say`Goes straight into the app that’s open on the PC`, onClick: () => $('picturePick').click() }) : null
     ], { onClose: () => this.menuClosed() });
   },
 
@@ -3704,21 +3874,23 @@ const view = {
     const s = this.s;
     this.sizeAnchor = anchor;
     const m = this.displayMode;
-    const items = [menuTitle('Screen size on the PC')];
+    const items = [menuTitle(say`Screen size on the PC`)];
     if (!m) {
-      items.push(h('div', { class: 'menu-row' }, h('span', { class: 'spinner' }), h('span', { class: 'grow faint' }, 'Asking the PC…')));
+      items.push(h('div', { class: 'menu-row' }, h('span', { class: 'spinner' }), h('span', { class: 'grow faint' }, say`Asking the PC…`)));
       s.send({ type: 'display-mode', op: 'list' });
     } else if (m.supported === false) {
-      items.push(h('div', { class: 'menu-foot' }, 'Changing the screen size works when the PC runs Windows.'));
+      items.push(h('div', { class: 'menu-foot' }, 'Changing the screen size works on Windows PCs.'));
     } else if (!m.modes || !m.modes.length) {
-      items.push(h('div', { class: 'menu-foot' }, m.error || 'The PC didn’t list its screen sizes.'));
+      items.push(h('div', { class: 'menu-foot' }, m.error || say`The PC didn’t list its screen sizes.`));
     } else {
-      const fit = this.deviceScreen();
       items.push(menuItem({
         icon: 'i-fit', label: IS_TOUCH_DEVICE ? 'Fit this phone or tablet' : 'Fit this screen',
-        sub: 'Picks the PC screen size closest to this device',
-        onClick: () => this.askDisplayMode({ op: 'fit', width: fit.width, height: fit.height })
+        sub: say`Picks the PC screen size closest to this device`,
+        onClick: () => this.fitScreen()
       }));
+      items.push(h('div', { class: 'menu-row' },
+        h('span', { class: 'grow' }, 'Fit every time I connect', h('span', { class: 'mi-sub' }, 'On this device only')),
+        switchControl(!!s.c.autoFit, (on) => { s.c.autoFit = on; saveComputers(); if (on) { closeMenu(); this.fitScreen(); } }, 'Fit every time I connect')));
       items.push(menuSep());
       for (const mode of m.modes) {
         items.push(menuItem({
@@ -3727,16 +3899,22 @@ const view = {
           onClick: () => this.askDisplayMode({ op: 'set', width: mode.width, height: mode.height })
         }));
       }
-      if (m.changed) items.push(menuSep(), menuItem({ icon: 'i-monitor', label: 'Back to the PC’s normal size', onClick: () => this.askDisplayMode({ op: 'reset' }) }));
-      items.push(h('div', { class: 'menu-foot' }, 'Ghost puts the PC’s screen back when you disconnect.'));
+      if (m.changed) items.push(menuSep(), menuItem({ icon: 'i-monitor', label: say`Back to the PC’s normal size`, onClick: () => this.askDisplayMode({ op: 'reset' }) }));
+      items.push(h('div', { class: 'menu-foot' }, say`Ghost puts the PC’s screen back when you disconnect.`));
     }
     openMenu(anchor, items, { force: true, onClose: () => { this.sizeMenuOpen = false; this.menuClosed(); } });
     this.sizeMenuOpen = true;
   },
 
+  fitScreen(quietly) {
+    this.quietFit = !!quietly;
+    this.askDisplayMode({ op: 'fit', ...this.deviceScreen() });
+  },
+
   askDisplayMode(msg) {
     this.s.send({ type: 'display-mode', ...msg });
-    toast('Changing the PC’s screen size…', { type: 'info', spinner: true, id: 'display', duration: 6000 });
+    if (this.quietFit) return;
+    toast(say`Changing the PC’s screen size…`, { type: 'info', spinner: true, id: 'display', duration: 6000 });
   },
 
   onDisplayMode(m) {
@@ -3748,8 +3926,11 @@ const view = {
     }
     const t = document.querySelector('.toast[data-toast="display"]');
     if (t) t.remove();
-    if (!m.ok) { toast(m.error || 'The PC couldn’t change its screen size.', { type: 'error', id: 'display' }); return; }
-    toast(m.op === 'reset' ? 'The PC’s screen is back to normal' : m.same ? `The PC is already at ${m.width} × ${m.height}` : `The PC’s screen is now ${m.width} × ${m.height}`, { type: 'ok', id: 'display' });
+    const quiet = this.quietFit;
+    this.quietFit = false;
+    if (quiet && (!m.ok || m.same)) return;
+    if (!m.ok) { toast(m.error || say`The PC couldn’t change its screen size.`, { type: 'error', id: 'display' }); return; }
+    toast(m.op === 'reset' ? say`The PC’s screen is back to normal` : m.same ? say`The PC is already at ${m.width} × ${m.height}` : say`The PC’s screen is now ${m.width} × ${m.height}`, { type: 'ok', id: 'display' });
     this.layout.zoom = 1;
     requestAnimationFrame(() => this.relayout());
   },
@@ -3772,32 +3953,49 @@ const view = {
   statusMenu(anchor) {
     const s = this.s;
     const st = s.localStats || {};
-    const hs = s.hostStats || {};
+    const live = h('div');
+    this.paintStatus = () => live.replaceChildren(...this.statusFigures());
+    this.paintStatus();
     const items = [
       menuTitle(displayName(s.c)),
       h('div', { class: 'menu-row mono small' },
         h('span', { class: 'grow faint' }, prettyAddress(s.c.addr)),
-        st.link ? h('span', { class: 'pill' }, st.link) : null),
-      h('div', { class: 'menu-stats mono' },
-        statCell('Delay', st.rtt != null ? `${st.rtt} ms` : '–'),
-        statCell('Picture', st.width ? `${st.width}×${st.height}` : '–'),
-        statCell('Frames', st.fps != null ? `${st.fps} fps` : '–'),
-        statCell('Speed', st.kbps != null ? formatRate(st.kbps) : (hs.kbps != null ? formatRate(hs.kbps) : '–'))),
-      hs.pc ? h('div', { class: 'menu-stats mono' },
-        statCell('PC processor', hs.pc.cpu != null ? `${hs.pc.cpu} %` : '–'),
-        statCell('PC memory', hs.pc.memTotal ? `${Math.round((hs.pc.memUsed / hs.pc.memTotal) * 100)} %` : '–'),
-        statCell('Disk free', hs.pc.diskFree != null ? formatBytes(hs.pc.diskFree) : '–'),
-        statCell('PC on for', hs.pc.uptime != null ? formatUptime(hs.pc.uptime) : '–')) : null,
+        this.noInput ? h('span', { class: 'pill warn' }, 'view only') : null),
+      live,
       menuSep(),
       ...this.wakeItems(),
       menuItem({ icon: 'i-chart', label: 'Show connection stats', checked: this.hudOn, onClick: () => { saveSettings({ showStats: !settings.showStats }); this.applyStatsVisibility(); } }),
       IS_TOUCH_DEVICE && this.layout.zoom > 1.01 ? menuItem({ icon: 'i-fit', label: 'Zoom out to fit', onClick: () => { this.layout.zoom = 1; this.relayout(); } }) : null,
       menuItem({ icon: 'i-x', label: 'Release stuck keys and mouse', onClick: () => { window.ghostInput.releaseAll(); toast('Released all keys and buttons', { type: 'ok', id: 'released' }); } }),
-      s.pcUpdate ? menuItem({ icon: 'i-info', label: `Update this PC to Ghost ${s.pcUpdate}`, sub: 'Reconnects by itself in about a minute', onClick: () => s.updatePc() }) : null,
+      s.pcUpdate ? menuItem({ icon: 'i-info', label: say`Update this PC to Ghost ${s.pcUpdate}`, sub: 'Reconnects by itself in about a minute', onClick: () => s.updatePc() }) : null,
       menuSep(),
       menuItem({ icon: 'i-power', label: 'Disconnect', danger: true, onClick: () => s.end('user') })
     ];
-    openMenu(anchor, items, { onClose: () => this.menuClosed(), className: 'menu-status' });
+    openMenu(anchor, items, { onClose: () => { this.paintStatus = null; this.menuClosed(); }, className: 'menu-status' });
+  },
+
+  // The live figures in the status menu: the connection, then the computer itself.
+  statusFigures() {
+    const st = this.s.localStats || {};
+    const hs = this.s.hostStats || {};
+    const pc = hs.pc;
+    const kbps = st.kbps != null ? st.kbps : hs.kbps;
+    return [
+      h('div', { class: 'menu-stats mono' },
+        h('div', { class: 'stat stat-wide' },
+          h('span', { class: 'stat-k' }, 'Delay'),
+          h('span', { class: 'stat-v' }, st.rtt != null ? `${st.rtt} ms` : '–'),
+          sparkline(this.delays)),
+        statCell('Picture', st.width ? `${st.width}×${st.height}` : '–'),
+        statCell('Frames', st.fps != null ? `${st.fps} fps` : '–'),
+        statCell('Speed', kbps != null ? formatRate(kbps) : '–'),
+        statCell('Link', st.link || '–')),
+      pc ? h('div', { class: 'menu-stats mono' },
+        statCell(say`PC processor`, pc.cpu != null ? `${pc.cpu} %` : '–'),
+        statCell(say`PC memory`, pc.memTotal ? `${Math.round((pc.memUsed / pc.memTotal) * 100)} %` : '–'),
+        statCell('Disk free', pc.diskFree != null ? formatBytes(pc.diskFree) : '–'),
+        statCell(say`PC on for`, pc.uptime != null ? formatUptime(pc.uptime) : '–')) : null
+    ].filter(Boolean);
   },
 
   // Other saved computers that this PC can wake over the home network.
@@ -3841,13 +4039,13 @@ const view = {
           height: `${Math.max(14, x.bounds.height * k - 4)}px`
         },
         onclick: () => pick(x.id)
-      }, String((x.index != null ? x.index : i) + 1))));
+      }, String(x.index || i + 1))));
     const items = [
       menuTitle('Show display'),
       map,
       ...list.map((x, i) => menuItem({
         icon: 'i-monitor',
-        label: x.label || `Display ${(x.index != null ? x.index : i) + 1}`,
+        label: x.label || `Display ${x.index || i + 1}`,
         sub: `${x.pixels ? `${x.pixels.width} × ${x.pixels.height}` : `${x.bounds.width} × ${x.bounds.height}`}${x.primary ? ' · main' : ''}`,
         checked: String(x.id) === String(d.activeId),
         onClick: () => pick(x.id)
@@ -3857,8 +4055,8 @@ const view = {
   },
 
   shortcutsMenu(anchor) {
-    const items = [menuTitle('Send to the PC')];
-    for (const sc of SHORTCUTS) {
+    const items = [menuTitle(say`Send to the PC`)];
+    for (const sc of remote.shortcuts) {
       if (sc.sep) { items.push(menuSep()); continue; }
       items.push(menuItem({ label: sc.label, keys: sc.show, onClick: () => window.ghostInput.combo(sc.keys) }));
     }
@@ -3867,8 +4065,20 @@ const view = {
       items.push(menuItem({ icon: 'i-keyboard', label: $('keybar').hidden ? 'Show the key bar' : 'Hide the key bar', onClick: () => window.ghostInput.toggleKeybar() }));
     }
     items.push(menuItem({ icon: 'i-x', label: 'Release stuck keys and mouse', onClick: () => { window.ghostInput.releaseAll(); toast('Released all keys and buttons', { type: 'ok', id: 'released' }); } }));
-    items.push(h('div', { class: 'menu-foot' }, 'Ctrl+Alt+Del and the Windows sign-in screen can’t be controlled remotely.'));
+    if (this.s.hostInfo && this.s.hostInfo.lock) items.push(menuItem({ icon: 'i-lock', label: say`Lock the PC…`, onClick: () => this.askLock() }));
+    items.push(h('div', { class: 'menu-foot' }, remote.cannot));
     openMenu(anchor, items, { onClose: () => this.menuClosed() });
+  },
+
+  async askLock() {
+    const s = this.s;
+    const ok = await confirmDialog({
+      title: `Lock ${displayName(s.c)}?`,
+      message: say`Ghost can’t unlock it again from here: someone has to sign in at the PC. To keep it reachable, just disconnect instead.`,
+      confirm: 'Lock it',
+      danger: true
+    });
+    if (ok && this.s === s) s.send({ type: 'lock' });
   },
 
   qualityMenu(anchor) {
@@ -3884,15 +4094,15 @@ const view = {
         }
       }));
     }
-    if (!s.hostInfo || s.hostInfo.platform === 'win32') {
-      items.push(menuItem({ icon: 'i-monitor', label: 'Screen size on the PC…', sub: 'Make the PC’s screen fit this device', keepOpen: true, onClick: () => { closeMenu(); this.screenSizeMenu(anchor); } }));
+    if (remote.isWindows) {
+      items.push(menuItem({ icon: 'i-monitor', label: say`Screen size on the PC…`, sub: say`Make the PC’s screen fit this device`, keepOpen: true, onClick: () => { closeMenu(); this.screenSizeMenu(anchor); } }));
     }
     items.push(menuSep(), menuTitle('Sound'));
     const hasSound = !s.hostInfo || s.hostInfo.sound !== false;
     items.push(h('div', { class: 'menu-row' },
       icon(settings.sound ? 'i-volume' : 'i-mute', 'menu-row-icon'),
-      h('span', { class: 'grow' }, 'Sound from the PC', !hasSound ? h('span', { class: 'mi-sub' }, 'Turned off in Ghost on the PC') : null),
-      switchControl(settings.sound && hasSound, (on) => this.setSound(on), 'Sound from the PC')));
+      h('span', { class: 'grow' }, say`Sound from the PC`, !hasSound ? h('span', { class: 'mi-sub' }, say`Turned off in Ghost on the PC`) : null),
+      switchControl(settings.sound && hasSound, (on) => this.setSound(on), say`Sound from the PC`)));
     items.push(h('div', { class: 'menu-row' },
       icon('i-chart', 'menu-row-icon'),
       h('span', { class: 'grow' }, 'Connection stats'),
@@ -3917,15 +4127,15 @@ const view = {
 
   clipboardMenu(anchor) {
     const s = this.s;
-    const ta = h('textarea', { class: 'input', placeholder: 'Type or paste text for the PC', rows: '3', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
-    const sendClip = h('button', { class: 'btn btn-secondary btn-sm', type: 'button' }, 'Copy to PC');
-    const typeIt = h('button', { class: 'btn btn-secondary btn-sm', type: 'button', title: 'Types the text on the PC, for boxes that don’t allow pasting' }, 'Type it');
+    const ta = h('textarea', { class: 'input', placeholder: say`Type or paste text for the PC`, rows: '3', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
+    const sendClip = h('button', { class: 'btn btn-secondary btn-sm', type: 'button' }, say`Copy to PC`);
+    const typeIt = h('button', { class: 'btn btn-secondary btn-sm', type: 'button', title: say`Types the text on the PC, for boxes that don’t allow pasting` }, 'Type it');
     sendClip.addEventListener('click', () => {
       if (!ta.value) return ta.focus();
       s.send({ type: 'clipboard', text: ta.value });
       this.remoteClip = ta.value;
       closeMenu();
-      toast('On the PC’s clipboard. Paste it there with Ctrl+V.', { type: 'ok', id: 'clip' });
+      toast(say`On the PC’s clipboard. Paste it there with ${remote.paste}.`, { type: 'ok', id: 'clip' });
     });
     typeIt.addEventListener('click', () => {
       if (!ta.value) return ta.focus();
@@ -3941,12 +4151,12 @@ const view = {
       toast(ok ? 'Copied to this device' : 'Your browser blocked copying', { type: ok ? 'ok' : 'error', id: 'clip' });
     });
     const items = [
-      menuTitle('PC clipboard'),
+      menuTitle(say`PC clipboard`),
       h('div', { class: 'menu-pad' },
-        h('div', { class: `clip-preview${has ? '' : ' is-empty'}` }, has ? truncate(this.remoteClip, 600) : 'Nothing yet. Copy text on the PC and it shows up here.'),
+        h('div', { class: `clip-preview${has ? '' : ' is-empty'}` }, has ? truncate(this.remoteClip, 600) : say`Nothing yet. Copy text on the PC and it shows up here.`),
         has ? h('div', { class: 'menu-actions' }, copyBtn) : null),
       menuSep(),
-      menuTitle('Send to the PC'),
+      menuTitle(say`Send to the PC`),
       h('div', { class: 'menu-pad' }, ta, h('div', { class: 'menu-actions' }, typeIt, sendClip))
     ];
     openMenu(anchor, items, { onClose: () => this.menuClosed(), className: 'menu-clip' });
@@ -3955,7 +4165,13 @@ const view = {
 
   // ---------- messages from the PC ----------
   onHostInfo(info) {
-    $('tbName').textContent = info.name || displayName(this.s.c);
+    if (info.platform) remote.set(info.platform);
+    // Once per connection: the PC puts its screen back whenever this device leaves.
+    if (this.s.c.autoFit && remote.isWindows && this.fittedFor !== this.s.sessionId) {
+      this.fittedFor = this.s.sessionId;
+      this.fitScreen(true);
+    }
+    $('tbName').textContent = displayName(this.s.c);
     const fileBtn = document.querySelector('#toolbar [data-act="files"]');
     if (fileBtn) fileBtn.hidden = info.files === false;
   },
@@ -3983,7 +4199,7 @@ const view = {
   queueClip(text) {
     this.pendingClip = text;
     if (IS_TOUCH_DEVICE) {
-      toast(`Copied on the PC: “${truncate(text, 40)}”`, {
+      toast(say`Copied on the PC: “${truncate(text, 40)}”`, {
         type: 'info', icon: 'i-clipboard', id: 'clip', duration: 6000,
         action: { label: 'Copy here', onClick: () => { copyWithCommand(text); this.pendingClip = null; } }
       });
@@ -3999,14 +4215,38 @@ const view = {
 
   onHostState(st) {
     this.locked = !!(st && st.locked);
-    if (this.s && this.s.live) this.notice(this.locked ? this.lockedNotice() : null);
+    this.guide = st && st.guide && Array.isArray(st.guide.steps) ? st.guide : null;
+    this.noInput = !!st && st.input === false;
+    if (!this.noInput) this.watchOnly = false;
+    if (this.s && this.s.live) this.notice(this.stateNotice());
+  },
+
+  // What stands between you and the picture right now, if anything.
+  stateNotice() {
+    if (this.locked) return this.lockedNotice();
+    if (this.noInput && !this.watchOnly) return this.noInputNotice();
+    return null;
+  },
+
+  // macOS silently ignores every click and key until its owner allows Ghost to control it.
+  noInputNotice() {
+    return {
+      kind: 'warn', icon: 'i-touch',
+      title: 'Your taps and keys aren’t getting through',
+      text: `You can see ${displayName(this.s.c)}, but macOS isn’t letting Ghost control it yet. At the Mac:`,
+      steps: this.guide ? this.guide.steps.map(String) : ['Open Ghost and follow the steps at the top of its window.'],
+      actions: [
+        { label: 'Disconnect', onClick: () => this.s && this.s.end('user') },
+        { label: 'Just watch', primary: true, onClick: () => { this.watchOnly = true; this.notice(null); } }
+      ]
+    };
   },
 
   lockedNotice() {
     return {
       kind: 'warn', icon: 'i-lock',
-      title: 'The PC is locked',
-      text: 'Windows doesn’t let any app show or type on its lock and sign-in screens, so Ghost can’t unlock it from here. Someone at the PC needs to sign in; this picture comes back by itself the moment they do. To avoid this, don’t lock the PC before you leave (Ghost still asks for your PIN).',
+      title: say`The PC is locked`,
+      text: say`${remote.system} doesn’t let any app show or type on its lock and sign-in screens, so Ghost can’t unlock it from here. Someone at the PC needs to sign in; this picture comes back by itself the moment they do. To avoid this, don’t lock the PC before you leave (Ghost still asks for your PIN).`,
       actions: [{ label: 'Disconnect', onClick: () => this.s && this.s.end('user') }]
     };
   },
@@ -4024,6 +4264,8 @@ const view = {
     const loss = st.loss || 0;
     const good = rtt == null ? null : rtt < 60 && loss < 0.02 ? 'online' : rtt < 150 && loss < 0.08 ? 'busy' : 'error';
     $('tbDot').className = `dot ${s.live ? good || 'online' : 'checking'}`;
+    if (rtt != null) { this.delays.push(rtt); if (this.delays.length > 60) this.delays.shift(); }
+    if (this.paintStatus) this.paintStatus();
     if (this.hudOn) this.paintHud();
   },
 
@@ -4043,7 +4285,7 @@ const view = {
     const res = st.width ? `${st.width}×${st.height}` : hs.width ? `${hs.width}×${hs.height}` : '–';
     const codec = (st.codec || hs.codec || '').toUpperCase();
     const enc = hs.encoder ? ` · ${/hardware|mediafoundation|nvenc|qsv|amf|videotoolbox/i.test(hs.encoder) ? 'hardware' : 'software'}` : '';
-    const limit = hs.limit && hs.limit !== 'none' ? (hs.limit === 'bandwidth' ? 'network' : hs.limit === 'cpu' ? 'PC busy' : hs.limit) : null;
+    const limit = hs.limit && hs.limit !== 'none' ? (hs.limit === 'bandwidth' ? 'network' : hs.limit === 'cpu' ? say`PC busy` : hs.limit) : null;
     $('hud').replaceChildren(
       line('LINK', h('b', null, st.link || '–')),
       line('DELAY', st.rtt != null ? `${st.rtt} ms` : '–'),
@@ -4058,10 +4300,12 @@ const view = {
   notice(n) {
     const el = $('notice');
     if (!n) { el.hidden = true; el.replaceChildren(); this.noticeKey = ''; return; }
+    const tip = document.querySelector('.toast[data-toast="tip"]');
+    if (tip) tip.remove();
     const actions = (n.actions || []).filter(Boolean);
     this.noticeActions = actions;
     // Same message as on screen already (a retry while reconnecting): leave it be, so nothing flickers.
-    const key = JSON.stringify([n.kind || '', n.icon || '', !!n.spinner, n.title, n.text || '', actions.map((a) => [a.label, !!a.primary])]);
+    const key = JSON.stringify([n.kind || '', n.icon || '', !!n.spinner, n.title, n.text || '', n.steps || [], actions.map((a) => [a.label, !!a.primary])]);
     if (key === this.noticeKey && !el.hidden) return;
     this.noticeKey = key;
     el.className = `notice ${n.kind || ''}`;
@@ -4069,6 +4313,7 @@ const view = {
       h('div', { class: 'notice-icon' }, n.spinner ? h('span', { class: 'spinner' }) : icon(n.icon || 'i-info')),
       h('h3', null, n.title),
       n.text ? h('p', null, n.text) : null,
+      n.steps ? h('ol', { class: 'steps' }, n.steps.map((t) => h('li', null, t))) : null,
       actions.length ? h('div', { class: 'notice-actions' }, actions.map((a, i) => h('button', {
         class: `btn ${a.primary ? 'btn-primary' : 'btn-quiet'}`, type: 'button',
         onclick: () => { const act = this.noticeActions[i]; if (act) act.onClick(); }
@@ -4095,10 +4340,10 @@ const view = {
           : away === 'shutdown' ? `${displayName(s.c)} is shutting down or restarting`
             : `Reconnecting to ${displayName(s.c)}…`,
       text: paused
-        ? 'Waiting for it to resume. On the PC: ghost icon by the clock › Resume sharing.'
-        : away === 'sleep' ? 'A sleeping PC can’t be reached. Ghost keeps trying and reconnects by itself when the PC wakes: press a key on it, or use Wake in the menu of another PC on the same network. To stop it sleeping, turn on “Keep this PC awake” in Ghost on the PC.'
-          : away === 'shutdown' ? 'If it’s restarting, Ghost comes back once someone has signed in to Windows. This reconnects by itself.'
-            : long ? 'Still trying. Check that the PC is on and, if you’re away from home, that Tailscale is on.' : 'The connection dropped for a moment.',
+        ? say`Waiting for it to resume. On the PC: ghost icon ${remote.trayPlace} › Resume sharing.`
+        : away === 'sleep' ? say`A sleeping PC can’t be reached. Ghost keeps trying and reconnects by itself when the PC wakes: press a key on it, or use Wake in the menu of another PC on the same network. To stop it sleeping, turn on “Keep this PC awake” in Ghost on the PC.`
+          : away === 'shutdown' ? 'If it’s restarting, Ghost comes back once someone has signed in to ${remote.system}. This reconnects by itself.'
+            : long ? say`Still trying. Check that the PC is on and, if you’re away from home, that Tailscale is on.` : 'The connection dropped for a moment.',
       actions: [
         { label: 'Disconnect', onClick: () => s.end('user') },
         long || paused ? { label: 'Try now', primary: true, onClick: () => { clearTimeout(s.retryTimer); s.connect(); } } : null
@@ -4180,6 +4425,11 @@ const view = {
       if (this.s && files && files.length) this.s.files.add(files);
       $('filePick').value = '';
     });
+    $('picturePick').addEventListener('change', () => {
+      const file = $('picturePick').files[0];
+      if (this.s && file) this.s.files.addPicture(file);
+      $('picturePick').value = '';
+    });
     $('screen').addEventListener('resize', () => this.relayout());
     $('screen').addEventListener('loadedmetadata', () => this.relayout());
     window.addEventListener('resize', () => { if (this.s) this.relayout(); });
@@ -4199,6 +4449,27 @@ const view = {
 
 function statCell(k, v) {
   return h('div', { class: 'stat' }, h('span', { class: 'stat-k' }, k), h('span', { class: 'stat-v' }, v));
+}
+
+// The last minute or two of delay, as a small line. Higher is slower.
+function sparkline(values) {
+  const W = 120;
+  const H = 26;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('class', 'spark');
+  svg.setAttribute('aria-hidden', 'true');
+  if (values.length < 2) return svg;
+  const top = Math.max(40, ...values);
+  const points = values.map((v, i) => `${((i / (values.length - 1)) * W).toFixed(1)},${(H - 2 - (v / top) * (H - 4)).toFixed(1)}`);
+  for (const [tag, pts] of [['polygon', [`0,${H}`, ...points, `${W},${H}`]], ['polyline', points]]) {
+    const el = document.createElementNS(NS, tag);
+    el.setAttribute('points', pts.join(' '));
+    svg.append(el);
+  }
+  return svg;
 }
 
 function formatRate(kbps) {
@@ -4248,10 +4519,9 @@ function truncate(s, n) {
     "'": 'Quote', ',': 'Comma', '.': 'Period', '/': 'Slash', '`': 'Backquote', ' ': 'Space'
   };
   const MOD_CODES = ['ControlLeft', 'AltLeft', 'ShiftLeft', 'MetaLeft'];
-  const KEYBAR = [
+  const keybarKeys = () => [
     { label: 'esc', code: 'Escape' }, { label: 'tab', code: 'Tab' }, { sep: true },
-    { label: 'ctrl', mod: 'ControlLeft' }, { label: 'alt', mod: 'AltLeft' }, { label: 'shift', mod: 'ShiftLeft' },
-    { label: 'win', mod: 'MetaLeft', title: 'Windows key' }, { sep: true },
+    ...remote.keybar.map(([label, mod, title]) => ({ label, mod, title })), { sep: true },
     { label: '←', code: 'ArrowLeft', repeat: true, title: 'Left' }, { label: '↑', code: 'ArrowUp', repeat: true, title: 'Up' },
     { label: '↓', code: 'ArrowDown', repeat: true, title: 'Down' }, { label: '→', code: 'ArrowRight', repeat: true, title: 'Right' },
     { sep: true },
@@ -4268,9 +4538,9 @@ function truncate(s, n) {
   let wheelAcc = null;
   let wheelRaf = 0;
   let lastButtons = 0;
-  const down = new Map();            // keys we told the PC are down: code -> key
+  const down = new Map();            // keys that are down here: code -> the code the computer was sent
   let physCtrl = false;
-  const mac = { cmd: false, ctrl: false, alt: false, altSent: false };
+  const mac = { cmd: false, sent: false, alt: false, altSent: false };   // ⌘ and ⌥ on this Mac, and what the computer was told
   let pasteWait = null;
   let remoteCopyAt = 0;
   let lastBlurAt = 0;
@@ -4351,7 +4621,7 @@ function truncate(s, n) {
     consumeLatched();
     if (list.length === 1) tapKey(list[0]);
     else send({ type: 'combo', keys: list });
-    if (list.includes('ControlLeft') && (list.includes('KeyC') || list.includes('KeyX'))) remoteCopyAt = Date.now();
+    if (list.includes(remote.command) && (list.includes('KeyC') || list.includes('KeyX'))) remoteCopyAt = Date.now();
   }
 
   function queueWheel(dx, dy, at) {
@@ -4424,7 +4694,7 @@ function truncate(s, n) {
         if (ch === '\n') send({ type: 'combo', keys: [...held, 'Enter'] });
         else if (k) send({ type: 'combo', keys: [...held, ...(k.shift && !/[A-Z]/.test(ch) ? ['ShiftLeft'] : []), k.code] });
         else send({ type: 'text', text: ch });
-        if (held.includes('ControlLeft') && (ch === 'c' || ch === 'x')) remoteCopyAt = Date.now();
+        if (held.includes(remote.command) && (ch === 'c' || ch === 'x')) remoteCopyAt = Date.now();
       }
       consumeLatched();
       return;
@@ -4486,18 +4756,18 @@ function truncate(s, n) {
       case 'insertParagraph': if (!recent('Enter')) namedTap('Enter'); break;
       case 'deleteContentBackward': if (!recent('Backspace')) namedTap('Backspace'); break;
       case 'deleteContentForward': if (!recent('Delete')) namedTap('Delete'); break;
-      case 'deleteWordBackward': combo(['ControlLeft', 'Backspace']); break;
-      case 'deleteWordForward': combo(['ControlLeft', 'Delete']); break;
+      case 'deleteWordBackward': combo([remote.wordKey, 'Backspace']); break;
+      case 'deleteWordForward': combo([remote.wordKey, 'Delete']); break;
       case 'deleteSoftLineBackward':
-      case 'deleteHardLineBackward': combo(['ShiftLeft', 'Home']); tapKey('Backspace'); break;
+      case 'deleteHardLineBackward': combo(['ShiftLeft', ...remote.lineStart]); tapKey('Backspace'); break;
       case 'insertFromPaste':
       case 'insertFromDrop': {
         const t = dataOf();
         if (t) { send({ type: 'paste', text: t }); view.remoteClip = t; }
         break;
       }
-      case 'historyUndo': combo(['ControlLeft', 'KeyZ']); break;
-      case 'historyRedo': combo(['ControlLeft', 'KeyY']); break;
+      case 'historyUndo': combo([remote.command, 'KeyZ']); break;
+      case 'historyRedo': combo(remote.redo); break;
       default: handled = false;
     }
     if (handled) {
@@ -4543,11 +4813,13 @@ function truncate(s, n) {
 
     if (code === 'CapsLock' && IS_MAC) { e.preventDefault(); tapKey('CapsLock'); return; }
     if (!code && !key) return;
+    const swap = remote.isMac && !APPLE && settings.macShortcuts;
+    if (swap && pcKeyToMac(e)) return;
     e.preventDefault();
-    const id = code || key;
-    down.set(id, key);
-    send({ type: 'keydown', code, key });
-    if ((code === 'KeyC' || code === 'KeyX') && (down.has('ControlLeft') || down.has('ControlRight') || mac.ctrl)) remoteCopyAt = Date.now();
+    const sent = (swap && PC_TO_MAC[code]) || code;
+    down.set(code || key, sent);
+    send({ type: 'keydown', code: sent, key: sent === code ? key : sent.replace(/Left|Right/, '') });
+    if ((code === 'KeyC' || code === 'KeyX') && commandHeld()) remoteCopyAt = Date.now();
   }
 
   function onKeyUp(e) {
@@ -4558,76 +4830,107 @@ function truncate(s, n) {
     if (code === 'CapsLock' && IS_MAC) { if (live()) tapKey('CapsLock'); return; }
     const id = code || e.key;
     if (!down.has(id)) return;
+    const sent = down.get(id);
     down.delete(id);
     e.preventDefault();
-    send({ type: 'keyup', code, key: e.key });
+    send({ type: 'keyup', code: sent, key: sent === code ? e.key : sent.replace(/Left|Right/, '') });
   }
 
-  // ⌘ acts as Ctrl, ⌥ as Alt, with the Mac text shortcuts translated.
-  // Nothing is sent for ⌘ or ⌥ alone, so a stray tap never pops up a PC menu.
+  // ----- shortcuts between Macs and PCs -----
+  // The key that goes with C and V is ⌘ on a Mac and Ctrl elsewhere. The two functions below
+  // let people use the shortcuts of the device in front of them on any computer.
+
+  function commandCodes() { return remote.isMac ? ['MetaLeft', 'MetaRight'] : ['ControlLeft', 'ControlRight']; }
+  function commandHeld() { return mac.sent || [...down.values()].some((c) => commandCodes().includes(c)); }
+
+  // Tells the computer that its command key is down (or up) on behalf of this Mac's ⌘.
+  function holdCommand(on) {
+    if (mac.sent === on) return;
+    mac.sent = on;
+    send({ type: on ? 'keydown' : 'keyup', code: remote.command, key: remote.isMac ? 'Meta' : 'Control' });
+  }
+  function holdAlt(on) {
+    if (mac.altSent === on) return;
+    mac.altSent = on;
+    send({ type: on ? 'keydown' : 'keyup', code: 'AltLeft', key: 'Alt' });
+  }
+
+  // This device is a Mac (or an iPad with a keyboard).
+  // Nothing is sent for ⌘ or ⌥ alone, so a stray tap never pops up a menu on a PC.
   function macKeyDown(e) {
     const code = e.code;
     if (code === 'MetaLeft' || code === 'MetaRight') { mac.cmd = true; e.preventDefault(); return true; }
     if (code === 'AltLeft' || code === 'AltRight') { mac.alt = true; e.preventDefault(); return true; }
     if (mac.cmd) {
-      const nav = { ArrowLeft: 'Home', ArrowRight: 'End', ArrowUp: 'Home', ArrowDown: 'End' };
-      if (nav[code]) {
-        e.preventDefault();
-        const needCtrl = code === 'ArrowUp' || code === 'ArrowDown';
-        if (needCtrl && !mac.ctrl) { send({ type: 'keydown', code: 'ControlLeft', key: 'Control' }); mac.ctrl = true; }
-        if (!needCtrl && mac.ctrl) { send({ type: 'keyup', code: 'ControlLeft', key: 'Control' }); mac.ctrl = false; }
-        tapKey(nav[code]);
-        return true;
-      }
-      if (code === 'Backspace') {
-        e.preventDefault();
-        if (mac.ctrl) { send({ type: 'keyup', code: 'ControlLeft', key: 'Control' }); mac.ctrl = false; }
-        send({ type: 'combo', keys: ['ShiftLeft', 'Home'] });
-        tapKey('Backspace');
-        return true;
-      }
       if (code === 'KeyV' && settings.clipboardSync) { startPaste(); return true; }
       if (!code) return true;
       e.preventDefault();
-      if (!mac.ctrl) { send({ type: 'keydown', code: 'ControlLeft', key: 'Control' }); mac.ctrl = true; }
+      if (!remote.isMac && macLineKey(code)) return true;
+      if (mac.alt) holdAlt(true);
+      holdCommand(true);
       // Macs never report a key going up while ⌘ is held: press and let go now.
       tapKey(code, e.key);
       if (code === 'KeyC' || code === 'KeyX') remoteCopyAt = Date.now();
       return true;
     }
     if (mac.alt) {
-      if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Backspace' || code === 'Delete') {
+      if (!remote.isMac && ['ArrowLeft', 'ArrowRight', 'Backspace', 'Delete'].includes(code)) {
         e.preventDefault();
-        if (mac.altSent) { send({ type: 'keyup', code: 'AltLeft', key: 'Alt' }); mac.altSent = false; }
-        send({ type: 'combo', keys: ['ControlLeft', ...(e.shiftKey ? ['ShiftLeft'] : []), code] });
+        holdAlt(false);
+        send({ type: 'combo', keys: ['ControlLeft', code] });
         return true;
       }
-      if (!mac.altSent && code) { send({ type: 'keydown', code: 'AltLeft', key: 'Alt' }); mac.altSent = true; }
+      if (code) holdAlt(true);
     }
     return false;
+  }
+
+  // ⌘ with the arrows or ⌫ works on whole lines on a Mac. PCs use Home and End for that.
+  function macLineKey(code) {
+    const nav = { ArrowLeft: 'Home', ArrowRight: 'End', ArrowUp: 'Home', ArrowDown: 'End' }[code];
+    if (nav) {
+      holdCommand(code === 'ArrowUp' || code === 'ArrowDown');
+      tapKey(nav);
+      return true;
+    }
+    if (code !== 'Backspace') return false;
+    holdCommand(false);
+    send({ type: 'combo', keys: ['ShiftLeft', 'Home'] });
+    tapKey('Backspace');
+    return true;
   }
 
   function macKeyUp(e) {
     const code = e.code;
-    if (code === 'MetaLeft' || code === 'MetaRight') {
-      mac.cmd = false;
-      if (mac.ctrl) { send({ type: 'keyup', code: 'ControlLeft', key: 'Control' }); mac.ctrl = false; }
-      return true;
-    }
-    if (code === 'AltLeft' || code === 'AltRight') {
-      mac.alt = false;
-      if (mac.altSent) { send({ type: 'keyup', code: 'AltLeft', key: 'Alt' }); mac.altSent = false; }
-      return true;
-    }
+    if (code === 'MetaLeft' || code === 'MetaRight') { mac.cmd = false; holdCommand(false); return true; }
+    if (code === 'AltLeft' || code === 'AltRight') { mac.alt = false; holdAlt(false); return true; }
     return false;
   }
 
-  // ----- paste -----
-  function ctrlHeldOnPc() { return mac.ctrl || down.has('ControlLeft') || down.has('ControlRight'); }
+  // This device has a PC keyboard and controls a Mac: Ctrl and the Windows key swap places.
+  const PC_TO_MAC = { ControlLeft: 'MetaLeft', ControlRight: 'MetaRight', MetaLeft: 'ControlLeft', MetaRight: 'ControlRight' };
 
+  // Moving and deleting by word, line or page has its own keys on a Mac. → true when handled
+  function pcKeyToMac(e) {
+    let keys = null;
+    if (e.ctrlKey && ['ArrowLeft', 'ArrowRight', 'Backspace', 'Delete'].includes(e.code)) keys = ['AltLeft', e.code];
+    else if (e.code === 'Home') keys = ['MetaLeft', e.ctrlKey ? 'ArrowUp' : 'ArrowLeft'];
+    else if (e.code === 'End') keys = ['MetaLeft', e.ctrlKey ? 'ArrowDown' : 'ArrowRight'];
+    else if (e.ctrlKey && e.code === 'KeyY') keys = remote.redo;
+    if (!keys || e.altKey) return false;
+    e.preventDefault();
+    // Ctrl went over as ⌘: lift it for a moment, or it would join in.
+    const held = [...down.values()].filter((c) => commandCodes().includes(c));
+    for (const code of held) send({ type: 'keyup', code, key: 'Meta' });
+    send({ type: 'combo', keys });
+    for (const code of held) send({ type: 'keydown', code, key: 'Meta' });
+    return true;
+  }
+
+  // ----- paste -----
   function pcPaste() {
-    if (ctrlHeldOnPc()) tapKey('KeyV', 'v');
-    else send({ type: 'combo', keys: ['ControlLeft', 'KeyV'] });
+    if (commandHeld()) tapKey('KeyV', 'v');
+    else send({ type: 'combo', keys: [remote.command, 'KeyV'] });
   }
 
   function startPaste() {
@@ -4642,10 +4945,17 @@ function truncate(s, n) {
     if (!live() || isTextField(document.activeElement) || overlayOpen()) return;
     e.preventDefault();
     const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+    const files = [...((e.clipboardData && e.clipboardData.files) || [])];
     clearTimeout(pasteWait);
     pasteWait = null;
     // Copied on the PC more recently than anything here? Then the PC already has the newest clipboard.
-    const pcIsNewer = text === view.remoteClip || (remoteCopyAt && remoteCopyAt > lastBlurAt);
+    const pcIsNewer = (text && text === view.remoteClip) || (remoteCopyAt && remoteCopyAt > lastBlurAt);
+    // A picture is pasted there; copied files are sent. (Office apps add a picture of the text: skip that.)
+    if (files.length && !pcIsNewer && (!text || files.some((f) => text.includes(f.name)))) {
+      if (files.length === 1 && !text && /^image\//.test(files[0].type) && s.hostInfo && s.hostInfo.picture) s.files.addPicture(files[0]);
+      else s.files.add(files);
+      return;
+    }
     if (!text || pcIsNewer) { pcPaste(); return; }
     send({ type: 'paste', text });
     view.remoteClip = text;
@@ -4655,9 +4965,9 @@ function truncate(s, n) {
     lastBlurAt = Date.now();
     if (!attached) return;
     // Keys held while leaving the window (⌘Tab, Alt+Tab) never send "key up": let go of everything.
-    if (down.size || lastButtons || mac.ctrl || mac.altSent) send({ type: 'release-all' });
+    if (down.size || lastButtons || mac.sent || mac.altSent) send({ type: 'release-all' });
     down.clear();
-    mac.cmd = false; mac.ctrl = false; mac.alt = false; mac.altSent = false;
+    mac.cmd = false; mac.sent = false; mac.alt = false; mac.altSent = false;
     physCtrl = false;
     lastButtons = 0;
   }
@@ -4676,6 +4986,9 @@ function truncate(s, n) {
     const changed = now ^ lastButtons;
     if (!changed) return;
     const n = remoteAt(stagePoint(e));
+    // ⌘+click and ⌥+click: only now does the computer need to know about those keys.
+    if (now && mac.cmd) holdCommand(true);
+    if (now && mac.alt) holdAlt(true);
     for (const [bit, button] of BUTTON_BITS) {
       if (!(changed & bit)) continue;
       if (now & bit) { if (latched().length && button === 0) click(0, n); else press(button, n); }
@@ -5091,7 +5404,7 @@ function truncate(s, n) {
 
   function buildKeybar() {
     const box = $('keybarKeys');
-    box.replaceChildren(...KEYBAR.map((k) => {
+    box.replaceChildren(...keybarKeys().map((k) => {
       if (k.sep) return h('span', { class: 'key-sep' });
       const b = h('button', {
         class: `key${k.mod ? ' mod' : ''}`, type: 'button', 'data-code': k.code || k.mod, title: k.title || null, 'aria-label': k.title || k.label
@@ -5115,6 +5428,9 @@ function truncate(s, n) {
       b.addEventListener('pointerleave', stop);
       return b;
     }));
+  }
+
+  function wireHideKey() {
     const hide = document.querySelector('.keybar-hide');
     hide.addEventListener('pointerdown', (e) => e.preventDefault());
     hide.addEventListener('click', () => {
@@ -5224,7 +5540,7 @@ function truncate(s, n) {
     lastTap = null;
     down.clear();
     lastButtons = 0;
-    mac.cmd = false; mac.ctrl = false; mac.alt = false; mac.altSent = false;
+    mac.cmd = false; mac.sent = false; mac.alt = false; mac.altSent = false;
     pendingMove = null;
     wheelAcc = null;
     for (const c of MOD_CODES) mods[c] = 0;
@@ -5237,7 +5553,7 @@ function truncate(s, n) {
     down.clear();
     lastButtons = 0;
     clearModifiers(false);
-    mac.ctrl = false;
+    mac.sent = false;
     mac.altSent = false;
   }
 
@@ -5262,9 +5578,10 @@ function truncate(s, n) {
   }
 
   buildKeybar();
+  wireHideKey();
 
   window.ghostInput = {
-    attach, detach, reset, releaseAll, combo, toggleKeyboard, toggleKeybar, onLayout, onModeChange, onViewport
+    attach, detach, reset, releaseAll, combo, toggleKeyboard, toggleKeybar, onLayout, onModeChange, onViewport, hostChanged: buildKeybar
   };
 })();
 

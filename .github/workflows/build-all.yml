@@ -116,16 +116,19 @@ jobs:
             os: windows-latest
             cmd: npm run build:win
             artifacts: desktop/dist/*.exe
+            app: desktop/dist/win-unpacked/Ghost.exe
           - name: macOS
             os: macos-latest
             cmd: npm run build:mac
             artifacts: desktop/dist/*.dmg
+            app: desktop/dist/mac-arm64/Ghost.app/Contents/MacOS/Ghost
           - name: Linux
             os: ubuntu-latest
             cmd: npm run build:linux
             artifacts: |
               desktop/dist/*.AppImage
               desktop/dist/*.deb
+            app: desktop/dist/linux-unpacked/ghost-desktop
 
     runs-on: ${{ matrix.os }}
 
@@ -140,10 +143,6 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install Linux X11 build libs
-        if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install -y libxtst-dev libpng-dev
-
       # The Windows installer is made with NSIS (desktop/installer/ghost.nsi).
       - name: Install NSIS
         if: matrix.os == 'windows-latest'
@@ -157,6 +156,24 @@ jobs:
       - name: Build ${{ matrix.name }} installer
         working-directory: desktop
         run: ${{ matrix.cmd }}
+
+      # macOS says "Ghost is damaged" when the app's signature doesn't add up.
+      - name: Check the Mac app's signature
+        if: matrix.os == 'macos-latest'
+        run: for app in desktop/dist/mac*/Ghost.app; do codesign --verify --deep --strict --verbose=2 "$app"; done
+
+      # The finished program shares this machine's screen, and a real viewer controls it.
+      - name: Use Ghost from start to finish
+        shell: bash
+        timeout-minutes: 10
+        env:
+          GHOST_APP: ${{ github.workspace }}/${{ matrix.app }}
+        run: |
+          cd tests
+          npm ci
+          npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y xvfb; run() { xvfb-run -a -s "-screen 0 1280x900x24" npm run e2e; }; else run() { npm run e2e; }; fi
+          run || { echo "Trying once more"; run; }
 
       # Real Windows: install Ghost, update it quietly, and check that a broken update is rolled back.
       - name: Try the installer and the update safety net on Windows
