@@ -1,0 +1,36 @@
+# Temporary: finds out how Ghost behaves on GitHub's Macs. Removed again before the pull request is ready.
+name: Mac debug
+on:
+  push:
+    branches: [ claude/project-thread-w2e3oe ]
+permissions:
+  contents: read
+concurrency:
+  group: mac-debug
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Build
+        run: |
+          (cd desktop && npm ci && npx electron-builder --mac dir --arm64) 2>&1 | tail -15
+          cd tests && npm ci && npx playwright install chromium | tail -2
+        env: { CSC_FOR_PULL_REQUEST: 'true' }
+      - name: What this Mac allows
+        run: |
+          sw_vers; csrutil status || true
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do echo "== $db"; sudo sqlite3 "$db" "select service, client, client_type, auth_value from access where service in ('kTCCServiceScreenCapture','kTCCServiceAccessibility','kTCCServicePostEvent','kTCCServiceAudioCapture')" || true; done
+          p=$$; while [ "$p" -gt 1 ]; do ps -o pid=,ppid=,comm= -p "$p"; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
+      - name: Try
+        run: |
+          cd tests
+          export GHOST_APP="$GITHUB_WORKSPACE/desktop/dist/mac-arm64/Ghost.app/Contents/MacOS/Ghost"
+          (sleep 32; screencapture -x -t jpg /tmp/s.jpg && sips -Z 900 -s formatOptions 45 /tmp/s.jpg >/dev/null && echo "SHOT $(base64 -i /tmp/s.jpg | tr -d '\n')") &
+          npx node --test --test-reporter=spec e2e/*.test.js 2>&1 | head -60 || true
+          wait

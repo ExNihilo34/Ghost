@@ -409,7 +409,7 @@ async function pickFiles() {
 }
 
 function setUpParts() {
-  screens = createScreens({ screen, desktopCapturer, displayModes: createDisplayModes({ dir: dataDir('helpers'), log }) });
+  screens = createScreens({ screen, desktopCapturer, displayModes: createDisplayModes({ dir: dataDir('helpers'), log }), mayRecord: () => access.state.screen });
   clip = createClipboard({ clipboard, ClipboardItem, log, onCopied: (text) => windows.toEngine('host:clipboard', text) });
   let native;
   try { native = loadNative(); inputWorks = true; } catch (err) {
@@ -444,6 +444,7 @@ function setUpParts() {
       changed();
     }
   });
+  if (IS_MAC) log(`Permissions: control ${access.state.control ? 'on' : 'off'}, screen recording ${access.state.screen ? 'on' : 'off'}`);
   access.start();
   tray = createTray({
     icon,
@@ -472,7 +473,7 @@ function setUpPermissions() {
     try {
       const video = await screens.source();
       if (!video) return callback({});
-      const audio = HAS_SOUND && request.audioRequested && store.settings.shareSound ? { audio: 'loopback' } : {};
+      const audio = HAS_SOUND && access.state.screen && request.audioRequested && store.settings.shareSound ? { audio: 'loopback' } : {};
       return callback({ video, ...audio });
     } catch (err) {
       log(`Screen capture failed: ${err.message}`);

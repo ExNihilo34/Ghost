@@ -222,7 +222,7 @@ function startServer(opts) {
   }
 
   function fromHost(data) {
-    if (data.type === 'kick-viewer') kickViewer(data.message);
+    if (data.type === 'kick-viewer') kickViewer(data.message, data.reason === 'no-picture' ? data.reason : undefined);
     else if (SIGNAL_TYPES.has(data.type) && viewer && data.sessionId === viewer.sessionId) safeSend(viewer, data);
   }
 

@@ -4,20 +4,30 @@
 
 const { bestFit, menuModes } = require('./displaymode');
 
+const ANSWER_MS = 6000;           // how long listing the screens may take...
+const NO_PERMISSION_MS = 2500;    // ...and when macOS hasn't allowed it (yet)
+
 /**
  * @param {object} o
  * @param {object} o.screen            Electron's screen
  * @param {object} o.desktopCapturer   Electron's desktopCapturer
  * @param {object} o.displayModes      see displaymode.js
+ * @param {() => boolean} [o.mayRecord]  has macOS allowed Ghost to record the screen?
  * @param {string} [o.platform]
  */
-function createScreens({ screen, desktopCapturer, displayModes, platform = process.platform }) {
+function createScreens({ screen, desktopCapturer, displayModes, mayRecord = () => true, platform = process.platform }) {
   let activeId = String(screen.getPrimaryDisplay().id);
 
   const all = () => screen.getAllDisplays();
   const has = (id) => all().some((d) => String(d.id) === String(id));
   const active = () => all().find((d) => String(d.id) === activeId) || screen.getPrimaryDisplay();
-  const capturable = () => desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
+  // Without permission macOS never answers this at all. Asking is still worth it: that is
+  // what makes macOS put its question on the screen and Ghost on its list.
+  function capturable() {
+    let timer;
+    const noAnswer = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('the system didn’t answer')), mayRecord() ? ANSWER_MS : NO_PERMISSION_MS); });
+    return Promise.race([desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }), noAnswer]).finally(() => clearTimeout(timer));
+  }
 
   // The shown screen in real pixels. Windows and Linux scaling (125%, 150%...) makes
   // Electron's own units bigger than a pixel; the pointer needs pixels.

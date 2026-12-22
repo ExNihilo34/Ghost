@@ -3140,7 +3140,7 @@ class Session {
     this.wasKicked = true;
     this.teardown();
     if (!this.everLive) {
-      return connectScreen.fail(this.stage, reason === 'replaced' ? 'Another device took over' : say`The PC ended the session`, [message || ''].filter(Boolean), {});
+      return connectScreen.fail(this.stage, reason === 'replaced' ? 'Another device took over' : reason === 'no-picture' ? say`The PC couldn’t show its screen` : say`The PC ended the session`, [message || ''].filter(Boolean), {});
     }
     this.live = false;
     view.notice({

@@ -203,3 +203,15 @@ test('addresses: Tailscale first, virtual networks left out', () => {
   assert.deepEqual(localAddresses(3000, { Ethernet: ip('192.168.1.5'), 'vEthernet (WSL)': ip('172.20.0.1'), utun4: ip('100.101.1.2'), Dead: ip('169.254.1.1') }).map((a) => a.url),
     ['http://100.101.1.2:3000', 'http://192.168.1.5:3000']);
 });
+
+test('screens: a Mac that never answers (no permission yet) is an error, not an endless wait', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const display = { id: 1, bounds: { x: 0, y: 0, width: 100, height: 100 }, scaleFactor: 1 };
+  const s = createScreens({
+    screen: { getPrimaryDisplay: () => display, getAllDisplays: () => [display] },
+    desktopCapturer: { getSources: () => new Promise(() => {}) }, displayModes: { supported: false }, mayRecord: () => false, platform: 'darwin'
+  });
+  const asked = assert.rejects(s.source(), /didn’t answer/);
+  t.mock.timers.tick(2500);
+  await asked;
+});

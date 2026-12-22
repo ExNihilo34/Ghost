@@ -24,6 +24,7 @@
   const INPUT_TYPES = new Set(['mousemove', 'mousedown', 'mouseup', 'wheel', 'keydown', 'keyup', 'tap', 'combo', 'text', 'paste', 'clipboard', 'release-all', 'ping']);
 
   const SOUND_WAIT_MS = 5000;         // how long the picture waits for the sound
+  const PICTURE_WAIT_MS = 9000;       // ...and the viewer for the picture
   const GOT_EVERY = 1024 * 1024;      // how often a file's progress is confirmed
 
   let cfg = null;
@@ -176,23 +177,30 @@
       this.statsTimer = setInterval(() => this.collectStats(), 2000);
     }
 
+    // The screen, with sound if that works. Sound never holds up the picture, and neither may keep
+    // the viewer waiting: without permission, macOS simply doesn't answer.
     async capture(withAudio) {
-      const ask = (audio) => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio });
-      if (!withAudio) return ask(false);
-      // Sound must never hold up the picture: macOS may be waiting for an answer to a question of its own.
-      const both = ask(true);
-      let timer;
-      const tooSlow = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('no answer')), SOUND_WAIT_MS); });
+      const ask = (audio, ms) => {
+        const wanted = navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio });
+        let timer;
+        const tooSlow = new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            wanted.then((late) => late.getTracks().forEach((t) => t.stop()), () => {});
+            reject(new Error('no answer'));
+          }, ms);
+        });
+        return Promise.race([wanted, tooSlow]).finally(() => clearTimeout(timer));
+      };
+      if (!withAudio) return ask(false, PICTURE_WAIT_MS);
       try {
-        const stream = await Promise.race([both, tooSlow]);
+        const stream = await ask(true, SOUND_WAIT_MS);
         // Without permission macOS hands over sound that has already ended.
         for (const t of stream.getAudioTracks()) if (t.readyState === 'ended') { stream.removeTrack(t); log('The system isn’t letting Ghost hear the sound'); }
         return stream;
       } catch (err) {
-        both.then((late) => late.getTracks().forEach((t) => t.stop()), () => {});
         log(`Sound capture failed (${err.message}); sharing the picture only`);
-        return ask(false);
-      } finally { clearTimeout(timer); }
+        return ask(false, PICTURE_WAIT_MS);
+      }
     }
 
     // The system can end a capture by itself (a graphics driver restart, a screen that was
@@ -585,8 +593,8 @@
       if (peer !== next) return;       // another device took over meanwhile: leave that one alone
       log(`Could not start streaming: ${err && err.message}`);
       endPeer('screen capture failed');
-      send({ type: 'kick-viewer', message: cfg.platform === 'darwin'
-        ? 'The Mac didn’t allow Ghost to record its screen. On the Mac, open System Settings, then Privacy & Security, then Screen & System Audio Recording, switch Ghost on, and restart Ghost.'
+      send({ type: 'kick-viewer', reason: 'no-picture', message: cfg.platform === 'darwin'
+        ? 'The Mac hasn’t allowed Ghost to record its screen. On the Mac, open System Settings, then Privacy & Security, then Screen & System Audio Recording, switch Ghost on, and restart Ghost.'
         : 'That computer couldn’t capture its screen. Restart Ghost there and try again.' });
     }
   }
