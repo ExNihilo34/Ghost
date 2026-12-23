@@ -24,10 +24,11 @@ function serve() {
 }
 
 /**
- * @param {'iphone'|'mac'|'pc'} kind
+ * @param {'iphone'|'mac'|'pc'} kind  the device in your hands
+ * @param {{ computer?: object, platform?: 'win32'|'darwin'|'linux' }} [options]  the computer it controls
  * @returns {Promise<{ page, sent: () => Promise<object[]>, clear: () => Promise<void>, layout: () => Promise<object>, close: () => Promise<void> }>}
  */
-async function openViewer(kind, { computer } = {}) {
+async function openViewer(kind, { computer, platform = 'win32' } = {}) {
   const server = await serve();
   const browser = await chromium.launch();
   const context = await browser.newContext(kind === 'iphone'
@@ -44,20 +45,21 @@ async function openViewer(kind, { computer } = {}) {
   await page.waitForFunction(() => !!window.ghostInput);
   // A pretend session: live, with a 1600×900 PC screen. Everything the viewer would
   // send to the PC is collected in window.__sent instead.
-  await page.evaluate((c) => {
+  await page.evaluate(([c, hostPlatform]) => {
     window.__sent = [];
     const push = (o) => { window.__sent.push(JSON.parse(JSON.stringify(o))); return true; };
     const fake = {
       live: true, everLive: true, ended: false, retry: 0,
       c: { id: 'test-pc', name: 'Test PC', addr: 'http://127.0.0.1:9', pin: '', macs: [], view: null, ...(c || {}) },
-      hostInfo: { name: 'Test PC', platform: 'win32', files: true, pull: true },
+      hostInfo: { name: 'Test PC', platform: hostPlatform, files: true, pull: true, picture: true, lock: true },
       hostStats: {}, localStats: {}, displays: null,
       send: push, sendPointer: push, signal: push,
-      files: { add() {}, requestFromPc() { push({ type: 'file-pull' }); }, abortAll() {} },
+      files: { add(list) { push({ type: 'files', names: [...list].map((f) => f.name) }); }, addPicture(f) { push({ type: 'picture', kind: f.type }); }, requestFromPc() { push({ type: 'file-pull' }); }, abortAll() {} },
       end() { this.ended = true; }
     };
     window.__fake = fake;
-    /* global view, saveSettings */
+    /* global view, saveSettings, remote */
+    remote.set(hostPlatform);
     saveSettings({ inputMode: 'touch', macShortcuts: true });
     document.getElementById('home').hidden = true;
     view.open(fake);
@@ -65,7 +67,7 @@ async function openViewer(kind, { computer } = {}) {
     view.layout.vh = 900;
     view.onLive(false);
     view.toolbar.collapse();
-  }, computer || null);
+  }, [computer || null, platform]);
   await page.waitForTimeout(150);
   return {
     page,
@@ -96,4 +98,4 @@ async function touchSequence(page, frames, gapMs = 16) {
   await cdp.detach();
 }
 
-module.exports = { openViewer, touchSequence };
+module.exports = { openViewer, touchSequence, serve };

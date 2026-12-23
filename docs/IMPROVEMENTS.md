@@ -7,11 +7,34 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
 
 - Show the PC's temperature (needs a way that works without admin rights).
 - One-tap wake from the iPhone app (the Capacitor phone app could send the wake-up packet itself on home Wi-Fi; a web page can't).
-- Remember the PC screen size chosen per device and apply it on connect.
 - Get a whole folder from the PC as one zip.
-- Paste a picture from the iPhone clipboard to the PC.
+- Check the PIN without ever sending it (a "SRP" exchange), so it stays secret even on plain home Wi-Fi.
+- The sound of a Linux computer. (A Mac's works since 2.0.0: it arrives on GitHub's Macs, but nobody has listened to it on a real one yet.)
+- Rest while nothing on the screen moves. Tried for 2.0.0 (10 frames a second after 4 quiet seconds) and left out: a still
+  screen really is sent 60 times a second, but both `setParameters` and `applyConstraints` make the encoder start over and
+  send the whole picture again, which would slow down the first click after a pause. Needs a way around that, and a try on real Windows hardware.
 - Two devices watching at once (second one view-only).
-- End-to-end test of a full session (Electron + viewer) in the build.
+- Right-click and middle click on a Mac: macOS delivers them to the right window, but the test browser on GitHub's Macs didn't show them,
+  so the start-to-finish test only writes down whether they arrive there. Try both on a real Mac, and make the test strict again.
+- GitHub's Macs are sometimes all taken; a Mac job that waits 15 minutes is cancelled. Then press **Re-run failed jobs** on the build's page.
+- Clicks in a row are counted with macOS's standard speed (half a second). Someone who changed the double-click speed in System Settings won't notice, except for very slow double-clicks.
+- A paid Apple certificate, so macOS keeps its permissions after an update.
+
+## Scorecard
+
+Measured the same way each time, so every rethink can show whether Ghost really got better.
+
+| | 1.3.1 | 2.0.0 |
+|---|---|---|
+| Packages in `desktop/node_modules` | 592 | 293 |
+| Packages inside the installed app | 206 | 9 |
+| Known security problems in those (`npm audit --omit=dev`) | 0 | 0 |
+| Size of the Windows installer | 87 MB | 109 MB (the new Electron) |
+| Electron | 32 (no longer supported) | 45 |
+| Automatic checks | 33 | 105 |
+| From a click to the changed picture, on one Linux machine without a graphics card | not measured | about 0.07 s |
+| From tapping a computer to seeing it, on the same machine | not measured | about 0.2 s |
+| Whole app tried from start to finish | no | Windows, Mac and Linux |
 
 ## Done
 
@@ -24,3 +47,7 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
   Temperature was left out (needs admin rights).
 - 2026-12-13, 1.3.1: a "What's new" note in the viewer when the PC has updated itself since this device last
   connected, with a button to that version's notes (also after Update now).
+- 2026-12-22, 2.0.0: rebuilt from the ground up at Jake's request. New core in small parts, the web server without
+  express, a direct input library instead of nut-js, stricter PIN protection, Electron 45, proper Mac control (keys,
+  shortcuts, permission help), picture paste, screen size fitted on every connect, last connected devices, a live
+  delay graph, installer that waits for locked files, and a test of the whole app from start to finish.

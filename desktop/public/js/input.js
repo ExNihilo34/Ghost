@@ -15,7 +15,7 @@
   const HOLD_MS = 520;          // press and hold = right-click
   const SECOND_HOLD_MS = 360;   // tap, then press and hold = hold the button down
   const NUDGE_PX = 6;           // PC pixels: keeps tap-then-drag from reading as a double-click
-  const PAD = '​​​​';
+  const PAD = '\u200b'.repeat(4);
 
   const SHIFTED = {
     '!': 'Digit1', '@': 'Digit2', '#': 'Digit3', $: 'Digit4', '%': 'Digit5', '^': 'Digit6', '&': 'Digit7', '*': 'Digit8',
@@ -27,10 +27,9 @@
     "'": 'Quote', ',': 'Comma', '.': 'Period', '/': 'Slash', '`': 'Backquote', ' ': 'Space'
   };
   const MOD_CODES = ['ControlLeft', 'AltLeft', 'ShiftLeft', 'MetaLeft'];
-  const KEYBAR = [
+  const keybarKeys = () => [
     { label: 'esc', code: 'Escape' }, { label: 'tab', code: 'Tab' }, { sep: true },
-    { label: 'ctrl', mod: 'ControlLeft' }, { label: 'alt', mod: 'AltLeft' }, { label: 'shift', mod: 'ShiftLeft' },
-    { label: 'win', mod: 'MetaLeft', title: 'Windows key' }, { sep: true },
+    ...remote.keybar.map(([label, mod, title]) => ({ label, mod, title })), { sep: true },
     { label: '←', code: 'ArrowLeft', repeat: true, title: 'Left' }, { label: '↑', code: 'ArrowUp', repeat: true, title: 'Up' },
     { label: '↓', code: 'ArrowDown', repeat: true, title: 'Down' }, { label: '→', code: 'ArrowRight', repeat: true, title: 'Right' },
     { sep: true },
@@ -47,9 +46,9 @@
   let wheelAcc = null;
   let wheelRaf = 0;
   let lastButtons = 0;
-  const down = new Map();            // keys we told the PC are down: code -> key
+  const down = new Map();            // keys that are down here: code -> the code the computer was sent
   let physCtrl = false;
-  const mac = { cmd: false, ctrl: false, alt: false, altSent: false };
+  const mac = { cmd: false, sent: false, alt: false, altSent: false };   // ⌘ and ⌥ on this Mac, and what the computer was told
   let pasteWait = null;
   let remoteCopyAt = 0;
   let lastBlurAt = 0;
@@ -130,7 +129,7 @@
     consumeLatched();
     if (list.length === 1) tapKey(list[0]);
     else send({ type: 'combo', keys: list });
-    if (list.includes('ControlLeft') && (list.includes('KeyC') || list.includes('KeyX'))) remoteCopyAt = Date.now();
+    if (list.includes(remote.command) && (list.includes('KeyC') || list.includes('KeyX'))) remoteCopyAt = Date.now();
   }
 
   function queueWheel(dx, dy, at) {
@@ -203,7 +202,7 @@
         if (ch === '\n') send({ type: 'combo', keys: [...held, 'Enter'] });
         else if (k) send({ type: 'combo', keys: [...held, ...(k.shift && !/[A-Z]/.test(ch) ? ['ShiftLeft'] : []), k.code] });
         else send({ type: 'text', text: ch });
-        if (held.includes('ControlLeft') && (ch === 'c' || ch === 'x')) remoteCopyAt = Date.now();
+        if (held.includes(remote.command) && (ch === 'c' || ch === 'x')) remoteCopyAt = Date.now();
       }
       consumeLatched();
       return;
@@ -241,12 +240,12 @@
     const el = kbd();
     const v = el.value;
     let lead = 0;
-    while (lead < v.length && v[lead] === '​') lead++;
+    while (lead < v.length && v[lead] === '\u200b') lead++;
     let trail = 0;
-    while (trail < v.length - lead && v[v.length - 1 - trail] === '​') trail++;
+    while (trail < v.length - lead && v[v.length - 1 - trail] === '\u200b') trail++;
     const back = Math.max(0, PAD.length - lead);
     const fwd = Math.max(0, PAD.length - trail);
-    const text = v.replace(/​/g, '');
+    const text = v.replace(/\u200b/g, '');
     for (let i = 0; i < back; i++) tapKey('Backspace');
     for (let i = 0; i < fwd; i++) tapKey('Delete');
     if (text) typeText(text, forceText);
@@ -265,18 +264,18 @@
       case 'insertParagraph': if (!recent('Enter')) namedTap('Enter'); break;
       case 'deleteContentBackward': if (!recent('Backspace')) namedTap('Backspace'); break;
       case 'deleteContentForward': if (!recent('Delete')) namedTap('Delete'); break;
-      case 'deleteWordBackward': combo(['ControlLeft', 'Backspace']); break;
-      case 'deleteWordForward': combo(['ControlLeft', 'Delete']); break;
+      case 'deleteWordBackward': combo([remote.wordKey, 'Backspace']); break;
+      case 'deleteWordForward': combo([remote.wordKey, 'Delete']); break;
       case 'deleteSoftLineBackward':
-      case 'deleteHardLineBackward': combo(['ShiftLeft', 'Home']); tapKey('Backspace'); break;
+      case 'deleteHardLineBackward': combo(['ShiftLeft', ...remote.lineStart]); tapKey('Backspace'); break;
       case 'insertFromPaste':
       case 'insertFromDrop': {
         const t = dataOf();
         if (t) { send({ type: 'paste', text: t }); view.remoteClip = t; }
         break;
       }
-      case 'historyUndo': combo(['ControlLeft', 'KeyZ']); break;
-      case 'historyRedo': combo(['ControlLeft', 'KeyY']); break;
+      case 'historyUndo': combo([remote.command, 'KeyZ']); break;
+      case 'historyRedo': combo(remote.redo); break;
       default: handled = false;
     }
     if (handled) {
@@ -322,11 +321,13 @@
 
     if (code === 'CapsLock' && IS_MAC) { e.preventDefault(); tapKey('CapsLock'); return; }
     if (!code && !key) return;
+    const swap = remote.isMac && !APPLE && settings.macShortcuts;
+    if (swap && pcKeyToMac(e)) return;
     e.preventDefault();
-    const id = code || key;
-    down.set(id, key);
-    send({ type: 'keydown', code, key });
-    if ((code === 'KeyC' || code === 'KeyX') && (down.has('ControlLeft') || down.has('ControlRight') || mac.ctrl)) remoteCopyAt = Date.now();
+    const sent = (swap && PC_TO_MAC[code]) || code;
+    down.set(code || key, sent);
+    send({ type: 'keydown', code: sent, key: sent === code ? key : sent.replace(/Left|Right/, '') });
+    if ((code === 'KeyC' || code === 'KeyX') && commandHeld()) remoteCopyAt = Date.now();
   }
 
   function onKeyUp(e) {
@@ -337,76 +338,107 @@
     if (code === 'CapsLock' && IS_MAC) { if (live()) tapKey('CapsLock'); return; }
     const id = code || e.key;
     if (!down.has(id)) return;
+    const sent = down.get(id);
     down.delete(id);
     e.preventDefault();
-    send({ type: 'keyup', code, key: e.key });
+    send({ type: 'keyup', code: sent, key: sent === code ? e.key : sent.replace(/Left|Right/, '') });
   }
 
-  // ⌘ acts as Ctrl, ⌥ as Alt, with the Mac text shortcuts translated.
-  // Nothing is sent for ⌘ or ⌥ alone, so a stray tap never pops up a PC menu.
+  // ----- shortcuts between Macs and PCs -----
+  // The key that goes with C and V is ⌘ on a Mac and Ctrl elsewhere. The two functions below
+  // let people use the shortcuts of the device in front of them on any computer.
+
+  function commandCodes() { return remote.isMac ? ['MetaLeft', 'MetaRight'] : ['ControlLeft', 'ControlRight']; }
+  function commandHeld() { return mac.sent || [...down.values()].some((c) => commandCodes().includes(c)); }
+
+  // Tells the computer that its command key is down (or up) on behalf of this Mac's ⌘.
+  function holdCommand(on) {
+    if (mac.sent === on) return;
+    mac.sent = on;
+    send({ type: on ? 'keydown' : 'keyup', code: remote.command, key: remote.isMac ? 'Meta' : 'Control' });
+  }
+  function holdAlt(on) {
+    if (mac.altSent === on) return;
+    mac.altSent = on;
+    send({ type: on ? 'keydown' : 'keyup', code: 'AltLeft', key: 'Alt' });
+  }
+
+  // This device is a Mac (or an iPad with a keyboard).
+  // Nothing is sent for ⌘ or ⌥ alone, so a stray tap never pops up a menu on a PC.
   function macKeyDown(e) {
     const code = e.code;
     if (code === 'MetaLeft' || code === 'MetaRight') { mac.cmd = true; e.preventDefault(); return true; }
     if (code === 'AltLeft' || code === 'AltRight') { mac.alt = true; e.preventDefault(); return true; }
     if (mac.cmd) {
-      const nav = { ArrowLeft: 'Home', ArrowRight: 'End', ArrowUp: 'Home', ArrowDown: 'End' };
-      if (nav[code]) {
-        e.preventDefault();
-        const needCtrl = code === 'ArrowUp' || code === 'ArrowDown';
-        if (needCtrl && !mac.ctrl) { send({ type: 'keydown', code: 'ControlLeft', key: 'Control' }); mac.ctrl = true; }
-        if (!needCtrl && mac.ctrl) { send({ type: 'keyup', code: 'ControlLeft', key: 'Control' }); mac.ctrl = false; }
-        tapKey(nav[code]);
-        return true;
-      }
-      if (code === 'Backspace') {
-        e.preventDefault();
-        if (mac.ctrl) { send({ type: 'keyup', code: 'ControlLeft', key: 'Control' }); mac.ctrl = false; }
-        send({ type: 'combo', keys: ['ShiftLeft', 'Home'] });
-        tapKey('Backspace');
-        return true;
-      }
       if (code === 'KeyV' && settings.clipboardSync) { startPaste(); return true; }
       if (!code) return true;
       e.preventDefault();
-      if (!mac.ctrl) { send({ type: 'keydown', code: 'ControlLeft', key: 'Control' }); mac.ctrl = true; }
+      if (!remote.isMac && macLineKey(code)) return true;
+      if (mac.alt) holdAlt(true);
+      holdCommand(true);
       // Macs never report a key going up while ⌘ is held: press and let go now.
       tapKey(code, e.key);
       if (code === 'KeyC' || code === 'KeyX') remoteCopyAt = Date.now();
       return true;
     }
     if (mac.alt) {
-      if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Backspace' || code === 'Delete') {
+      if (!remote.isMac && ['ArrowLeft', 'ArrowRight', 'Backspace', 'Delete'].includes(code)) {
         e.preventDefault();
-        if (mac.altSent) { send({ type: 'keyup', code: 'AltLeft', key: 'Alt' }); mac.altSent = false; }
-        send({ type: 'combo', keys: ['ControlLeft', ...(e.shiftKey ? ['ShiftLeft'] : []), code] });
+        holdAlt(false);
+        send({ type: 'combo', keys: ['ControlLeft', code] });
         return true;
       }
-      if (!mac.altSent && code) { send({ type: 'keydown', code: 'AltLeft', key: 'Alt' }); mac.altSent = true; }
+      if (code) holdAlt(true);
     }
     return false;
+  }
+
+  // ⌘ with the arrows or ⌫ works on whole lines on a Mac. PCs use Home and End for that.
+  function macLineKey(code) {
+    const nav = { ArrowLeft: 'Home', ArrowRight: 'End', ArrowUp: 'Home', ArrowDown: 'End' }[code];
+    if (nav) {
+      holdCommand(code === 'ArrowUp' || code === 'ArrowDown');
+      tapKey(nav);
+      return true;
+    }
+    if (code !== 'Backspace') return false;
+    holdCommand(false);
+    send({ type: 'combo', keys: ['ShiftLeft', 'Home'] });
+    tapKey('Backspace');
+    return true;
   }
 
   function macKeyUp(e) {
     const code = e.code;
-    if (code === 'MetaLeft' || code === 'MetaRight') {
-      mac.cmd = false;
-      if (mac.ctrl) { send({ type: 'keyup', code: 'ControlLeft', key: 'Control' }); mac.ctrl = false; }
-      return true;
-    }
-    if (code === 'AltLeft' || code === 'AltRight') {
-      mac.alt = false;
-      if (mac.altSent) { send({ type: 'keyup', code: 'AltLeft', key: 'Alt' }); mac.altSent = false; }
-      return true;
-    }
+    if (code === 'MetaLeft' || code === 'MetaRight') { mac.cmd = false; holdCommand(false); return true; }
+    if (code === 'AltLeft' || code === 'AltRight') { mac.alt = false; holdAlt(false); return true; }
     return false;
   }
 
-  // ----- paste -----
-  function ctrlHeldOnPc() { return mac.ctrl || down.has('ControlLeft') || down.has('ControlRight'); }
+  // This device has a PC keyboard and controls a Mac: Ctrl and the Windows key swap places.
+  const PC_TO_MAC = { ControlLeft: 'MetaLeft', ControlRight: 'MetaRight', MetaLeft: 'ControlLeft', MetaRight: 'ControlRight' };
 
+  // Moving and deleting by word, line or page has its own keys on a Mac. → true when handled
+  function pcKeyToMac(e) {
+    let keys = null;
+    if (e.ctrlKey && ['ArrowLeft', 'ArrowRight', 'Backspace', 'Delete'].includes(e.code)) keys = ['AltLeft', e.code];
+    else if (e.code === 'Home') keys = ['MetaLeft', e.ctrlKey ? 'ArrowUp' : 'ArrowLeft'];
+    else if (e.code === 'End') keys = ['MetaLeft', e.ctrlKey ? 'ArrowDown' : 'ArrowRight'];
+    else if (e.ctrlKey && e.code === 'KeyY') keys = remote.redo;
+    if (!keys || e.altKey) return false;
+    e.preventDefault();
+    // Ctrl went over as ⌘: lift it for a moment, or it would join in.
+    const held = [...down.values()].filter((c) => commandCodes().includes(c));
+    for (const code of held) send({ type: 'keyup', code, key: 'Meta' });
+    send({ type: 'combo', keys });
+    for (const code of held) send({ type: 'keydown', code, key: 'Meta' });
+    return true;
+  }
+
+  // ----- paste -----
   function pcPaste() {
-    if (ctrlHeldOnPc()) tapKey('KeyV', 'v');
-    else send({ type: 'combo', keys: ['ControlLeft', 'KeyV'] });
+    if (commandHeld()) tapKey('KeyV', 'v');
+    else send({ type: 'combo', keys: [remote.command, 'KeyV'] });
   }
 
   function startPaste() {
@@ -421,10 +453,17 @@
     if (!live() || isTextField(document.activeElement) || overlayOpen()) return;
     e.preventDefault();
     const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+    const files = [...((e.clipboardData && e.clipboardData.files) || [])];
     clearTimeout(pasteWait);
     pasteWait = null;
     // Copied on the PC more recently than anything here? Then the PC already has the newest clipboard.
-    const pcIsNewer = text === view.remoteClip || (remoteCopyAt && remoteCopyAt > lastBlurAt);
+    const pcIsNewer = (text && text === view.remoteClip) || (remoteCopyAt && remoteCopyAt > lastBlurAt);
+    // A picture is pasted there; copied files are sent. (Office apps add a picture of the text: skip that.)
+    if (files.length && !pcIsNewer && (!text || files.some((f) => text.includes(f.name)))) {
+      if (files.length === 1 && !text && /^image\//.test(files[0].type) && s.hostInfo && s.hostInfo.picture) s.files.addPicture(files[0]);
+      else s.files.add(files);
+      return;
+    }
     if (!text || pcIsNewer) { pcPaste(); return; }
     send({ type: 'paste', text });
     view.remoteClip = text;
@@ -434,9 +473,9 @@
     lastBlurAt = Date.now();
     if (!attached) return;
     // Keys held while leaving the window (⌘Tab, Alt+Tab) never send "key up": let go of everything.
-    if (down.size || lastButtons || mac.ctrl || mac.altSent) send({ type: 'release-all' });
+    if (down.size || lastButtons || mac.sent || mac.altSent) send({ type: 'release-all' });
     down.clear();
-    mac.cmd = false; mac.ctrl = false; mac.alt = false; mac.altSent = false;
+    mac.cmd = false; mac.sent = false; mac.alt = false; mac.altSent = false;
     physCtrl = false;
     lastButtons = 0;
   }
@@ -455,6 +494,9 @@
     const changed = now ^ lastButtons;
     if (!changed) return;
     const n = remoteAt(stagePoint(e));
+    // ⌘+click and ⌥+click: only now does the computer need to know about those keys.
+    if (now && mac.cmd) holdCommand(true);
+    if (now && mac.alt) holdAlt(true);
     for (const [bit, button] of BUTTON_BITS) {
       if (!(changed & bit)) continue;
       if (now & bit) { if (latched().length && button === 0) click(0, n); else press(button, n); }
@@ -870,7 +912,7 @@
 
   function buildKeybar() {
     const box = $('keybarKeys');
-    box.replaceChildren(...KEYBAR.map((k) => {
+    fill(box, ...keybarKeys().map((k) => {
       if (k.sep) return h('span', { class: 'key-sep' });
       const b = h('button', {
         class: `key${k.mod ? ' mod' : ''}`, type: 'button', 'data-code': k.code || k.mod, title: k.title || null, 'aria-label': k.title || k.label
@@ -894,6 +936,9 @@
       b.addEventListener('pointerleave', stop);
       return b;
     }));
+  }
+
+  function wireHideKey() {
     const hide = document.querySelector('.keybar-hide');
     hide.addEventListener('pointerdown', (e) => e.preventDefault());
     hide.addEventListener('click', () => {
@@ -1003,7 +1048,7 @@
     lastTap = null;
     down.clear();
     lastButtons = 0;
-    mac.cmd = false; mac.ctrl = false; mac.alt = false; mac.altSent = false;
+    mac.cmd = false; mac.sent = false; mac.alt = false; mac.altSent = false;
     pendingMove = null;
     wheelAcc = null;
     for (const c of MOD_CODES) mods[c] = 0;
@@ -1016,7 +1061,7 @@
     down.clear();
     lastButtons = 0;
     clearModifiers(false);
-    mac.ctrl = false;
+    mac.sent = false;
     mac.altSent = false;
   }
 
@@ -1041,8 +1086,9 @@
   }
 
   buildKeybar();
+  wireHideKey();
 
   window.ghostInput = {
-    attach, detach, reset, releaseAll, combo, toggleKeyboard, toggleKeybar, onLayout, onModeChange, onViewport
+    attach, detach, reset, releaseAll, combo, toggleKeyboard, toggleKeybar, onLayout, onModeChange, onViewport, hostChanged: buildKeybar
   };
 })();

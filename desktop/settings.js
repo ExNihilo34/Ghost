@@ -58,6 +58,7 @@ function validatePin(pin) {
 
 function createStore({ app, log = console.log }) {
   const file = () => path.join(app.getPath('userData'), 'settings.json');
+  const spare = () => `${file()}.bak`;      // a second copy, in case the first gets damaged
   const defaults = () => ({
     machineName: prettyHostname(),
     pinHash: '',
@@ -69,6 +70,8 @@ function createStore({ app, log = console.log }) {
     notifyOnConnect: true,
     autoUpdate: true,
     lastVersion: '',
+    macSoundIn: '',          // the version of Ghost that macOS last let hear this Mac's sound
+    recent: [],              // the last devices that connected: { name, kind, address, at, until }
     migratedFromNeonJump: false
   });
   let settings = defaults();
@@ -80,9 +83,23 @@ function createStore({ app, log = console.log }) {
     fs.renameSync(tmp, target);
   }
 
+  // True when the settings are safely on disk.
   function persist() {
-    try { writeFileAtomic(file(), JSON.stringify(settings, null, 2)); }
-    catch (err) { log(`Could not save settings: ${err.message}`); }
+    const text = JSON.stringify(settings, null, 2);
+    try { writeFileAtomic(file(), text); } catch (err) { log(`Could not save settings: ${err.message}`); return false; }
+    try { writeFileAtomic(spare(), text); } catch (err) { log(`Could not save the spare settings: ${err.message}`); }
+    return true;
+  }
+
+  // → the settings in a file, or null when it is missing or damaged (a power cut can do that).
+  function read(name) {
+    try {
+      const o = JSON.parse(fs.readFileSync(name, 'utf8'));
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : null;
+    } catch (err) {
+      if (err.code !== 'ENOENT') log(`${path.basename(name)} is damaged: ${err.message}`);
+      return null;
+    }
   }
 
   // NeonJump kept its settings (including the PIN, in plain text) in another folder.
@@ -124,9 +141,13 @@ function createStore({ app, log = console.log }) {
     get settings() { return settings; },
 
     async load() {
-      let fromDisk = null;
-      try { fromDisk = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch { /* first run */ }
-      settings = { ...defaults(), ...(fromDisk && typeof fromDisk === 'object' ? fromDisk : {}) };
+      let fromDisk = read(file());
+      if (!fromDisk) {
+        fromDisk = read(spare());
+        if (fromDisk) log('Settings were restored from the spare copy');
+      }
+      settings = { ...defaults(), ...fromDisk };
+      if (!Array.isArray(settings.recent)) settings.recent = [];
       // Never keep a plain-text PIN from an older build.
       if (settings.pin) {
         if (String(settings.pin).trim().length >= MIN_PIN_LENGTH && !settings.pinHash) settings.pinHash = await hashPin(String(settings.pin).trim());
@@ -151,18 +172,20 @@ function createStore({ app, log = console.log }) {
       const problem = validatePin(pin);
       if (problem) return { ok: false, error: problem };
       settings.pinHash = await hashPin(String(pin).trim());
+      return persist() ? { ok: true } : { ok: false, error: 'The PIN works for now but couldn’t be saved. Check that the disk isn’t full.' };
+    },
+
+    /** Writes down that a device connected (or, a moment ago, left). Newest first, on this computer only. */
+    remember({ name, kind, address }, at, until = 0) {
+      const others = settings.recent.filter((r) => r.at !== at && !(r.name === name && r.address === address));
+      this.note({ recent: [{ name, kind, address, at, until }, ...others].slice(0, 5) });
+    },
+
+    /** Things Ghost remembers for itself, such as which version ran last. */
+    note(facts) {
+      Object.assign(settings, facts);
       persist();
-      return { ok: true };
     },
-
-    // Remembers which version ran last, so Ghost can say "Updated to X" once.
-    noteVersion(v) {
-      const before = settings.lastVersion;
-      if (before !== v) { settings.lastVersion = v; persist(); }
-      return before;
-    },
-
-    noteFailedUpdate(v) { settings.failedUpdateTold = v; persist(); },
 
     hasPin() { return !!settings.pinHash; },
 

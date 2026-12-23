@@ -1,7 +1,7 @@
 // Ghost viewer: environment, storage, and the small UI kit every screen uses.
 'use strict';
 
-const VERSION = '1.3.1';
+const VERSION = '2.0.0';
 // Is version a ("1.10.0") newer than version b ("1.9.3")?
 function isNewerVersion(a, b) {
   const x = String(a || '').split('.').map(Number);
@@ -52,7 +52,7 @@ const DEFAULT_SETTINGS = {
   inputMode: 'touch',      // touch | trackpad (phones and tablets)
   pointerSpeed: 1,         // trackpad mode speed
   reverseScroll: false,
-  macShortcuts: true,      // ⌘ works like Ctrl on the PC
+  macShortcuts: true,      // this device's own shortcuts (⌘C or Ctrl+C) work on any computer
   quality: 'auto',         // auto | sharp | smooth | saver
   sound: true,
   showStats: false,
@@ -63,7 +63,8 @@ const DEFAULT_SETTINGS = {
   keepAwake: true,
   typeMode: 'keys',        // keys | text: how the on-screen keyboard types
   codec: 'auto',           // auto | h264 | vp9 | av1 | vp8
-  deviceName: ''
+  deviceName: '',
+  startWith: ''            // the computer to connect to when Ghost opens (its id)
 };
 
 const settings = (() => {
@@ -104,7 +105,10 @@ function cleanComputer(c) {
     macs: Array.isArray(c.macs) ? c.macs.filter((m) => /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(m)).slice(0, 4) : [],
     view: c.view && Number.isFinite(c.view.zoom) ? { zoom: Number(c.view.zoom), cx: Number(c.view.cx) || 0.5, cy: Number(c.view.cy) || 0.5 } : null,
     // The Ghost version this device last saw on the PC, to say when it has updated.
-    seen: typeof c.seen === 'string' && /^\d+\.\d+\.\d+$/.test(c.seen) ? c.seen : ''
+    seen: typeof c.seen === 'string' && /^\d+\.\d+\.\d+$/.test(c.seen) ? c.seen : '',
+    // What it runs (Windows, macOS, Linux), and whether to fit its screen to this device each time.
+    platform: ['win32', 'darwin', 'linux'].includes(c.platform) ? c.platform : '',
+    autoFit: !!c.autoFit
   };
 }
 
@@ -169,7 +173,6 @@ function prettyAddress(origin) {
     .replace(/^http:\/\//, '');
 }
 
-function isSecureOrigin(origin) { return /^https:/.test(origin || ''); }
 function wsUrl(origin) { return `${origin.replace(/^http/, 'ws')}/`; }
 
 // A page opened over https can't reach plain http addresses (browsers block it).
@@ -260,12 +263,14 @@ function h(tag, attrs, ...children) {
       else el.setAttribute(k, String(v));
     }
   }
-  for (const c of children.flat(Infinity)) {
-    if (c == null || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  }
+  el.append(...present(children));
   return el;
 }
+
+// Empty spots (null, false) are skipped, so parts of a page can be optional.
+const present = (children) => children.flat(Infinity).filter((c) => c != null && c !== false);
+/** Replaces what is inside an element. */
+function fill(el, ...children) { el.replaceChildren(...present(children)); }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function icon(name, cls) {
@@ -300,8 +305,6 @@ function formatBytes(n) {
   return `${n < 10 ? n.toFixed(1) : Math.round(n)} ${u[i]}`;
 }
 
-function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
-
 // ---------- Clipboard on this device ----------
 // Works over plain http too: falls back to the old copy command, which browsers
 // allow during a tap or key press.
@@ -314,7 +317,7 @@ function copyWithCommand(text) {
   ta.select();
   try { ta.setSelectionRange(0, text.length); } catch { /* ignore */ }
   let ok = false;
-  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  try { ok = document.execCommand('copy'); } catch { /* not copied */ }
   ta.remove();
   if (active && typeof active.focus === 'function' && active !== document.body) {
     try { active.focus({ preventScroll: true }); } catch { /* ignore */ }
@@ -466,8 +469,9 @@ function openDialog(o) {
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
-    e.stopPropagation();
   }
+  // Keys typed in a dialog reach its own boxes and buttons, but nothing behind it.
+  scrim.addEventListener('keydown', (e) => e.stopPropagation());
   document.addEventListener('keydown', onKey, true);
 
   document.body.append(scrim);
@@ -512,7 +516,7 @@ function passwordInput(attrs) {
     e.preventDefault();
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
-    btn.replaceChildren(icon(show ? 'i-eye-off' : 'i-eye'));
+    fill(btn, icon(show ? 'i-eye-off' : 'i-eye'));
     btn.setAttribute('aria-label', show ? 'Hide' : 'Show');
     input.focus({ preventScroll: true });
   });
@@ -595,8 +599,16 @@ function openMenu(anchor, content, opts = {}) {
   closeMenu();
   if (anchor instanceof Element && wasFor === anchor && !opts.force) return null; // tapping the button again closes it
   const m = $('menu');
-  m.replaceChildren(...content.flat().filter(Boolean));
+  fill(m, content);
   m.className = `menu panel ${opts.className || ''}`;
+  // Screen readers only expect choices inside a "menu". One with switches or figures in it is a small window.
+  const mixed = !!m.querySelector('[role="radiogroup"], [role="switch"], .stat');
+  m.setAttribute('role', mixed ? 'dialog' : 'menu');
+  if (mixed) {
+    for (const item of m.querySelectorAll('.menu-item')) item.setAttribute('role', item.hasAttribute('aria-checked') ? 'checkbox' : 'button');
+  }
+  const title = m.querySelector('.menu-title');
+  m.setAttribute('aria-label', title ? title.textContent : 'Menu');
   m.hidden = false;
   m.style.left = '0px';
   m.style.top = '0px';

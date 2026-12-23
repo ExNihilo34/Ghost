@@ -6,10 +6,7 @@
 :root {
   color-scheme: dark;
   --bg: #000;
-  --bg-1: #020604;
   --surface: rgba(6, 18, 11, .78);
-  --surface-solid: #06120b;
-  --surface-2: #0a1b11;
   --surface-3: #0f2618;
   --line: rgba(0, 255, 65, .11);
   --line-2: rgba(0, 255, 65, .2);
@@ -17,7 +14,6 @@
   --g: #00ff41;
   --g-hi: #74ff9b;
   --g-mid: #00cc36;
-  --g-lo: #0a6e27;
   --g-wash: rgba(0, 255, 65, .07);
   --g-wash-2: rgba(0, 255, 65, .13);
   --text: #e4ffeb;
@@ -33,7 +29,6 @@
   --r: 12px;
   --r-sm: 9px;
   --shadow-lg: 0 24px 80px rgba(0, 0, 0, .7), 0 0 0 1px var(--line-2);
-  --glow: 0 0 0 1px rgba(0, 255, 65, .45), 0 0 22px rgba(0, 255, 65, .22);
   --mono: 'GhostMono', ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, system-ui, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
@@ -60,7 +55,6 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mono { font-family: var(--mono); }
 .muted { color: var(--text-2); }
 .faint { color: var(--text-3); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Thin green scrollbars */
 * { scrollbar-width: thin; scrollbar-color: rgba(0, 255, 65, .25) transparent; }
@@ -206,6 +200,8 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
   font: 500 11px/1 var(--mono); letter-spacing: .06em; color: var(--text-2); white-space: nowrap;
 }
 
+.pill.warn { color: var(--amber); border-color: rgba(255, 201, 74, .35); }
+
 kbd, .kbd {
   font: 600 11px/1 var(--mono); color: var(--text); padding: 3px 6px; border-radius: 6px;
   border: 1px solid var(--line-3); border-bottom-width: 2px; background: rgba(0, 20, 8, .8);
@@ -217,7 +213,7 @@ kbd, .kbd {
   background: rgba(0, 0, 0, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   animation: fade-in .2s var(--ease);
 }
-.scrim.closing { animation: fade-out .18s var(--ease) forwards; }
+.scrim.closing { pointer-events: none; animation: fade-out .18s var(--ease) forwards; }
 .dialog {
   width: min(460px, 100%); max-height: min(720px, calc(100% - 20px)); overflow: auto;
   background: linear-gradient(180deg, rgba(10, 30, 18, .97), rgba(4, 13, 8, .98));

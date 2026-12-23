@@ -24,10 +24,10 @@
     <div class="setup-card panel">
       <div class="setup-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#ghost-mark"/></svg></div>
       <h1 class="caret">Welcome to Ghost</h1>
-      <p class="setup-lede">Two quick steps and you can use this PC from your phone or laptop, at home or away.</p>
+      <p class="setup-lede" data-say="Two quick steps and you can use this PC from your phone or laptop, at home or away.">Two quick steps and you can use this PC from your phone or laptop, at home or away.</p>
       <form id="setupForm" class="setup-form" autocomplete="off" novalidate>
         <label class="field">
-          <span class="label"><span class="step">1</span>Name this PC</span>
+          <span class="label"><span class="step">1</span><span data-say="Name this PC">Name this PC</span></span>
           <input id="setupName" class="input" type="text" maxlength="40" spellcheck="false" />
           <span class="hint">Your devices show this name.</span>
         </label>
@@ -40,10 +40,10 @@
             </div>
             <input id="setupPin2" class="input" type="password" placeholder="Same PIN again" autocomplete="new-password" />
           </div>
-          <span id="setupHint" class="hint">At least 6 characters. Avoid easy ones like 123456. Anyone with this PIN and your address can control this PC.</span>
+          <span id="setupHint" class="hint" data-say="At least 6 characters. Avoid easy ones like 123456. Anyone with this PIN and your address can control this PC.">At least 6 characters. Avoid easy ones like 123456. Anyone with this PIN and your address can control this PC.</span>
           <span id="setupError" class="error-text" hidden></span>
         </div>
-        <button id="setupGo" class="btn btn-primary btn-lg btn-block" type="submit">Start sharing this PC <svg><use href="#i-arrow-right"/></svg></button>
+        <button id="setupGo" class="btn btn-primary btn-lg btn-block" type="submit"><span data-say="Start sharing this PC">Start sharing this PC</span> <svg><use href="#i-arrow-right"/></svg></button>
       </form>
     </div>
   </main>
@@ -62,7 +62,9 @@
       </div>
     </section>
 
-    <section id="live" class="live panel" hidden>
+    <section id="access" class="access" hidden></section>
+
+    <section id="live" class="live-card panel" hidden>
       <div class="live-icon" aria-hidden="true"><svg><use id="liveIcon" href="#i-phone"/></svg></div>
       <div class="live-text">
         <div class="live-title"><span class="live-badge mono">LIVE</span><span id="liveName"></span></div>
@@ -81,17 +83,19 @@
         <div id="tsCard" class="ts-card"></div>
         <div class="how">
           <div class="how-row"><span class="how-n mono">1</span><span>On your iPhone or Mac, open <b>Safari</b> or <b>Chrome</b> and go to an address above.</span></div>
-          <div class="how-row"><span class="how-n mono">2</span><span>Enter your PIN. Ghost remembers this PC for next time.</span></div>
+          <div class="how-row"><span class="how-n mono">2</span><span data-say="Enter your PIN. Ghost remembers this PC for next time.">Enter your PIN. Ghost remembers this PC for next time.</span></div>
           <div class="how-row"><span class="how-n mono">3</span><span>On iPhone: <b>Share › Add to Home Screen</b> for a full-screen Ghost app.</span></div>
         </div>
+        <h2 id="recentTitle" class="section-title" hidden>Last connected</h2>
+        <div id="recent" class="rows" hidden></div>
       </section>
 
       <section class="col">
-        <h2 class="section-title">This PC</h2>
+        <h2 class="section-title" data-say="This PC">This PC</h2>
         <div class="rows">
           <div class="row row-field">
             <div class="row-text"><div class="row-title">Name</div><div class="row-sub">Shown on your devices.</div></div>
-            <input id="nameInput" class="input" type="text" maxlength="40" spellcheck="false" />
+            <input id="nameInput" class="input" aria-label="Name of this computer" type="text" maxlength="40" spellcheck="false" />
           </div>
           <div class="row">
             <div class="row-text"><div class="row-title">PIN</div><div id="pinSub" class="row-sub">Needed to connect.</div></div>
@@ -123,7 +127,7 @@
     <footer class="foot">
       <button id="releaseBtn" class="btn btn-quiet btn-sm" type="button"><svg><use href="#i-x"/></svg>Release stuck keys</button>
       <button id="filesBtn" class="btn btn-quiet btn-sm" type="button"><svg><use href="#i-folder"/></svg>Received files</button>
-      <button id="viewerBtn" class="btn btn-quiet btn-sm" type="button"><svg><use href="#i-monitor"/></svg>Control another PC</button>
+      <button id="viewerBtn" class="btn btn-quiet btn-sm" type="button"><svg><use href="#i-monitor"/></svg>Control another computer</button>
       <button id="logsBtn" class="btn btn-quiet btn-sm" type="button"><svg><use href="#i-doc"/></svg>Logs</button>
     </footer>
   </main>
@@ -167,6 +171,7 @@
   </svg>
 
   <script src="../public/rain.js"></script>
+  <script src="../public/js/host.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>

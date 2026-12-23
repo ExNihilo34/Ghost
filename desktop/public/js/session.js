@@ -60,7 +60,7 @@ const connectScreen = {
       li.className = i < at ? 'done' : i === at ? 'fail' : '';
     }
     const box = $('connError');
-    box.replaceChildren(h('b', null, title), tips && tips.length ? h('ul', null, tips.map((t) => h('li', null, t))) : null);
+    fill(box, h('b', null, title), tips && tips.length ? h('ul', null, tips.map((t) => h('li', null, t))) : null);
     box.hidden = false;
     $('connRetry').hidden = opts.retry === false;
     $('connEdit').hidden = !opts.edit;
@@ -128,7 +128,7 @@ function askPin(c, message) {
     pin.input.addEventListener('input', () => { pin.input.classList.remove('invalid'); });
     const d = openDialog({
       title: `PIN for ${displayName(c)}`,
-      subtitle: 'The PIN you chose in Ghost on the PC.',
+      subtitle: say`The PIN you chose in Ghost on the PC.`,
       body: [
         h('div', { class: 'field' }, pin.wrap, err),
         h('div', { class: 'rows' }, settingRow('Remember on this device', null, switchControl(true, (v) => { remember = v; }, 'Remember PIN')))
@@ -146,10 +146,7 @@ function askPin(c, message) {
 async function startConnect(c) {
   if (!c) return;
   unlockMedia();
-  if (session) {
-    if (session.c.id === c.id && !session.ended) return;
-    session.end('switch');
-  }
+  if (session && session.c.id === c.id && !session.ended) return;
   const st = statuses.get(c.id);
   if (st && st.state === 'busy') {
     const ok = await confirmDialog({
@@ -159,8 +156,22 @@ async function startConnect(c) {
     });
     if (!ok) return;
   }
+  if (session) session.end('switch');
   session = new Session(c);
   session.start();
+}
+
+// From one computer straight to another. Stays with this one when the other can't be reached.
+async function switchTo(c) {
+  const from = session;
+  toast(`Looking for ${displayName(c)}…`, { type: 'info', spinner: true, id: 'switch', duration: 8000 });
+  const r = await probe(c.addr);
+  const t = document.querySelector('.toast[data-toast="switch"]');
+  if (t) t.remove();
+  if (session !== from) return;
+  statuses.set(c.id, { ...r, at: Date.now() });
+  if (r.state === 'online' || r.state === 'busy') { startConnect(c); return; }
+  toast(r.state === 'paused' ? `Sharing is paused on ${displayName(c)}` : `${displayName(c)} can’t be reached right now`, { type: 'warn', id: 'switch' });
 }
 
 class Session {
@@ -201,6 +212,7 @@ class Session {
 
   start() {
     hideHome();
+    remote.set(this.c.platform);
     connectScreen.show(this.c);
     view.open(this);
     this.connect();
@@ -271,6 +283,8 @@ class Session {
           this.c.macs = m.macs.filter((x) => /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(x)).slice(0, 4);
           saveComputers();
         }
+        if (m.platform && m.platform !== this.c.platform) { this.c.platform = m.platform; saveComputers(); }
+        remote.set(m.platform);
         if (m.name && !this.c.name) { this.c.name = m.name; saveComputers(); }
         if (this.rememberPin && this.pin && this.c.pin !== this.pin) { this.c.pin = this.pin; saveComputers(); }
         this.c.pinKind = /\D/.test(this.pin) ? 'text' : 'digits';
@@ -543,7 +557,7 @@ class Session {
         recv: inbound.packetsReceived || 0, decoded: inbound.framesDecoded
       };
     }
-    view.onStats();
+    view.onStats(true);
   }
 
   // ----- input to the PC -----
@@ -623,7 +637,7 @@ class Session {
       return view.notice({
         kind: 'warn', icon: 'i-alert',
         title: `Lost the connection to ${displayName(this.c)}`,
-        text: 'Check that the PC is on and, if you’re away from home, that Tailscale is on.',
+        text: say`Check that the PC is on and, if you’re away from home, that Tailscale is on.`,
         actions: [
           { label: 'Close', onClick: () => this.end('user') },
           { label: 'Reconnect', primary: true, onClick: () => { this.lostAt = Date.now(); this.retry = 0; this.connect(); view.reconnecting(this); } }
@@ -650,7 +664,7 @@ class Session {
     if (wasLost && this.updatingPc) {
       this.updatingPc = false;
       if (this.pcVersion !== this.versionBeforeUpdate) toast(`${displayName(this.c)} now runs Ghost ${this.pcVersion}`, { type: 'ok', id: 'update', duration: 9000, action: whatsNew });
-      else toast('The update didn’t install. Ghost on the PC says why, and tries again later.', { type: 'warn', id: 'update' });
+      else toast(say`The update didn’t install. Ghost on the PC says why, and tries again later.`, { type: 'warn', id: 'update' });
       return;
     }
     if (wasLost) return;
@@ -659,13 +673,13 @@ class Session {
       toast(`${displayName(this.c)} updated itself to Ghost ${this.pcVersion}`, { type: 'ok', icon: 'i-info', id: 'updated', duration: 9000, action: whatsNew });
     }
     if (this.pcUpdate) {
-      toast(`Ghost ${this.pcUpdate} is ready for this PC`, {
+      toast(say`Ghost ${this.pcUpdate} is ready for this PC`, {
         type: 'info', icon: 'i-info', id: 'update', duration: 9000,
         action: { label: 'Update now', onClick: () => this.updatePc() }
       });
     } else if (isNewerVersion(this.pcVersion, VERSION) && !/^https?:$/.test(location.protocol)) {
       // The one-file viewer and the phone app don't update with the PC.
-      toast(`The PC runs Ghost ${this.pcVersion}, this viewer is ${VERSION}. Open the PC’s address in your browser for the newest viewer.`, { type: 'info', id: 'viewer-old', duration: 8000 });
+      toast(say`The PC runs Ghost ${this.pcVersion}, this viewer is ${VERSION}. Open the PC’s address in your browser for the newest viewer.`, { type: 'info', id: 'viewer-old', duration: 8000 });
     }
   }
 
@@ -684,7 +698,7 @@ class Session {
       this.updatingPc = true;
       this.pausedOnPc = true;
       if (this.everLive) {
-        toast(message || 'Ghost is updating on the PC. It reconnects by itself.', { type: 'info', spinner: true, id: 'update', duration: 60000 });
+        toast(message || say`Ghost is updating on the PC. It reconnects by itself.`, { type: 'info', spinner: true, id: 'update', duration: 60000 });
         return this.lose('paused');
       }
       return this.fail('paused');
@@ -698,13 +712,13 @@ class Session {
     this.wasKicked = true;
     this.teardown();
     if (!this.everLive) {
-      return connectScreen.fail(this.stage, reason === 'replaced' ? 'Another device took over' : 'The PC ended the session', [message || ''].filter(Boolean), {});
+      return connectScreen.fail(this.stage, reason === 'replaced' ? 'Another device took over' : reason === 'no-picture' ? say`The PC couldn’t show its screen` : say`The PC ended the session`, [message || ''].filter(Boolean), {});
     }
     this.live = false;
     view.notice({
       kind: 'warn',
       icon: 'i-info',
-      title: reason === 'replaced' ? 'Another device took over' : 'Session ended on the PC',
+      title: reason === 'replaced' ? 'Another device took over' : say`Session ended on the PC`,
       text: message || '',
       actions: [
         { label: 'Close', onClick: () => this.end('user') },
@@ -806,9 +820,9 @@ function failText(kind, c, detail) {
       return {
         title: `Can’t reach ${name}`,
         tips: [
-          'Check that the PC is on and awake (not asleep), and that Ghost is running: look for the ghost icon by the clock.',
-          'Just restarted the PC? Ghost starts once someone has signed in to Windows.',
-          'Away from home? Turn on Tailscale on this device and on the PC.',
+          say`Check that the PC is on and awake (not asleep), and that Ghost is running: look for the ghost icon ${remote.trayPlace}.`,
+          say`Just restarted the PC? Ghost starts once someone has signed in to ${remote.system}.`,
+          say`Away from home? Turn on Tailscale on this device and on the PC.`,
           `Check the address: ${prettyAddress(c.addr)}`
         ],
         edit: true
@@ -816,15 +830,15 @@ function failText(kind, c, detail) {
     case 'no-signal':
       return {
         title: `${name} answered, but wouldn’t start a session`,
-        tips: ['Something between the two devices is blocking the live connection. Try again, or restart Ghost on the PC.'],
+        tips: [say`Something between the two devices is blocking the live connection. Try again, or restart Ghost on the PC.`],
         edit: true
       };
     case 'outdated':
       return {
         title: `${name} needs Ghost`,
         tips: [
-          'Something answered at this address, but it isn’t Ghost. If the PC still runs NeonJump, that’s it.',
-          `Install Ghost ${VERSION} on the PC. It replaces NeonJump and keeps your PIN and settings.`
+          say`Something answered at this address, but it isn’t Ghost. If the PC still runs NeonJump, that’s it.`,
+          say`Install Ghost ${VERSION} on the PC. It replaces NeonJump and keeps your PIN and settings.`
         ],
         edit: true
       };
@@ -833,14 +847,14 @@ function failText(kind, c, detail) {
         title: 'This page can’t open plain addresses',
         tips: [
           'You opened Ghost through a secure (https) link, and browsers block plain http addresses from secure pages.',
-          'Edit this computer to use the PC’s secure link instead.'
+          say`Edit this computer to use the PC’s secure link instead.`
         ],
         edit: true
       };
     case 'paused':
       return {
         title: `Sharing is paused on ${name}`,
-        tips: ['On the PC, click the ghost icon by the clock and choose Resume sharing.']
+        tips: [say`On the PC, click the ghost icon ${remote.trayPlace} and choose Resume sharing.`]
       };
     case 'locked':
       return { title: 'Too many wrong PINs', tips: [detail || 'Wait a few minutes, then try again.'], retry: true };
@@ -850,8 +864,8 @@ function failText(kind, c, detail) {
       return {
         title: `${name} isn’t answering`,
         tips: [
-          'Ghost on the PC may be busy starting up. Try again in a few seconds.',
-          'If the PC has just been turned on, sign in to Windows first: Ghost starts after you sign in.'
+          say`Ghost on the PC may be busy starting up. Try again in a few seconds.`,
+          say`If the PC has just been turned on, sign in to ${remote.system} first: Ghost starts after you sign in.`
         ]
       };
     case 'no-stream':
@@ -860,7 +874,7 @@ function failText(kind, c, detail) {
         title: 'Your PIN worked, but the picture couldn’t get through',
         tips: [
           'Away from home? Make sure Tailscale is on, on both devices.',
-          'On the PC, allow Ghost through Windows Firewall. Windows asks the first time Ghost runs.',
+          remote.firewall,
           detail ? `Details: ${detail}` : null
         ].filter(Boolean)
       };
@@ -876,7 +890,18 @@ function saveBlob(blob, name) {
   setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
 }
 
+// Any picture this browser can show, as a PNG.
+async function toPng(blob) {
+  const img = await createImageBitmap(blob);
+  const canvas = h('canvas', { width: img.width, height: img.height });
+  canvas.getContext('2d').drawImage(img, 0, 0);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('unreadable'))), 'image/png'));
+}
+
 // ---------- Sending files to the PC, and getting files from it ----------
+const FILE_CHUNK = 60 * 1024;
+const MAX_AHEAD = 24 * 1024 * 1024;     // how much may be on its way before the PC confirms it
+
 class FileSender {
   constructor(s) {
     this.s = s;
@@ -908,7 +933,7 @@ class FileSender {
   wait(id, type, ms) {
     return new Promise((resolve, reject) => {
       const key = `${id}:${type}`;
-      const timer = setTimeout(() => { this.waiters.delete(key); reject(new Error('the PC didn’t answer')); }, ms);
+      const timer = setTimeout(() => { this.waiters.delete(key); reject(new Error(say`the PC didn’t answer`)); }, ms);
       this.waiters.set(key, (m) => { clearTimeout(timer); this.waiters.delete(key); resolve(m); });
     });
   }
@@ -918,6 +943,13 @@ class FileSender {
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (typeof m.type === 'string' && m.type.startsWith('pull-')) return this.onPull(m);
+    const job = this.current;
+    if (job && job.id === m.id) {
+      if (m.type === 'file-got') job.stored = Number(m.bytes) || 0;
+      // The PC stopped saving (a full disk, for example).
+      if (m.type === 'file-failed') { job.error = m.error || say`The PC couldn’t save this file.`; this.answer(m.id, { ok: false, error: job.error }); }
+      if (job.wake) job.wake();
+    }
     const w = this.waiters.get(`${m.id}:${m.type}`);
     if (w) w(m);
   }
@@ -926,10 +958,10 @@ class FileSender {
   // The files are picked in a window on the PC (you see and use it through the picture).
   requestFromPc() {
     if (!this.s.live) { toast('Connect first.', { type: 'warn' }); return; }
-    if (this.pull || this.pullAsked) { toast('Pick the files in the window on the PC.', { type: 'info', id: 'pull-ask' }); return; }
+    if (this.pull || this.pullAsked) { toast(say`Pick the files in the window on the PC.`, { type: 'info', id: 'pull-ask' }); return; }
     this.pullAsked = true;
     this.s.send({ type: 'file-pull' });
-    toast('A file window opened on the PC. Pick the files there and press Send.', { type: 'info', icon: 'i-download', id: 'pull-ask', duration: 9000 });
+    toast(say`A file window opened on the PC. Pick the files there and press Send.`, { type: 'info', icon: 'i-download', id: 'pull-ask', duration: 9000 });
   }
 
   onPull(m) {
@@ -941,7 +973,7 @@ class FileSender {
         if (m.error) toast(m.error, { type: 'error' });
         return;
       case 'pull-skip':
-        toast(`${m.name} is too big (${formatBytes(m.size)}). ${m.error || ''}`.trim(), { type: 'warn', duration: 7000 });
+        toast(m.tooBig ? `${m.name} is too big (${formatBytes(m.size)}). ${m.error}` : `${m.name}: ${m.error}`, { type: 'warn', duration: 7000 });
         return;
       case 'pull-start': {
         this.pullAsked = false;
@@ -985,68 +1017,88 @@ class FileSender {
     }
   }
 
+  // Puts a picture on the PC's clipboard and pastes it there.
+  async addPicture(blob) {
+    try {
+      const ready = /^image\/(png|jpeg)$/.test(blob.type) ? blob : await toPng(blob);
+      this.queue.push(Object.assign(new File([ready], 'picture'), { picture: true }));
+      this.pump();
+    } catch { toast('This picture can’t be read here.', { type: 'error' }); }
+  }
+
   async sendOne(file) {
     const ch = this.s.channels.files;
     if (!ch || ch.readyState !== 'open') throw new Error('not connected');
-    const id = uid();
-    const job = { id, cancelled: false };
+    const { picture = false } = file;
+    const what = picture ? 'the picture' : file.name;
+    const job = { id: uid(), cancelled: false, error: null, stored: null, wake: null };
+    const { id } = job;
     this.current = job;
-    const t = toast(`Sending ${file.name}`, {
+    const t = toast(`Sending ${what}`, {
       spinner: true, progress: true, duration: 0, id: `file-${id}`,
-      action: { label: 'Cancel', onClick: () => { job.cancelled = true; } }
+      action: { label: 'Cancel', onClick: () => { job.cancelled = true; if (job.wake) job.wake(); } }
+    });
+    // Waits for news: more room on the line, more saved on the PC, or a cancel.
+    const news = () => new Promise((resolve) => {
+      const done = () => { clearTimeout(timer); ch.removeEventListener('bufferedamountlow', done); job.wake = null; resolve(); };
+      const timer = setTimeout(done, 1000);
+      ch.addEventListener('bufferedamountlow', done);
+      job.wake = done;
     });
     try {
-      ch.send(JSON.stringify({ type: 'file-start', id, name: file.name, size: file.size }));
+      ch.send(JSON.stringify({ type: 'file-start', id, name: file.name, size: file.size, picture }));
       const ack = await this.wait(id, 'file-ack', 15000);
-      if (!ack.ok) { t.fail(ack.error || 'The PC couldn’t save this file.'); return; }
-      const CHUNK = 60 * 1024;
+      if (!ack.ok) { t.fail(ack.error || say`The PC couldn’t save this file.`); return; }
       ch.bufferedAmountLowThreshold = 512 * 1024;
       let sent = 0;
       let lastPaint = 0;
       while (sent < file.size) {
+        if (job.error) { t.fail(job.error); return; }
         if (job.cancelled || !this.s.live) {
           try { ch.send(JSON.stringify({ type: 'file-abort', id })); } catch { /* ignore */ }
-          toast(`Stopped sending ${file.name}`, { type: 'info', icon: 'i-x' });
+          toast(`Stopped sending ${what}`, { type: 'info', icon: 'i-x' });
           return;
         }
-        if (ch.bufferedAmount > 4 * 1024 * 1024) {
-          await new Promise((r) => {
-            const done = () => { ch.removeEventListener('bufferedamountlow', done); clearTimeout(tm); r(); };
-            const tm = setTimeout(done, 1000);
-            ch.addEventListener('bufferedamountlow', done);
-          });
-          continue;
-        }
-        const buf = await file.slice(sent, sent + CHUNK).arrayBuffer();
+        // Never far ahead of the network, nor of a slow disk on the PC.
+        const farAhead = job.stored !== null && sent - job.stored > MAX_AHEAD;
+        if (ch.bufferedAmount > 4 * 1024 * 1024 || farAhead) { await news(); continue; }
+        const buf = await file.slice(sent, sent + FILE_CHUNK).arrayBuffer();
+        if (ch.readyState !== 'open') continue;
         ch.send(buf);
         sent += buf.byteLength;
         const now = performance.now();
         if (now - lastPaint > 120 || sent >= file.size) {
           lastPaint = now;
-          t.progress(file.size ? sent / file.size : 1);
-          t.text(`Sending ${file.name} · ${formatBytes(sent)} of ${formatBytes(file.size)}`);
+          t.progress(sent / file.size);
+          t.text(`Sending ${what} · ${formatBytes(sent)} of ${formatBytes(file.size)}`);
         }
       }
+      const saved = this.wait(id, 'file-done', 120000);
       ch.send(JSON.stringify({ type: 'file-end', id }));
-      t.text(`Saving ${file.name} on the PC…`);
-      const done = await this.wait(id, 'file-done', 120000);
-      if (done.ok) t.done(`${done.savedAs || file.name} is in Downloads › Ghost on the PC`, 5000);
-      else t.fail(`The PC couldn’t save ${file.name}.`);
+      t.text(picture ? say`Pasting the picture on the PC…` : say`Saving ${file.name} on the PC…`);
+      const done = await saved;
+      if (!done.ok) t.fail(done.error || say`The PC couldn’t save ${what}.`);
+      else t.done(picture ? say`Pasted on the PC` : say`${done.savedAs || file.name} is in Downloads › Ghost on the PC`, picture ? 2500 : 5000);
     } finally {
       if (t.el.isConnected && t.el.querySelector('.spinner')) t.dismiss();
       this.current = null;
     }
   }
 
+  // Answers everything still waiting for this file.
+  answer(id, m) {
+    for (const [key, fn] of [...this.waiters]) if (key.startsWith(`${id}:`)) fn({ id, ...m });
+  }
+
   abortAll() {
     if (this.pull) { this.pull.toast.dismiss(); this.pull = null; }
     this.pullAsked = false;
-    if (this.current) this.current.cancelled = true;
     this.queue = [];
-    for (const [key, fn] of [...this.waiters]) {
-      const [id, type] = key.split(':');
-      fn({ id, type, ok: false, error: 'Disconnected' });
-    }
+    const job = this.current;
+    if (!job) return;
+    job.cancelled = true;
+    this.answer(job.id, { ok: false, error: 'The connection dropped before the file was complete.' });
+    if (job.wake) job.wake();
   }
 }
 
@@ -1069,6 +1121,8 @@ const keepAwake = (() => {
     if (video) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted) request(); });
+  // Connected without a tap (Connect when Ghost opens)? Then the first tap starts it.
+  document.addEventListener('pointerup', () => { if (wanted && video && video.paused) request(); });
   return {
     // Phones need a tap before a video may play: get it ready during one.
     prime() {

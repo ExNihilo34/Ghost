@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const { pipeline } = require('stream/promises');
 
 const REPO = 'ExNihilo34/Ghost';
 // GHOST_UPDATE_TEST=1 with GHOST_UPDATE_API lets a test point Ghost at a pretend GitHub.
@@ -20,6 +21,7 @@ const FIRST_CHECK_MS = 2 * 60 * 1000;          // shortly after start-up
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;     // then every 6 hours
 const INSTALL_LOOK_MS = 60 * 1000;             // how often to see if it's a good moment to install
 const QUIET_BEFORE_INSTALL_MS = 3 * 60 * 1000; // nobody connected for this long first
+const INSTALLER_DONE_MS = 5000;                // still running this long after the installer ended: it didn't work
 
 /** "1.10.2" → [1, 10, 2]; anything else → null. */
 function parseVersion(v) {
@@ -59,14 +61,17 @@ function pickAsset(assets, version, platform, arch) {
  * @param {(state) => void} o.onChange
  * @param {(msg: string) => void} o.log
  * @param {typeof fetch} [o.fetch]
+ * @param {typeof spawn} [o.spawn]
  */
 function createUpdater(o) {
   const doFetch = o.fetch || fetch;
+  const start = o.spawn || spawn;
   let state = { phase: 'idle', current: o.version, latest: null, notes: '', page: '', progress: 0, error: '', checkedAt: 0 };
   let file = null;          // the verified installer, ready to run
   let checking = null;
   let quietSince = Date.now();
   let timers = [];
+  let failed = null;        // a version whose installer ended without replacing this one
 
   function set(patch) {
     state = { ...state, ...patch };
@@ -107,27 +112,29 @@ function createUpdater(o) {
     if (!res.ok || !res.body) throw new Error(`Download failed (${res.status}).`);
     const total = Number(res.headers.get('content-length')) || asset.size || 0;
     const tmp = `${target}.part`;
-    const out = fs.createWriteStream(tmp);
     const hash = crypto.createHash('sha256');
     let got = 0;
     let lastPush = 0;
-    try {
+    async function* measured() {
       for await (const chunk of res.body) {
         const buf = Buffer.from(chunk);
         hash.update(buf);
         got += buf.length;
-        if (!out.write(buf)) await new Promise((r) => out.once('drain', r));
         if (total && Date.now() - lastPush > 500) { lastPush = Date.now(); set({ progress: got / total }); }
+        yield buf;
       }
-      await new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve())));
-    } catch (err) {
-      out.destroy();
+    }
+    try { await pipeline(measured, fs.createWriteStream(tmp)); } catch (err) {
       fs.rmSync(tmp, { force: true });
-      throw err;
+      throw err.code === 'ENOSPC' ? new Error('The disk is full, so the update couldn’t be downloaded.') : err;
     }
     const sha = hash.digest('hex');
     const want = /^sha256:([0-9a-f]{64})$/i.exec(String(asset.digest || ''));
-    if (want && want[1].toLowerCase() !== sha) {
+    if (!want) {
+      fs.rmSync(tmp, { force: true });
+      throw new Error('GitHub didn’t publish a fingerprint for this download, so Ghost won’t install it.');
+    }
+    if (want[1].toLowerCase() !== sha) {
       fs.rmSync(tmp, { force: true });
       throw new Error('The download was damaged (its fingerprint didn’t match). Ghost tries again later.');
     }
@@ -202,11 +209,16 @@ function createUpdater(o) {
     set({ phase: 'installing' });
     try { o.beforeInstall && o.beforeInstall(); } catch { /* ignore */ }
     // /S = quiet install. The installer closes Ghost, swaps the files and starts the new Ghost.
-    const child = spawn(file, ['/S', '--update'], { detached: true, stdio: 'ignore', windowsHide: true });
-    child.on('error', (err) => {
-      o.log(`Update: installer didn't start: ${err.message}`);
-      set({ phase: 'ready', error: `The installer didn't start (${err.message}). Try Update now again, or restart the PC.` });
-    });
+    const child = start(file, ['/S', '--update'], { cwd: path.dirname(file), detached: true, stdio: 'ignore', windowsHide: true });
+    const didNotWork = (why) => {
+      if (state.phase !== 'installing') return;
+      failed = state.latest;    // not again by itself, or it would try every minute
+      o.log(`Update: ${why}`);
+      set({ phase: 'ready', error: `The update didn’t install (${why}). Try Update now again, or restart the PC.` });
+    };
+    child.on('error', (err) => didNotWork(err.message));
+    // A working installer closes this Ghost long before it ends itself.
+    child.on('exit', (code) => setTimeout(() => didNotWork(`the installer stopped with code ${code}`), INSTALLER_DONE_MS));
     child.unref();
     return true;
   }
@@ -214,7 +226,7 @@ function createUpdater(o) {
   // Installs by itself only when nobody has been connected for a few minutes.
   function maybeInstall() {
     if (o.isBusy()) { quietSince = Date.now(); return; }
-    if (state.phase !== 'ready' || !o.autoInstall()) return;
+    if (state.phase !== 'ready' || state.latest === failed || !o.autoInstall()) return;
     if (Date.now() - quietSince < QUIET_BEFORE_INSTALL_MS) return;
     install('automatic, nobody connected');
   }

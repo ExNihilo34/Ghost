@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- What the tests control: writes down every click, key and scroll that reaches this computer. -->
+<meta charset="utf-8">
+<title>Ghost test target</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1464c8; }
+  textarea { position: fixed; left: 30%; top: 30%; width: 40%; height: 40%; }
+</style>
+<textarea id="box"></textarea>
+<script>
+  const log = [];
+  const note = (type, e, more) => log.push({ type, t: Math.round(e.timeStamp), ...more });
+  for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'mousemove', 'pointerdown']) {
+    addEventListener(type, (e) => {
+      if (type === 'contextmenu') e.preventDefault();
+      note(type, e, { button: e.button, buttons: e.buttons, detail: e.detail, x: e.clientX, y: e.clientY, sx: e.screenX, sy: e.screenY });
+    }, true);
+  }
+  addEventListener('wheel', (e) => note('wheel', e, { dx: Math.sign(e.deltaX), dy: Math.sign(e.deltaY) }));
+  for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => note(type, e, { code: e.code, key: e.key, ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey, repeat: e.repeat }), true);
+  addEventListener('keydown', (e) => { if (e.code === 'Tab') e.preventDefault(); });   // or the focus would leave the page
+  addEventListener('paste', (e) => note('paste', e, { files: [...e.clipboardData.files].map((f) => f.type) }), true);
+</script>
