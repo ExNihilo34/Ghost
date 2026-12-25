@@ -297,7 +297,6 @@ impl Window {
         }
     }
     fn connect(&mut self, ui: &mut egui::Ui) {
-        self.alerts(ui);
         let list = self.addresses();
         if list.is_empty() {
             card(ui, true, |ui| ui.horizontal(|ui| { badge(ui, I::Alert, false, 40.0); ui.vertical(|ui| { title(ui, "This PC isn’t on a network"); text(ui, "Connect it to Wi-Fi or a network cable. Its address then shows up here.", 13.5, TEXT_2) }) }));
@@ -395,7 +394,6 @@ impl Window {
 
     // ---------- settings ----------
     fn settings(&mut self, ui: &mut egui::Ui) {
-        self.alerts(ui);
         // A waiting update comes first; otherwise updates are the last thing to look for.
         let news = matches!(s(&self.st["update"], "phase"), "ready" | "manual" | "downloading" | "installing");
         if news { section(ui, "Updates"); self.update(ui); ui.add_space(10.0) }
@@ -625,18 +623,48 @@ impl Window {
         } else { self.pages(ui, true) }
     }
     fn pages(&mut self, ui: &mut egui::Ui, with_status: bool) {
+        let all = ui.max_rect();
+        if all.width() >= SIDE_BY_SIDE { return self.both(ui, all) }
         let pad = if with_status { 18.0 } else { 34.0 };
-        if !with_status { ui.add_space(20.0); let w = ui.max_rect().width(); inset(ui, w, pad, |ui| self.tabs(ui)); }
+        if !with_status { ui.add_space(20.0); inset(ui, all.width(), pad, |ui| self.tabs(ui)); }
         egui::ScrollArea::vertical().id_salt(("page", self.tab == Tab::Connect)).auto_shrink(false).show(ui, |ui| {
             let w = ui.max_rect().width();
             inset(ui, w, pad, |ui| {
                 if with_status { ui.add_space(16.0); self.status(ui, false); ui.add_space(16.0); self.tabs(ui) }
                 ui.add_space(8.0);
+                self.alerts(ui);
                 match self.tab { Tab::Connect => self.connect(ui), Tab::Settings => self.settings(ui) }
                 if with_status { ui.add_space(8.0); self.tools(ui) }
                 ui.add_space(26.0);
             });
         });
+    }
+    /// A wide window has room for connecting and the settings beside each other: no tabs, nothing hidden.
+    fn both(&mut self, ui: &mut egui::Ui, all: Rect) {
+        const GAP: f32 = 44.0;
+        let w = ((all.width() - 68.0 - GAP) / 2.0).min(780.0);
+        let left = all.center().x - w - GAP / 2.0;
+        for (n, t, i, label) in [(0.0, Tab::Connect, I::Link, "Connect"), (1.0, Tab::Settings, I::Gear, "Settings")] {
+            let x = left + n * (w + GAP);
+            // The scroll bar gets the space beside the column.
+            let r = Rect::from_min_max(pos2(x, all.top()), pos2(x + w + 18.0, all.bottom()));
+            let mut c = ui.new_child(UiBuilder::new().id_salt(label).max_rect(r).layout(Layout::top_down(Align::Min)));
+            c.add_space(20.0);
+            let (h, resp) = c.allocate_exact_size(vec2(w, 40.0), Sense::hover());
+            resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, label));
+            icons::draw(c.painter(), i, Rect::from_center_size(pos2(h.left() + 11.0, h.center().y), Vec2::splat(18.0)), GREEN);
+            let g = c.painter().layout_job(caps(label, mono_bold(13.0), GREEN));
+            c.painter().galley(pos2(h.left() + 30.0, h.center().y - g.size().y / 2.0), g, GREEN);
+            c.painter().hline(h.x_range(), h.bottom() + 1.0, Stroke::new(1.0, LINE_2));
+            c.add_space(2.0);
+            egui::ScrollArea::vertical().id_salt(("both", label)).auto_shrink(false).show(&mut c, |ui| {
+                ui.set_width(w);
+                ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                ui.add_space(8.0);
+                if t == Tab::Connect { self.alerts(ui); self.connect(ui) } else { self.settings(ui) }
+                ui.add_space(26.0);
+            });
+        }
     }
     fn tabs(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
@@ -668,6 +696,9 @@ impl eframe::App for Window {
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.size.keep() }
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] { [0.0, 0.0, 0.0, 1.0] }
 }
+
+/// From this width on, connecting and the settings stand beside each other.
+const SIDE_BY_SIDE: f32 = 1180.0;
 
 /// Keeps text lines a comfortable length, also on very wide screens.
 pub fn inset(ui: &mut egui::Ui, w: f32, pad: f32, add: impl FnOnce(&mut egui::Ui)) {
@@ -750,6 +781,16 @@ mod tests {
         assert_eq!(*sent.borrow(), [json!({"do": "share", "on": false}), json!({"do": "release"}), json!({"do": "tailscale", "action": "enable"}), json!({"do": "save", "patch": {"keepAwake": true}})]);
     }
     #[test]
+    fn a_wide_window_shows_everything_at_once() {
+        let (mut t, sent) = open(state(), 1900.0, 1700.0);
+        t.get_by_label("Copy address");
+        t.get_by_role_and_label(Role::Switch, "Keep this PC awake").click();
+        t.run_steps(4);
+        assert_eq!(*sent.borrow(), [json!({"do": "save", "patch": {"keepAwake": true}})]);
+        let (t, _) = open(state(), 1080.0, 1700.0);
+        assert!(t.query_by_label("Keep this PC awake").is_none(), "a smaller one has tabs");
+    }
+    #[test]
     fn a_new_pin_must_be_typed_twice() {
         let (mut t, sent) = open(state(), 1080.0, 1700.0);
         click(&mut t, "Settings");
@@ -791,7 +832,7 @@ mod tests {
             st[k] = v;
             for (w, h) in [(400.0, 480.0), (1080.0, 740.0), (3440.0, 1400.0)] {
                 let (mut t, _) = open(st.clone(), w, h);
-                if t.query_by_label("Settings").is_some() { click(&mut t, "Settings") }
+                if w < 2000.0 && t.query_by_label("Settings").is_some() { click(&mut t, "Settings") }
             }
         }
         for phase in ["idle", "checking", "downloading", "ready", "installing", "manual", "error", "dev", "something new"] {

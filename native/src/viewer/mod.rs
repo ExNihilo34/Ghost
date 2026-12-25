@@ -123,7 +123,7 @@ impl Viewer {
         let Some(img) = self.last.take() else { return };
         let ([w, h], id) = (img.resolution(), self.now.id.clone());
         if w < 16 || h < 16 || id.is_empty() { return }
-        let k = (640.0f32 / w as f32).min(1.0);
+        let k = (1200.0f32 / w as f32).min(1.0);
         let (nw, nh) = (((w as f32 * k) as u32).max(1), ((h as f32 * k) as u32).max(1));
         let Some(full) = image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(w as u32, h as u32, bytemuck::cast_slice::<Color32, u8>(img.pixels())) else { return };
         let small = image::imageops::thumbnail(&full, nw, nh);
@@ -308,8 +308,10 @@ impl Viewer {
             return;
         }
         const GAP: f32 = 16.0;
-        let cols = ((full + GAP) / (250.0 + GAP)).floor().clamp(1.0, 5.0);
-        let w = ((full + GAP) / cols - GAP).min(380.0);
+        // On a wide window the pictures get bigger, rather than more of it staying empty.
+        let least = (full * 0.19).clamp(250.0, 520.0);
+        let cols = ((full + GAP) / (least + GAP)).floor().max(1.0);
+        let w = ((full + GAP) / cols - GAP).min(if full > 1200.0 { 620.0 } else { 380.0 });
         let mut act = None;
         for row in list.chunks(cols as usize) {
             ui.horizontal_top(|ui| {

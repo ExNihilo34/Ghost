@@ -2,6 +2,11 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Run 5: 3.4.0, windows that use a wide screen
+- **Before:** at 3440 × 1440 the window was one narrow column in the middle, with the settings behind a tab, and the pictures of your computers were as small as on a laptop.
+- **After:** connecting and settings side by side from about 1540 points; pictures 1.5 times as wide there. Smaller windows are unchanged.
+- **Checked:** 59 tests inside the program (one new: both halves are there and work), screenshots at 1180×760, 1720×1000 and 3440×1440, the 10 viewer steps.
+
 ## Run 4: 3.3.0, a smoother and sharper picture
 - **Before:** capturing, colours and packing took turns, so a 3440 × 1440 screen scrolled at 21 pictures a second. After a big change, still text stayed at about 37 to 40 dB likeness to the original.
 - **After:** two threads, with the next picture made just in time: 25.3 pictures a second in both tries. Still text is refined in steps the encoder really acts on (it ignored the old ones).

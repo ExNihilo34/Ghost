@@ -2,6 +2,13 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.4.0 (2026-12-24)
+Ghost's windows use the whole of a wide screen.
+
+### Better
+- **Connecting and the settings stand side by side** when Ghost's window is about 1540 points wide or more. No tabs, nothing hidden. Smaller windows keep their two tabs.
+- **Bigger pictures of your computers** in the viewer's list on a wide window, and sharper ones: the last picture of each is now kept at nearly twice the size.
+
 ## 3.3.0 (2026-12-24)
 A smoother picture on big screens, and sharper text.
 
