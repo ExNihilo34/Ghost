@@ -419,8 +419,8 @@ pub fn run(hidden: bool) {
     let can_see = hub.screens.refresh();
     if !can_see { log!("No screen was found") }
     {
-        let store = hub.store.get();
         let mut s = hub.state.get();
+        let store = hub.store.get();
         s.ready = s.server_error.is_none();
         s.want_sharing = store.is("autoShare") && store.has_pin() && s.server_error.is_none();
     }

@@ -180,6 +180,7 @@ mod tests {
         let mut f = o.file.unwrap();
         assert_eq!(next_piece(&mut f, o.size).unwrap().len(), CHUNK);
         assert_eq!(next_piece(&mut f, 5).unwrap(), vec![7; 5]);
+        drop(f);      // Windows keeps a folder as long as something in it is open
         fs::remove_dir_all(d).unwrap();
     }
 }

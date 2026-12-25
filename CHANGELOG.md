@@ -2,6 +2,13 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.9.2 (2026-12-24)
+Ghost can't freeze itself any more.
+
+### Fixed
+- **A rare freeze.** When an update check ended at the very moment Ghost's window or its icon by the clock asked for news, both could wait for each other forever, and the computer was out of reach until Ghost was restarted. This was possible from 3.0.0 to 3.9.1. (Ghost 2 is not affected.)
+- A stretched line in the viewer's keyboard menu.
+
 ## 3.9.1 (2026-12-24)
 Updating and going back are surer.
 

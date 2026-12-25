@@ -51,6 +51,7 @@ fn installer<'a>(release: &'a Value, version: &str) -> Option<&'a Value> {
     release["assets"].as_array()?.iter().find(|a| a["name"] == name.as_str())
 }
 
+/// `s` is always the last lock: while holding it, never ask the hub for anything.
 pub struct Updater { hub: Weak<Hub>, api: String, windows: bool, runs: bool, s: Mutex<S> }
 #[derive(Default)]
 struct S { state: Update, file: Option<PathBuf>, failed: Option<String>, quiet_since: Option<Instant>, checking: bool }
@@ -216,9 +217,12 @@ impl Updater {
     /// Installs by itself only when nobody has been connected for a few minutes.
     fn maybe_install(&self) {
         let Some(hub) = self.hub.upgrade() else { return };
+        // Asked before the lock is taken: the window and the tray hold the hub's lock while they ask
+        // for this updater's state, and two locks taken in opposite order can wait forever.
+        let busy = hub.busy();
         let quiet = {
             let mut s = self.s.get();
-            if hub.busy() { s.quiet_since = None; return }
+            if busy { s.quiet_since = None; return }
             s.quiet_since.get_or_insert_with(Instant::now).elapsed()
         };
         let due = { let s = self.s.get(); s.state.phase == "ready" && s.state.latest != s.failed };

@@ -318,7 +318,7 @@ impl Viewer {
         for s in k.shortcuts { if item_with(ui, s.label, s.show).clicked() { self.tell(json!({"type": "combo", "keys": s.keys})) } }
         separator(ui);
         if self.remote.info["lock"] == true && item(ui, Some(I::Lock), &format!("Lock the {}", k.noun), "Ghost can’t unlock it again", false).clicked() { self.tell(json!({"type": "lock"})); self.toasts.say(ctx, format!("Locked. Unlock it at the {} itself.", k.noun)) }
-        egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 4)).show(ui, |ui| text(ui, k.cannot, 12.0, TEXT_3));
+        egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 4)).show(ui, |ui| ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| text(ui, k.cannot, 12.0, TEXT_3)));      // (menus stretch their lines)
         separator(ui);
         // These never go over: they are the only keys this window keeps for itself.
         heading(ui, "This window’s own keys");

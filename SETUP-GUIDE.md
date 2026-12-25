@@ -1,4 +1,4 @@
-# Ghost 3.9.1: setup guide
+# Ghost 3.9.2: setup guide
 
 Ghost lets you see and use your Windows PC (or a Mac) from your iPhone, Android phone or another computer, at home or away. It works much like Jump Desktop (a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending). It was called NeonJump until 1.0.4.
 
@@ -8,7 +8,7 @@ Setting it up takes about 10 minutes. The files are on the [Releases page](../..
 
 ## 1. Install Ghost on the PC (3 minutes)
 
-1. On the PC, double-click **Ghost-Setup-3.9.1.exe**.
+1. On the PC, double-click **Ghost-Setup-3.9.2.exe**.
 2. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**. This appears because Ghost isn't signed with a paid certificate. It doesn't mean anything is wrong.
 3. Click **Install**. If NeonJump is on the PC, it's closed and removed for you, and Ghost keeps your PC name and PIN.
 4. If Windows asks whether Ghost may use networks, click **Allow**. Your other devices can't reach the PC without this.
@@ -30,7 +30,7 @@ The PC has to be **on and signed in to Windows**. Ghost keeps it from going to s
 
 ### Is the computer you want to control a Mac?
 
-1. Download **Ghost-3.9.1-arm64.dmg** (Macs with an Apple chip: M1 or newer) or **Ghost-3.9.1.dmg** (Intel), open it and drag Ghost to **Applications**. It needs macOS 12 or newer.
+1. Download **Ghost-3.9.2-arm64.dmg** (Macs with an Apple chip: M1 or newer) or **Ghost-3.9.2.dmg** (Intel), open it and drag Ghost to **Applications**. It needs macOS 12 or newer.
 2. Open Ghost. If macOS refuses, go to **System Settings › Privacy & Security** and click **Open Anyway**.
 3. macOS needs your OK twice before Ghost can work: once to **show the screen**, once to **press keys and move the pointer**. Ghost's window shows the exact steps for your version of macOS and has an **Open System Settings** button. When both say *allowed*, click **Restart Ghost**.
 4. Name the Mac and choose a PIN, as above.
@@ -52,7 +52,7 @@ If you can see the Mac but your taps do nothing, the second OK is missing. After
 - Move the pointer to the **top edge** to show the toolbar. It has Windows shortcuts (Start menu, Task Manager and more), clipboard, sending files, picture quality and sound, full screen, and disconnect.
 - Copy on the PC, and paste on the Mac (and the other way round).
 
-**Another way:** double-click **Ghost-Viewer-3.9.1.html** on the Mac. It's the same viewer in a single file, so you don't need to remember the address. Click **Add computer** and type the address once.
+**Another way:** double-click **Ghost-Viewer-3.9.2.html** on the Mac. It's the same viewer in a single file, so you don't need to remember the address. Click **Add computer** and type the address once.
 
 > **Home Wi-Fi only:** on an address like `http://192.168.1.20:3000`, your PIN and the set-up of each connection are sent **unencrypted**. Anyone who can watch or tamper with that network could capture them and take control of the PC. Only use it on Wi-Fi you trust. The Tailscale address from step 5 encrypts everything, so you can use it at home too.
 
@@ -95,7 +95,7 @@ Prefer a real app? You can build one with Xcode on a Mac: see **Build it yoursel
 
 ## 4. Connect from an Android phone (3 minutes)
 
-1. On the phone, open the Ghost **Releases** page on GitHub, download **Ghost-3.9.1-Android.apk**, and tap it.
+1. On the phone, open the Ghost **Releases** page on GitHub, download **Ghost-3.9.2-Android.apk**, and tap it.
 2. If Android says your browser isn't allowed to install unknown apps, tap **Settings**, turn on **Allow from this source**, and go back.
 3. If Google Play Protect warns about the app, tap **More details**, then **Install anyway**. It warns because the app doesn't come from the Play Store.
 4. Open Ghost, tap **Add computer**, type the PC's address from step 2, then tap your PC and type your PIN. The gestures and toolbar are the same as on the iPhone.

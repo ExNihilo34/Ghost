@@ -27,7 +27,7 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
 
 Measured the same way each time, so every rethink can show whether Ghost really got better.
 
-| | 1.3.1 | 2.0.0 | 3.9.1 (Windows and Linux) |
+| | 1.3.1 | 2.0.0 | 3.9.2 (Windows and Linux) |
 |---|---|---|---|
 | Packages in `desktop/node_modules` | 592 | 293 | only for the Mac app |
 | Packages inside the installed app | 206 | 9 | none from npm; one program with its Rust parts built in |
@@ -58,4 +58,4 @@ Measured the same way each time, so every rethink can show whether Ghost really 
   shortcuts, permission help), picture paste, screen size fitted on every connect, last connected devices, a live
   delay graph, installer that waits for locked files, and a test of the whole app from start to finish.
 - 2026-12-24, 3.0.0: Ghost for Windows and Linux rewritten as one native program (Rust), with its own window instead of a web page.
-- 2026-12-24, 3.1.0 to 3.9.1: Ghost's own viewer for controlling other computers, every key in full screen, a smoother and sharper picture, wide-screen layout, Wake, look closer, a note of what changed after an update, safer PIN change and update.
+- 2026-12-24, 3.1.0 to 3.9.2: Ghost's own viewer for controlling other computers, every key in full screen, a smoother and sharper picture, wide-screen layout, Wake, look closer, a note of what changed after an update, safer PIN change and update.

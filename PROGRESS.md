@@ -2,6 +2,12 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Final review, second part: 3.9.2
+- **Found by the independent review:** after a download that was cut off, Ghost 3.9.1 stopped answering. The updater held its own lock and asked for the hub's, while the window or the tray icon held the hub's and asked for the updater's. Each waited for the other. It had been possible since 3.0.0.
+- **Made to happen on purpose:** many update checks, twelve windows and the network asking at once froze 3.9.1 in 3 of 3 tries within 6 seconds.
+- **After:** 0 of 3 tries of 25 seconds each, with about 100,000 checks asked for in each. The updater's lock is now always the last one taken. All other places that hold two locks were read; one more had the opposite order (during start-up) and was turned round.
+- **Stays fixed:** a new start-to-finish test, `tests/e2e/freeze.test.js`, fails on 3.9.1 and passes now. It also runs on GitHub's Windows.
+
 ## Final review: 3.9.1
 - **Windows installer tried under Wine** (a stand-in for Windows), for the first time: a first install, a quiet update, a broken update that is rolled back, going back to the published 2.0.0, and the update from 2.0.0 to this version. All five end as they should, with settings kept, and nothing of the old Ghost is left after the update.
 - **Found and fixed on the way:** one request to close "Ghost.exe" closed only one of its two programs there. The installer now asks until none is left.
@@ -79,7 +85,7 @@ Newest first. Each entry is one finished version that was tested and saved as a 
 - **Two layouts were compared:** everything in one centered column, and a fixed status panel on the left with the changing part on the right. The second won: status and "stop sharing" never scroll away, and on a wide screen lines stay short.
 
 ## What the program must keep doing
-Compared with 2.0.0, for 3.9.1. PASS means tried here; "Wine" is a stand-in for Windows.
+Compared with 2.0.0, for 3.9.2. PASS means tried here; "Wine" is a stand-in for Windows.
 
 | Function | Result | How it was checked |
 |---|---|---|
@@ -94,6 +100,7 @@ Compared with 2.0.0, for 3.9.1. PASS means tried here; "Wine" is a stand-in for 
 | Tray icon, start at sign-in, stay awake, sleep notices | UNTESTED on real Windows | |
 | Wake another computer | PASS for the signal, UNTESTED with a real sleeping computer | unit |
 | Self-update: look, download, fingerprint | PASS | 14 kinds of bad answers, independent script |
+| Keeps answering while everybody asks at once | PASS | `freeze.test.js` and an independent script |
 | Install, update from 2.0.0, roll back | PASS under Wine | the build on GitHub repeats it on real Windows |
 | Tailscale address, secure link, QR code | PASS with a stand-in for Tailscale | unit and window |
 | First-use set-up, settings, device list, health | PASS | window tests and screenshots |
