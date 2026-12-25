@@ -237,6 +237,14 @@ impl Viewer {
         let pic = self.picture.as_ref().map(|p| p.resolution()).unwrap_or_default();
         heading(ui, &self.now.title());
         if r.delays.len() > 1 { let top = r.delays.iter().copied().fold(40.0, f32::max) * 1.15; graph(ui, 44.0, &r.delays, top, "Delay over the last minute"); ui.add_space(2.0) }
+        let (color, words, saver) = verdict(r.delay, r.loss, &r.stats, self.kind().noun, &self.book.prefs.quality);
+        ui.horizontal(|ui| {
+            ui.add_space(10.0);
+            let (d, _) = ui.allocate_exact_size(vec2(8.0, 18.0), Sense::hover());
+            dot(ui, d.center(), color);
+            ui.vertical(|ui| text(ui, &words, 13.0, if color == GREEN { TEXT_2 } else { TEXT }));
+        });
+        ui.add_space(4.0);
         let pc = &r.stats["pc"];
         let part = |a: &Value, b: &Value| a.as_f64().zip(b.as_f64()).filter(|(_, b)| *b > 0.0).map(|(a, b)| format!("{:.0} %", a / b * 100.0));
         let noun = self.kind().noun;
@@ -245,6 +253,7 @@ impl Viewer {
             ("Link".into(), Some(r.link.to_string()).filter(|l| !l.is_empty())), (format!("{noun} processor"), pc["cpu"].as_f64().map(|c| format!("{c:.0} %"))), (format!("{noun} memory"), part(&pc["memUsed"], &pc["memTotal"])),
         ] { if let Some(v) = v { fact(ui, &k, &v) } }
         separator(ui);
+        if saver && item(ui, Some(I::Gear), "Switch to Data saver", "Smaller pictures, quicker answers", false).clicked() { self.quality("saver") }
         if item(ui, Some(I::X), "Release stuck keys and mouse", "", false).clicked() { self.hands.reset(); self.tell(json!({"type": "release-all"})); self.toasts.say(ctx, "Released all keys and buttons") }
         if let Some(u) = self.remote.welcome["update"].as_str().map(String::from) && item(ui, Some(I::Update), &format!("Update it to Ghost {u}"), "", false).clicked() {
             if let Some(l) = &self.link { l.order(Order::Signal(json!({"type": "update-now"}))) }
@@ -259,10 +268,11 @@ impl Viewer {
         separator(ui);
         if item(ui, Some(I::Power), "Disconnect", "", false).clicked() { self.go_home(ctx) }
     }
+    fn quality(&mut self, k: &str) { self.book.prefs.quality = k.into(); self.book.save(); self.tell(json!({"type": "quality", "preset": k})) }
     fn view_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         heading(ui, "Picture");
-        for (k, t, sub) in [("auto", "Automatic", "Adapts to the connection"), ("sharp", "Sharp", "Best for reading"), ("smooth", "Smooth", "Best for video"), ("saver", "Data saver", "For slow connections")] {
-            if item(ui, None, t, sub, self.book.prefs.quality == k).clicked() { self.book.prefs.quality = k.into(); self.book.save(); self.tell(json!({"type": "quality", "preset": k})) }
+        for (k, t, sub) in [("auto", "Automatic", "Adapts to the connection"), ("sharp", "Sharp", "Best for reading"), ("smooth", "Smooth", "Best for video and moving pictures"), ("saver", "Data saver", "For slow connections")] {
+            if item(ui, None, t, sub, self.book.prefs.quality == k).clicked() { self.quality(k) }
         }
         separator(ui);
         let a = self.book.prefs.actual_size;
@@ -359,6 +369,18 @@ impl Viewer {
     }
 }
 
+/// How the connection is doing, in a sentence, and whether smaller pictures would help.
+fn verdict(delay: Option<u32>, loss: f32, stats: &Value, noun: &str, quality: &str) -> (Color32, String, bool) {
+    let (d, slow) = (delay.unwrap_or(0), stats["limit"] == "bandwidth");
+    if d >= 150 || slow || loss > 5.0 {
+        let why = if loss > 5.0 { "Parts of the picture get lost on the way. Moving closer to the Wi-Fi helps." } else if slow { "The connection is slow, so there are fewer pictures a second. Text stays sharp." } else { "It takes a while to answer: the connection between you is long or busy." };
+        return (if d >= 150 || loss > 5.0 { RED } else { AMBER }, why.into(), quality != "saver");
+    }
+    if stats["pc"]["cpu"].as_f64().is_some_and(|c| c >= 92.0) { return (AMBER, format!("The {noun} itself is very busy, so the picture may stutter."), false) }
+    if d >= 60 { return (AMBER, "Good enough to work, with a small delay.".into(), false) }
+    (GREEN, "Quick and steady.".into(), false)
+}
+
 /// The name of the computer with how quick the connection is.
 fn pill(ui: &mut egui::Ui, name: &str, note: &str, color: Color32, max: f32) -> egui::Response {
     let mut j = egui::text::LayoutJob::simple_singleline(name.into(), strong(13.5), TEXT);
@@ -376,4 +398,22 @@ fn pill(ui: &mut egui::Ui, name: &str, note: &str, color: Color32, max: f32) -> 
     icons::draw(ui.painter(), I::Down, Rect::from_center_size(pos2(r.right() - 14.0, r.center().y), Vec2::splat(14.0)), mix(TEXT_3, GREEN_HI, t));
     focus_ring(ui, &resp, R_CONTROL);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_connection_is_put_into_words() {
+        let v = |d, l, s: Value, q| verdict(Some(d), l, &s, "PC", q);
+        assert_eq!(v(8, 0.0, json!({}), "auto").1, "Quick and steady.");
+        assert!(v(80, 0.0, json!({}), "auto").1.contains("small delay"));
+        let slow = v(20, 0.0, json!({"limit": "bandwidth"}), "auto");
+        assert!(slow.1.contains("slow") && slow.2, "Data saver is offered");
+        assert!(!v(20, 0.0, json!({"limit": "bandwidth"}), "saver").2, "but not when it is on already");
+        assert!(v(300, 0.0, json!({}), "auto").1.contains("a while"));
+        assert!(v(20, 9.0, json!({}), "auto").1.contains("get lost"));
+        assert!(v(20, 0.0, json!({"pc": {"cpu": 97}}), "auto").1.contains("very busy"));
+    }
 }

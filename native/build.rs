@@ -14,7 +14,17 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Without NASM the video part still builds, only several times slower at packing pictures, and says nothing.
+fn fast_video() {
+    println!("cargo:rerun-if-env-changed=PATH");
+    let (arch, profile) = (std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default(), std::env::var("PROFILE").unwrap_or_default());
+    if arch == "x86_64" && profile == "release" && std::process::Command::new("nasm").arg("-v").output().is_err() {
+        panic!("Ghost needs NASM to build its fast video part: install it from https://www.nasm.us (Windows: choco install nasm; Linux: sudo apt install nasm) and add it to PATH");
+    }
+}
+
 fn main() {
+    fast_video();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../desktop/public");
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     println!("cargo:rerun-if-changed={}", root.display());

@@ -1,6 +1,6 @@
 # Ghost: free, private remote desktop
 
-![version](https://img.shields.io/badge/version-3.2.0-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
+![version](https://img.shields.io/badge/version-3.3.0-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
 
 See and control your Windows PC or Mac from your iPhone, iPad, Android phone, Mac, or any computer's web browser, at home or away.
 Green-on-black "digital rain" look, and it works much like Jump Desktop: a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending.
@@ -116,7 +116,7 @@ Ghost on your PC runs a small web server (port 3000) and shares the screen. Your
 > **Safety:** never "port-forward" port 3000 on your router. Use Tailscale to connect from outside your home.
 
 ## Build it yourself
-First get the files: click **Code → Download ZIP** on this page and unzip it (or use `git clone`). The commands below start in that folder. You need **Node.js** (the LTS version, from nodejs.org), and for Windows and Linux also **Rust** (rustup.rs) and **CMake**.
+First get the files: click **Code → Download ZIP** on this page and unzip it (or use `git clone`). The commands below start in that folder. You need **Node.js** (the LTS version, from nodejs.org), and for Windows and Linux also **Rust** (rustup.rs), **CMake** and **NASM** (nasm.us).
 
 ### Desktop (`cd desktop`)
 - **Windows installer:** `npm run build:win` → `dist/Ghost-Setup-<version>.exe`. Needs NSIS 3 for the last step (nsis.sourceforge.io, or `choco install nsis`). On Ubuntu it works too: `sudo apt install nsis mingw-w64`, `rustup target add x86_64-pc-windows-gnu`, then `node ../tools/build-native.js windows && node ../tools/build-installer.js`.

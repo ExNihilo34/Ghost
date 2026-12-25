@@ -410,7 +410,7 @@ pub fn run(hidden: bool) {
     }
     hub.keep_awake();
     hub.apply_login_item();
-    let works = { let s = hub.state.get(); s.trouble.is_none() } && picture::Encoder::new((640, 360), 30, 1_000_000).map_err(|e| log!("{e}")).is_ok();
+    let works = { let s = hub.state.get(); s.trouble.is_none() } && picture::Encoder::new((640, 360), 30, 1_000_000, false).map_err(|e| log!("{e}")).is_ok();
     updater::set_up(&hub, works);
     if loaded.moved_pin { platform::notify("NeonJump is now Ghost", "Your PC name and PIN were carried over. Everything works as before.", None) }
 

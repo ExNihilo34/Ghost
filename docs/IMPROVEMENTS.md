@@ -32,8 +32,8 @@ Measured the same way each time, so every rethink can show whether Ghost really 
 | Size of the Windows installer | 87 MB | 109 MB (the new Electron) | 9.8 MB |
 | Electron | 32 (no longer supported) | 45 | none (the Mac app: 45) |
 | Automatic checks | 33 | 105 | 43 more in the native program |
-| From a click to the changed picture, on one Linux machine without a graphics card | not measured | about 0.07 s | not measured yet |
-| From tapping a computer to seeing it, on the same machine | not measured | about 0.2 s | not measured yet |
+| From a click to the changed picture, on one Linux machine without a graphics card | not measured | about 0.07 s | about 0.07 s at 3440 × 1440, where 2.0.0 took 0.14 s (3.3.0, middle of 15 clicks) |
+| From tapping a computer to seeing it, on the same machine | not measured | about 0.2 s | about 0.2 s, starting the window included (3.2.0) |
 | Whole app tried from start to finish | no | Windows, Mac and Linux | Linux; Windows and Mac by the build |
 | Memory while waiting for a device, window closed, on one Linux machine (middle of five tries) | not measured | 213 MB | 11 MB |
 | From starting Ghost to answering devices, same machine (middle of five tries) | not measured | 143 ms | 9 ms |

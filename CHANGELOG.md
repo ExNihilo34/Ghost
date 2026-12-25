@@ -2,6 +2,18 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.3.0 (2026-12-24)
+A smoother picture on big screens, and sharper text.
+
+### Better
+- **Smoother on wide screens.** Ghost now makes the next picture while the last one is still being packed. On one test machine with a 3440 × 1440 screen, scrolling went from about 21 to 25 pictures a second. A click shows after about 0.07 s; Ghost 2 took 0.14 s there.
+- **Still text gets really sharp.** Once the screen stands still, Ghost sends the fine detail in up to three steps. Before, small text could stay slightly soft after a big change.
+- **"Smooth" is made for video now:** it packs moving pictures more than twice as fast. The other settings stay best for text and scrolling.
+- **The menu of the connection says how it is doing in plain words,** and offers Data saver when the connection is slow.
+
+### For people who build Ghost
+- Building needs NASM now. Without it the video part was silently built several times slower; now the build stops and says so.
+
 ## 3.2.0 (2026-12-24)
 Full screen now really means the other computer.
 

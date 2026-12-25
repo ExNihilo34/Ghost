@@ -2,6 +2,14 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Run 4: 3.3.0, a smoother and sharper picture
+- **Before:** capturing, colours and packing took turns, so a 3440 × 1440 screen scrolled at 21 pictures a second. After a big change, still text stayed at about 37 to 40 dB likeness to the original.
+- **After:** two threads, with the next picture made just in time: 25.3 pictures a second in both tries. Still text is refined in steps the encoder really acts on (it ignored the old ones).
+- **Also found:** the build on GitHub had no NASM, so released programs would have packed pictures without the fast code. The build now installs it, and stops without it.
+- **Tried and dropped:** the encoder's film mode for everything. It is 2.5 times faster, but quick text scrolling needs about ten times the data. Only "Smooth" uses it.
+- **Checked:** 58 tests inside the program, 10 of 10 viewer steps, and the whole start-to-finish test on the packaged program.
+- **Not checked here:** a real graphics card; hardware packing is not used yet.
+
 ## Run 3: 3.2.0, full screen means every key
 - **Before:** in full screen the Windows key and Alt+Tab opened things on the computer in front of you, on top of the one you were controlling.
 - **After:** they go over, and only then. Ghost asks for them again every half second, so if it ever hung, Windows would have them back after a second and a half.

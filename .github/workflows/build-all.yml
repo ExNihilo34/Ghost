@@ -154,6 +154,13 @@ jobs:
           key: rust-${{ matrix.name }}-${{ hashFiles('native/Cargo.lock') }}
           restore-keys: rust-${{ matrix.name }}-
 
+      # Ghost's video part has hand-written fast code that needs this assembler. The build stops without it.
+      - name: Install NASM
+        if: matrix.name != 'macOS'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y nasm; else choco install nasm -y --no-progress; echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"; fi
+
       - name: Check the native program
         if: matrix.name != 'macOS'
         working-directory: native
