@@ -2,6 +2,13 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Run 2: 3.1.0, controlling another computer without a browser
+- **Before:** 3.0.0 could be controlled, but not control; its window sent you to the browser.
+- **After:** a native viewer: the list with last pictures, PIN, live picture, mouse, keys, clipboard, files, screens, screen size, reconnecting, and the list of Ghost 2 brought over.
+- **Accepted when:** the viewer window, driven with a real mouse and keyboard on a second screen, controls a real Ghost: 9 of 9 steps, among them a frozen connection that comes back.
+- **Checked:** 12 more tests inside the program; every screen at 400×480, 1180×760 and 3440×1400; larger letters (1.5 times); bringing the list over from storage written by a real Chromium.
+- **Not checked here:** sound from the other computer (Windows only), and remembered PINs on real Windows.
+
 ## Run 1: 3.0.0, one native program for Windows and Linux
 - **Before:** Electron 45 carrying Chromium and Node.js; the window was a web page.
 - **After:** one Rust program. The host runs without any window; the window is a separate process of the same program, drawn directly (egui). Talks to it over a loopback connection with a one-time key.
@@ -26,6 +33,7 @@ Newest first. Each entry is one finished version that was tested and saved as a 
 | Self-update with fingerprint check | yes | PASS for the check and download | installing is tried by the build on GitHub |
 | Tailscale address, secure link, QR code | yes | PASS with a stand-in for Tailscale | unit and window |
 | First-use set-up, settings, device list, health | yes | PASS | window tests and screenshots |
-| Control another computer from this window | yes | not in 3.0.0 | comes back in 3.1.0 |
+| Control another computer from this window | yes | PASS since 3.1.0 | start to finish (Linux); sound UNTESTED |
+| Computers saved in Ghost 2's window | yes | PASS since 3.1.0 | storage written by a real Chromium |
 | Browser viewer for phones and Macs | yes | unchanged | must stay a web page |
 | Mac app | Electron | unchanged | not native yet |

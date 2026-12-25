@@ -1,6 +1,6 @@
 # Ghost: free, private remote desktop
 
-![version](https://img.shields.io/badge/version-3.0.0-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
+![version](https://img.shields.io/badge/version-3.1.0-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
 
 See and control your Windows PC or Mac from your iPhone, iPad, Android phone, Mac, or any computer's web browser, at home or away.
 Green-on-black "digital rain" look, and it works much like Jump Desktop: a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending.
@@ -69,6 +69,7 @@ Ghost/
 | --- | --- |
 | `native/src/host/` | Ghost itself: the web server and PIN check (`web.rs`, `guard.rs`), the live link (`session.rs`), screen capture to H.264 (`picture.rs`), mouse and keys (`input.rs`, `keymap.rs`), clipboard, files, settings, Tailscale and updates. It has no window, so it works while nobody looks. |
 | `native/src/ui/` | Ghost's window, drawn by Ghost itself with egui. It talks to Ghost over a private local line (`host/link.rs`) and can come and go. |
+| `native/src/viewer/` | Controlling another computer from Ghost's own window: the list (`book.rs`, `old.rs` brings it over from Ghost 2), the connection (`link.rs`), the picture and everything your mouse and keyboard do on it (`screen.rs`, `keys.rs`, `clip.rs`). |
 | `native/src/platform/` | What each system does its own way: capture, input, tray, notifications, sleep, protected storage. |
 | `desktop/main.js` | The Mac app's main program. It connects the parts below: starting at sign-in, keeping the PC awake, notifications, and passing messages between the windows. |
 | `desktop/windows.js` · `tray.js` | Ghost's windows (and who may ask the app for what), and its icon by the clock. |

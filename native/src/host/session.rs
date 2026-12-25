@@ -53,9 +53,9 @@ pub struct Start { pub id: String, pub device: super::Device, pub quality: Strin
 
 pub struct Sound { pub at: Instant, pub samples: u64, pub opus: Vec<u8> }
 
-struct Net { packets: mpsc::Receiver<(SocketAddr, SocketAddr, Vec<u8>)>, sockets: Vec<(SocketAddr, Arc<UdpSocket>)> }
+pub struct Net { pub packets: mpsc::Receiver<(SocketAddr, SocketAddr, Vec<u8>)>, pub sockets: Vec<(SocketAddr, Arc<UdpSocket>)> }
 impl Net {
-    async fn open(ips: Vec<std::net::Ipv4Addr>) -> Self {
+    pub async fn open(ips: Vec<std::net::Ipv4Addr>) -> Self {
         let (tx, packets) = mpsc::channel(2048);
         let mut sockets = vec![];
         for ip in ips {
@@ -87,7 +87,7 @@ impl Net {
         }
         Net { packets, sockets }
     }
-    fn send(&self, from: SocketAddr, to: SocketAddr, data: &[u8]) {
+    pub fn send(&self, from: SocketAddr, to: SocketAddr, data: &[u8]) {
         if let Some((_, s)) = self.sockets.iter().find(|(a, _)| *a == from) { let _ = s.try_send_to(data, to); }
     }
 }

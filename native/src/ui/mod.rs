@@ -26,11 +26,11 @@ pub fn icon() -> egui::IconData {
     egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() }
 }
 /// Opens one of Ghost's windows and stays until it closes.
-pub fn open(title: &str, size: Vec2, make: impl FnOnce(&eframe::CreationContext) -> Box<dyn eframe::App>) {
+pub fn open(title: &str, size: Vec2, clipboard_shortcuts: bool, make: impl FnOnce(&eframe::CreationContext) -> Box<dyn eframe::App>) {
     let gl = !cfg!(windows) || std::env::var("GHOST_RENDERER").is_ok_and(|v| v == "gl");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title(title).with_inner_size(size).with_min_inner_size([400.0, 480.0]).with_icon(icon()).with_app_id("ghost"),
-        renderer: renderer(gl), centered: true, ..Default::default()
+        renderer: renderer(gl), centered: true, clipboard_shortcuts, ..Default::default()
     };
     let r = eframe::run_native(title, options, Box::new(|cc| {
         install(&cc.egui_ctx);
@@ -52,7 +52,7 @@ pub fn run(spawn_host: bool) {
     // Tests open it at any size, on any page.
     let asked = |k: &str| std::env::var(k).ok().filter(|_| crate::util::testing());
     let size = asked("GHOST_WINDOW_SIZE").and_then(|v| { let (w, h) = v.split_once('x')?; Some(vec2(w.parse().ok()?, h.parse().ok()?)) });
-    open("Ghost", size.unwrap_or(vec2(1080.0, 740.0)), move |cc| {
+    open("Ghost", size.unwrap_or(vec2(1080.0, 740.0)), true, move |cc| {
         let (client, news) = Client::start(cc.egui_ctx.clone(), spawn_host);
         let mut w = Window::new(&cc.egui_ctx);
         w.link = Some((client, news));
@@ -94,10 +94,39 @@ pub fn rate(kbps: f64) -> String { if kbps >= 1000.0 { format!("{:.1} Mbit/s", k
 struct Hero { color: Color32, label: &'static str, text: String, share: Option<bool> }
 struct Address { icon: I, place: &'static str, tag: &'static str, url: String }
 
+/// The ghost, to be drawn in any colour.
+pub fn mark(ctx: &egui::Context) -> egui::TextureHandle {
+    let m = image::load_from_memory(include_bytes!("../../assets/ghost-mark.png")).expect("built in").into_rgba8();
+    ctx.load_texture("mark", egui::ColorImage::from_rgba_unmultiplied([m.width() as usize, m.height() as usize], &m), egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR })
+}
+pub fn brand(ui: &mut egui::Ui, mark: &egui::TextureHandle, big: bool) {
+    let k = if big { 64.0 } else { 26.0 };
+    ui.horizontal(|ui| {
+        if big { ui.add_space((ui.available_width() - k) / 2.0) }
+        let (r, _) = ui.allocate_exact_size(Vec2::splat(k), Sense::hover());
+        glow(ui, r.shrink(k * 0.28), CornerRadius::same(12), fade(GREEN, 0.38), if big { 30 } else { 14 });
+        ui.painter().image(mark.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), GREEN);
+        if !big { ui.add_space(2.0); ui.add(egui::Label::new(caps_wide("Ghost", mono_bold(16.0), GREEN, 0.34))); }
+    });
+}
+/// The panel on the left of a wide window, with the rain falling behind its words.
+pub fn rail(ui: &mut egui::Ui, rain: &mut Rain, all: Rect, moving: bool) -> Rect {
+    let rail = Rect::from_min_size(all.min, vec2((all.width() * 0.32).clamp(290.0, 360.0), all.height()));
+    ui.painter().rect_filled(rail, 0.0, RAIL);
+    let p = ui.painter().with_clip_rect(rail);
+    rain.show(ui, &p, rail, 14.0, 0.34, moving);
+    // Calm behind the words.
+    let mut m = egui::Mesh::default();
+    for (x, a) in [(rail.left(), 235), (rail.right(), 70)] { m.colored_vertex(pos2(x, rail.top()), Color32::from_rgba_unmultiplied(2, 9, 5, a)); m.colored_vertex(pos2(x, rail.bottom()), Color32::from_rgba_unmultiplied(2, 9, 5, a)); }
+    m.add_triangle(0, 1, 2); m.add_triangle(1, 2, 3);
+    ui.painter().add(m);
+    ui.painter().vline(rail.right(), rail.y_range(), Stroke::new(1.0, LINE_2));
+    rail
+}
+
 impl Window {
     pub fn new(ctx: &egui::Context) -> Self {
-        let m = image::load_from_memory(include_bytes!("../../assets/ghost-mark.png")).expect("built in").into_rgba8();
-        let mark = ctx.load_texture("mark", egui::ColorImage::from_rgba_unmultiplied([m.width() as usize, m.height() as usize], &m), egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR });
+        let mark = mark(ctx);
         let still = platform::reduced_motion();
         if still { ctx.global_style_mut(|s| s.animation_time = 0.0) }
         Self {
@@ -166,19 +195,11 @@ impl Window {
         out
     }
 
-    fn brand(&self, ui: &mut egui::Ui, big: bool) {
-        let k = if big { 64.0 } else { 26.0 };
-        let (r, _) = ui.allocate_exact_size(Vec2::splat(k), Sense::hover());
-        glow(ui, r.shrink(k * 0.28), CornerRadius::same(12), fade(GREEN, 0.38), if big { 30 } else { 14 });
-        ui.painter().image(self.mark.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), GREEN);
-        if !big { ui.add_space(2.0); ui.add(egui::Label::new(caps_wide("Ghost", mono_bold(16.0), GREEN, 0.34))); }
-    }
-
     // ---------- the panel that says how things are ----------
     fn status(&mut self, ui: &mut egui::Ui, tall: bool) {
         let h = self.hero();
         ui.horizontal(|ui| {
-            self.brand(ui, false);
+            brand(ui, &self.mark, false);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| { ui.add(egui::Label::new(egui::RichText::new(format!("v{}", s(&self.st, "version"))).font(mono(11.5)).color(TEXT_3))); });
         });
         ui.add_space(if tall { 34.0 } else { 14.0 });
@@ -237,8 +258,9 @@ impl Window {
         });
     }
     fn tools(&mut self, ui: &mut egui::Ui) {
+        if tool(ui, I::Screens, "Control another computer").clicked() && let Err(e) = platform::start_self(&["--viewer"]) { self.toasts.warn(ui.ctx(), format!("The viewer can’t be opened: {e}")) }
         for (i, label, what, done) in [(I::Folder, "Received files", "open-received", ""), (I::Keys, "Release stuck keys", "release", "Released all keys and buttons"), (I::Doc, "Logs", "open-logs", "")] {
-            if link(ui, i, label).clicked() { self.wish(json!({"do": what}), done) }
+            if tool(ui, i, label).clicked() { self.wish(json!({"do": what}), done) }
         }
     }
 
@@ -511,7 +533,7 @@ impl Window {
                 ui.set_max_width(w);
                 Frame::new().fill(Color32::from_rgba_unmultiplied(3, 12, 7, 246)).stroke(Stroke::new(1.0, LINE_3)).corner_radius(CornerRadius::same(20)).inner_margin(Margin::symmetric(30, 28)).shadow(egui::Shadow { offset: [0, 0], blur: 60, spread: 0, color: fade(GREEN, 0.10) }).show(ui, |ui| {
                     ui.vertical_centered(|ui| {
-                        self.brand(ui, true);
+                        brand(ui, &self.mark, true);
                         ui.add_space(4.0);
                         ui.add(egui::Label::new(egui::RichText::new("Welcome to Ghost").font(mono_bold(25.0)).color(TEXT)));
                         ui.add(egui::Label::new(rich("Two quick steps and you can use this PC from your phone or laptop, at home or away.", 14.5, TEXT_2, TEXT)).halign(Align::Center));
@@ -546,7 +568,7 @@ impl Window {
     fn waiting(&mut self, ui: &mut egui::Ui) {
         let r = ui.max_rect();
         let mut c = ui.new_child(UiBuilder::new().max_rect(Rect::from_center_size(r.center(), vec2(360f32.min(r.width() - 32.0), 220.0))).layout(Layout::top_down(Align::Center)));
-        self.brand(&mut c, true);
+        brand(&mut c, &self.mark, true);
         c.add_space(10.0);
         if self.lost {
             c.add(egui::Label::new(rich("**Ghost isn’t answering.** It may have been closed, or it couldn’t start.", 14.5, TEXT_2, TEXT)).halign(Align::Center));
@@ -570,20 +592,11 @@ impl Window {
         let wide = all.width() >= 800.0;
         let moving = !self.live() && self.st["serverError"].is_null();
         if wide {
-            let rail = Rect::from_min_size(all.min, vec2((all.width() * 0.32).clamp(290.0, 360.0), all.height()));
-            ui.painter().rect_filled(rail, 0.0, RAIL);
-            let p = ui.painter().with_clip_rect(rail);
-            self.rain.show(ui, &p, rail, 14.0, 0.34, moving);
-            // Calm behind the words.
-            let mut m = egui::Mesh::default();
-            for (x, a) in [(rail.left(), 235), (rail.right(), 70)] { m.colored_vertex(pos2(x, rail.top()), Color32::from_rgba_unmultiplied(2, 9, 5, a)); m.colored_vertex(pos2(x, rail.bottom()), Color32::from_rgba_unmultiplied(2, 9, 5, a)); }
-            m.add_triangle(0, 1, 2); m.add_triangle(1, 2, 3);
-            ui.painter().add(m);
-            ui.painter().vline(rail.right(), rail.y_range(), Stroke::new(1.0, LINE_2));
+            let rail = rail(ui, &mut self.rain, all, moving);
             let mut c = ui.new_child(UiBuilder::new().id_salt("rail").max_rect(rail.shrink2(vec2(24.0, 22.0))).layout(Layout::top_down(Align::Min)));
-            let tools = 3.0 * 36.0 + 8.0;
+            let tools = 4.0 * 36.0 + 8.0;
             egui::ScrollArea::vertical().id_salt("status").max_height((c.available_height() - tools).max(160.0)).auto_shrink(false).show(&mut c, |ui| { ui.set_width(ui.available_width()); self.status(ui, true) });
-            let mut b = c.new_child(UiBuilder::new().max_rect(Rect::from_min_max(pos2(rail.left() + 16.0, rail.bottom() - 18.0 - 3.0 * 36.0), pos2(rail.right() - 16.0, rail.bottom() - 10.0))).layout(Layout::top_down(Align::Min)));
+            let mut b = c.new_child(UiBuilder::new().max_rect(Rect::from_min_max(pos2(rail.left() + 16.0, rail.bottom() - 18.0 - 4.0 * 36.0), pos2(rail.right() - 16.0, rail.bottom() - 10.0))).layout(Layout::top_down(Align::Min)));
             b.spacing_mut().item_spacing.y = 2.0;
             self.tools(&mut b);
             let mut c = ui.new_child(UiBuilder::new().id_salt("main").max_rect(Rect::from_min_max(pos2(rail.right() + 1.0, all.top()), all.max)).layout(Layout::top_down(Align::Min)));
@@ -635,7 +648,7 @@ impl eframe::App for Window {
 }
 
 /// Keeps text lines a comfortable length, also on very wide screens.
-fn inset(ui: &mut egui::Ui, w: f32, pad: f32, add: impl FnOnce(&mut egui::Ui)) {
+pub fn inset(ui: &mut egui::Ui, w: f32, pad: f32, add: impl FnOnce(&mut egui::Ui)) {
     let inner = (w - pad * 2.0).min(780.0);
     ui.horizontal_top(|ui| { ui.spacing_mut().item_spacing.x = 0.0; ui.add_space(((w - inner) / 2.0).max(pad)); ui.vertical(|ui| { ui.set_width(inner); ui.spacing_mut().item_spacing = vec2(8.0, 8.0); add(ui) }) });
 }
@@ -647,7 +660,7 @@ pub fn step(ui: &mut egui::Ui, n: usize, t: &str) {
         text(ui, t, 13.5, TEXT_2);
     });
 }
-fn link(ui: &mut egui::Ui, i: I, label: &str) -> egui::Response {
+pub fn tool(ui: &mut egui::Ui, i: I, label: &str) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width().min(320.0), 34.0), Sense::click());
     resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
     let t = ui.ctx().animate_bool(resp.id.with("h"), resp.hovered() || resp.has_focus());

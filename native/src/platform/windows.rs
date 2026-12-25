@@ -519,6 +519,7 @@ pub fn keep_awake(system: bool, screen: bool) {
 }
 
 /// Keeps a text so that only this Windows account on this computer can read it back.
+pub const HAS_SPEAKER: bool = true;
 pub fn protect(secret: &[u8]) -> Option<Vec<u8>> { crypt(secret, true) }
 pub fn unprotect(kept: &[u8]) -> Option<Vec<u8>> { crypt(kept, false) }
 fn crypt(v: &[u8], lock: bool) -> Option<Vec<u8>> {

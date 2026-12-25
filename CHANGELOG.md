@@ -2,6 +2,20 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.1.0 (2026-12-24)
+Control another computer from Ghost's own window on Windows and Linux, without a browser.
+
+### New
+- **Control another computer** is back in Ghost's window, now as a native one. Your computers stand side by side, each with the last picture of its screen and whether it is ready, in use, paused or off.
+- **Your list comes along.** Computers you added in Ghost 2, their remembered PINs and your viewer settings are brought over the first time you open it. (What you saved in a browser stays in that browser.) On Windows, remembered PINs are locked with your Windows account.
+- **Every key goes over,** also Tab, Esc and most shortcuts. Two stay here: Ctrl+Alt+Enter for full screen, and Ctrl+Alt+M to use the bar above the picture with only the keyboard.
+- When the other computer stops answering, the bar says so after three seconds instead of the picture just standing still.
+- Drop files on the picture to send them; copy and paste text and pictures both ways; save a picture of the screen; change its screen size; switch screens or computers; wake a computer that sleeps.
+
+### Good to know
+- The other computer's sound plays on Windows, not yet on Linux.
+- The Windows key and Alt+Tab still belong to the computer you sit at; the keyboard menu sends them.
+
 ## 3.0.0 (2026-12-24)
 Ghost for Windows and Linux is now one small native program. There is no web browser inside it any more: its window, its picture and its connection are Ghost's own. Your PIN, name and settings carry over, and your devices connect exactly as before.
 
@@ -18,7 +32,7 @@ Ghost for Windows and Linux is now one small native program. There is no web bro
 ### Changed
 - The picture is always sent as H.264, made by the processor. Every phone, tablet and browser Ghost supports can show it.
 - **Linux:** the `.deb` stays; a `.tar.gz` that needs no installing takes the place of the `.AppImage`. The two lines for Ubuntu's sandbox are no longer needed.
-- "Control another computer" isn't in this window yet. Until it is, open the other computer's address in your browser.
+- "Control another computer" isn't in this window yet (it came back in 3.1.0). Until it is, open the other computer's address in your browser.
 
 ### Not changed
 - The Mac app is still the Electron one, and so are the pages your phone and MacBook open. Those run inside a browser and have to stay web pages.

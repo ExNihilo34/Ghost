@@ -1,6 +1,6 @@
 [package]
 name = "ghost"
-version = "3.0.0"
+version = "3.1.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Ghost: see and control your own computer from your other devices"
@@ -41,6 +41,8 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 eframe = { version = "0.38", default-features = false, features = ["glow", "accesskit", "x11", "wayland", "links", "clipboard", "system_fonts"] }
 arboard = { version = "3.7", default-features = false, features = ["image-data"] }
 qrcodegen = "1.8"
+bytemuck = "1"
+rusty-leveldb = "4"
 rfd = "0.18"
 
 [target.'cfg(windows)'.dependencies]

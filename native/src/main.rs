@@ -10,6 +10,7 @@ mod host;
 mod platform;
 mod ui;
 mod util;
+mod viewer;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -19,6 +20,11 @@ fn main() {
     if has("--hidden") { return host::run(true) }
     if has("--try-screens") { return try_screens(args.iter().find(|a| !a.starts_with("--"))) }
     if has("--quit") { ui::client::ask("quit"); return }
+    if has("--viewer") {
+        util::start_log("viewer");
+        util::log_panics();
+        return viewer::run();
+    }
     // Already running? Then its window comes to the front.
     if !has("--window") && ui::client::ask("open") { return }
     util::start_log("window");

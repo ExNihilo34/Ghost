@@ -313,6 +313,9 @@ pub fn keep_awake(system: bool, screen: bool) {
 }
 
 /// Linux has no one keeper for secrets: the file they are in is readable by this account only.
+/// Playing the other computer's sound here isn't built for Linux yet.
+pub const HAS_SPEAKER: bool = false;
+pub fn speaker() -> Option<std::sync::mpsc::Sender<Vec<f32>>> { None }
 pub fn protect(secret: &[u8]) -> Option<Vec<u8>> { Some(secret.to_vec()) }
 pub fn unprotect(kept: &[u8]) -> Option<Vec<u8>> { Some(kept.to_vec()) }
 pub fn reduced_motion() -> bool {

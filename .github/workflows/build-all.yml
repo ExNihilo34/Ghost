@@ -194,7 +194,7 @@ jobs:
           npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
           # A Mac asks a few questions the first time. Nobody is there to answer them.
           if [ "$RUNNER_OS" = macOS ]; then osascript e2e/answer-mac-questions.applescript & export GHOST_E2E_SOUND=1; fi
-          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y xvfb libgl1 libegl1 libgl1-mesa-dri libxkbcommon-x11-0; run() { xvfb-run -a -s "-screen 0 1280x900x24" npm run e2e; }; else run() { npm run e2e; }; fi
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y xvfb libgl1 libegl1 libgl1-mesa-dri libxkbcommon-x11-0 openbox xdotool; run() { xvfb-run -a -s "-screen 0 1280x900x24" npm run e2e; }; else run() { npm run e2e; }; fi
           run || { echo "Trying once more"; run; }
 
       # Real Windows: install Ghost, update it quietly, and check that a broken update is rolled back.

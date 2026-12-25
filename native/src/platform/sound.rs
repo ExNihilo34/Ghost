@@ -2,6 +2,7 @@
 use crate::host::session::Sound;
 use crate::log;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -62,6 +63,55 @@ fn play(out: &tokio::sync::mpsc::Sender<Sound>, stop: &Receiver<()>, clock: Inst
             Ok(Err(e)) => return Err(e),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return Err("the sound stopped".into()),
+        }
+    }
+}
+/// Plays stereo at 48,000 a second on this computer's speakers, until what it returns is dropped.
+pub fn speaker() -> Option<Sender<Vec<f32>>> {
+    let (tx, rx) = channel::<Vec<f32>>();
+    std::thread::Builder::new().name("speaker".into()).spawn(move || {
+        let go = || -> Result<(), String> {
+            let s = |e: &dyn std::fmt::Display| e.to_string();
+            let device = cpal::default_host().default_output_device().ok_or("this computer has no speakers")?;
+            let config = device.default_output_config().map_err(|e| s(&e))?;
+            if config.sample_format() != cpal::SampleFormat::F32 { return Err(format!("unexpected sound format {}", config.sample_format())) }
+            let (rate, channels) = (config.sample_rate(), config.channels() as usize);
+            let wait: std::sync::Arc<Mutex<Waiting>> = Default::default();
+            let (pull, (bad, broken)) = (wait.clone(), channel());
+            let stream = device.build_output_stream(config.into(), move |to: &mut [f32], _: &_| pull.lock().unwrap_or_else(|e| e.into_inner()).fill(to, rate, channels), move |e| { let _ = bad.send(e.to_string()); }, None).map_err(|e| s(&e))?;
+            stream.play().map_err(|e| s(&e))?;
+            loop {
+                match rx.recv_timeout(Duration::from_millis(500)) {
+                    Ok(d) => wait.lock().unwrap_or_else(|e| e.into_inner()).add(&d),
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                }
+                // Headphones came or went: whoever sends sound asks for a new speaker.
+                if let Ok(e) = broken.try_recv() { return Err(e) }
+            }
+        };
+        if let Err(e) = go() { log!("Speaker: {e}") }
+    }).ok()?;
+    Some(tx)
+}
+/// Sound that has arrived and not been played: a little is kept back so that small hiccups can't be heard.
+#[derive(Default)]
+struct Waiting { have: std::collections::VecDeque<[f32; 2]>, at: f64, last: [f32; 2], playing: bool }
+impl Waiting {
+    fn add(&mut self, d: &[f32]) {
+        self.have.extend(d.as_chunks::<2>().0);
+        if self.have.len() > 48 * 160 { let n = self.have.len() - 48 * 60; self.have.drain(..n); }     // never far behind the picture
+        if self.have.len() >= 48 * 50 { self.playing = true }
+    }
+    fn fill(&mut self, to: &mut [f32], rate: u32, channels: usize) {
+        for f in to.chunks_exact_mut(channels.max(1)) {
+            self.at += 48_000.0 / rate as f64;
+            while self.at >= 1.0 {
+                self.at -= 1.0;
+                self.last = if self.playing { self.have.pop_front().unwrap_or_else(|| { self.playing = false; [0.0; 2] }) } else { [0.0; 2] };
+            }
+            f.fill(0.0);
+            if let [m] = f { *m = (self.last[0] + self.last[1]) / 2.0 } else { f[..2].copy_from_slice(&self.last) }
         }
     }
 }

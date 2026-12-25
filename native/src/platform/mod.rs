@@ -1,6 +1,8 @@
 //! Everything that is done differently on Windows and Linux. Both files offer the same functions.
 #[cfg(windows)]
 mod sound;
+#[cfg(windows)]
+pub use sound::speaker;
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
 mod imp;

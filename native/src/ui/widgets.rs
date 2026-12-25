@@ -183,6 +183,69 @@ pub fn graph(ui: &mut Ui, h: f32, values: &[f32], top: f32, label: &str) {
     ui.painter().circle_filled(last, 2.6, GREEN_HI);
 }
 
+/// What a button opens below itself.
+pub fn menu(b: &Response, w: f32, add: impl FnOnce(&mut Ui)) {
+    let f = Frame::new().fill(Color32::from_rgb(4, 17, 9)).stroke(Stroke::new(1.0, LINE_3)).corner_radius(R_CARD).inner_margin(Margin::same(8)).shadow(Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(210) });
+    egui::Popup::menu(b).gap(6.0).width(w).frame(f).show(|ui| {
+        ui.set_width(w);
+        ui.spacing_mut().item_spacing.y = 2.0;
+        let high = (ui.ctx().content_rect().bottom() - b.rect.bottom() - 40.0).max(160.0);
+        egui::ScrollArea::vertical().max_height(high).min_scrolled_height(high).show(ui, add);
+    });
+}
+pub fn heading(ui: &mut Ui, s: &str) { ui.horizontal(|ui| { ui.add_space(10.0); ui.add(egui::Label::new(caps_wide(s, mono(10.5), TEXT_3, 0.14)).truncate()) }); ui.add_space(1.0); }
+pub fn separator(ui: &mut Ui) { let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 9.0), Sense::hover()); ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, LINE)); }
+/// One line of a menu. With a second, smaller line when there is more to say; a tick when it is the chosen one.
+pub fn item(ui: &mut Ui, i: Option<I>, label: &str, more: &str, on: bool) -> Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), if more.is_empty() { 34.0 } else { 48.0 }), Sense::click());
+    let said = if more.is_empty() { label.to_string() } else { format!("{label}, {more}") };
+    resp.widget_info(|| if i.is_none() { WidgetInfo::selected(Role::MenuItemCheckBox, true, on, &said) } else { WidgetInfo::labeled(Role::MenuItem, true, &said) });
+    let hot = resp.hovered() || resp.has_focus();
+    if hot { ui.painter().rect_filled(r, R_CONTROL, HOVER); }
+    let at = Rect::from_center_size(pos2(r.left() + 19.0, r.center().y), Vec2::splat(17.0));
+    match i { Some(i) => icons::draw(ui.painter(), i, at, if hot { GREEN_HI } else { TEXT_2 }), None if on => icons::draw(ui.painter(), I::Check, at, GREEN), None => {} }
+    let cut = |s: &str, f, c| { let mut j = egui::text::LayoutJob::simple_singleline(s.into(), f, c); j.wrap = egui::text::TextWrapping::truncate_at_width(r.width() - 46.0); ui.painter().layout_job(j) };
+    let g = cut(label, body(13.5), if on { GREEN_HI } else { TEXT });
+    let y = if more.is_empty() { r.center().y - g.size().y / 2.0 } else { r.top() + 6.0 };
+    ui.painter().galley(pos2(r.left() + 38.0, y), g, TEXT);
+    if !more.is_empty() { ui.painter().galley(pos2(r.left() + 38.0, r.top() + 26.0), cut(more, body(12.0), TEXT_3), TEXT_3); }
+    focus_ring(ui, &resp, R_CONTROL);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+/// A line of a menu with the keys that do the same.
+pub fn item_with(ui: &mut Ui, label: &str, keys: &str) -> Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+    named(&resp, Role::MenuItem, true, label);
+    let hot = resp.hovered() || resp.has_focus();
+    if hot { ui.painter().rect_filled(r, R_CONTROL, HOVER); }
+    ui.painter().text(pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, label, body(13.5), TEXT);
+    let mut x = r.right() - 8.0;
+    for k in keys.split(' ').rev() {
+        let g = ui.painter().layout_no_wrap(k.into(), mono(11.0), if hot { GREEN_HI } else { TEXT_2 });
+        let cap = Rect::from_min_max(pos2(x - g.size().x - 12.0, r.center().y - 10.0), pos2(x, r.center().y + 10.0));
+        ui.painter().rect(cap, CornerRadius::same(5), WELL, Stroke::new(1.0, LINE_2), StrokeKind::Inside);
+        ui.painter().galley(pos2(cap.left() + 6.0, r.center().y - g.size().y / 2.0), g, TEXT_2);
+        x = cap.left() - 4.0;
+    }
+    focus_ring(ui, &resp, R_CONTROL);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+/// A name on the left and a figure on the right.
+pub fn fact(ui: &mut Ui, k: &str, v: &str) {
+    ui.horizontal(|ui| {
+        ui.add_space(10.0);
+        text(ui, k, 12.5, TEXT_2);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| { ui.add_space(8.0); ui.add(egui::Label::new(egui::RichText::new(v).font(mono(12.5)).color(TEXT)).truncate()) });
+    });
+}
+/// How far along something is, from 0 to 1.
+pub fn bar(ui: &mut Ui, part: f32) {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 5.0), Sense::hover());
+    resp.widget_info(|| { let mut i = WidgetInfo::labeled(Role::ProgressIndicator, true, "Progress"); i.value = Some(part as f64 * 100.0); i });
+    ui.painter().rect_filled(r, CornerRadius::same(3), LINE);
+    ui.painter().rect_filled(Rect::from_min_size(r.min, vec2(r.width() * part.clamp(0.0, 1.0), r.height())), CornerRadius::same(3), GREEN);
+}
+
 #[derive(Default)]
 pub struct Toasts(Vec<(String, bool, f64)>);
 impl Toasts {
