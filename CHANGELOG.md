@@ -2,6 +2,16 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.8.0 (2026-12-24)
+Ghost tells you what changed after an update.
+
+### New
+- **What changed.** Ghost updates quietly, so its window now shows a short list of what is new since the version you had, until you press **Got it**. Several updates in a row add up.
+- A native Mac program is in the source, written but not tried by a person yet. The Mac app you download is still the one from before, brought up to date.
+
+### Fixed
+- Look closer: one swipe on a trackpad no longer jumps all the way in or out, and AltGr letters on European keyboards reach the other computer.
+
 ## 3.7.0 (2026-12-24)
 Read small text on a big screen from a small window.
 

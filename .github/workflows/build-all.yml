@@ -228,6 +228,43 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # The native Mac program (native/src/platform/mac.rs). It is not released yet: the Mac app above stays
+  # until a person has used this one. A problem here is shown, but doesn't stop a release.
+  native-mac:
+    if: github.event_name != 'push'
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: rust-native-mac-${{ hashFiles('native/Cargo.lock') }}
+          restore-keys: rust-native-mac-
+      - name: Check the native program
+        working-directory: native
+        run: cargo test --release --locked
+      - name: Build the test app
+        run: tools/build-native-mac.sh --test
+      - name: Try what Ghost needs from macOS
+        timeout-minutes: 5
+        run: |
+          osascript tests/e2e/answer-mac-questions.applescript &
+          "desktop/dist/mac-native/Ghost Native Test.app/Contents/MacOS/Ghost" --try-mac "$RUNNER_TEMP/try" || echo "It ended with $?"
+          cat "$RUNNER_TEMP/try/result.json"
+      - name: Keep the test app
+        if: env.KEEP_FILES == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ghost-native-Mac-test
+          path: desktop/dist/mac-native/*.dmg
+          retention-days: 3
+
   # The viewer in a single HTML file: works when opened straight from a Mac or PC.
   viewer:
     needs: plan

@@ -286,7 +286,34 @@ impl Window {
     }
 
     // ---------- connect ----------
+    /// After an update, until "Got it": what changed. Ghost updates by itself, so nobody would know otherwise.
+    fn whats_new(&mut self, ui: &mut egui::Ui) {
+        let Some(list) = self.st["news"]["list"].as_array().filter(|l| !l.is_empty()).cloned() else { return };
+        let mut seen = false;
+        card(ui, true, |ui| {
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::hover());
+                icons::draw(ui.painter(), I::Update, r, GREEN);
+                title(ui, &format!("Ghost is now version {}", s(&self.st, "version")));
+            });
+            for l in &list {
+                ui.horizontal_top(|ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(20.0, 19.0), Sense::hover());
+                    ui.painter().circle_filled(r.center(), 2.5, GREEN);
+                    text(ui, l.as_str().unwrap_or(""), 13.5, TEXT_2);
+                });
+            }
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                seen = button("Got it", Kind::Secondary).show(ui).clicked();
+                if let Some(n) = self.st["news"]["more"].as_u64().filter(|n| *n > 0) { ui.add_space(6.0); text(ui, &format!("and {n} more"), 13.0, TEXT_3); }
+            });
+        });
+        ui.add_space(6.0);
+        if seen { self.st["news"] = Value::Null; self.wish(json!({"do": "news-seen"}), "") }
+    }
     fn alerts(&mut self, ui: &mut egui::Ui) {
+        self.whats_new(ui);
         if self.live() && self.st["locked"] == true {
             let who = s(&self.st["session"]["device"], "name").to_string();
             note(ui, I::Alert, AMBER, &format!("**This PC is locked.** {who} sees the lock screen, but Windows doesn’t let remote apps type there. Unlock it here to carry on."));
@@ -779,6 +806,17 @@ mod tests {
         t.get_by_role_and_label(Role::Switch, "Keep this PC awake").click();
         t.run_steps(4);
         assert_eq!(*sent.borrow(), [json!({"do": "share", "on": false}), json!({"do": "release"}), json!({"do": "tailscale", "action": "enable"}), json!({"do": "save", "patch": {"keepAwake": true}})]);
+    }
+    #[test]
+    fn after_an_update_the_window_says_what_changed_once() {
+        let mut st = state();
+        st["news"] = json!({"list": ["One thing is better.", "Another is new."], "more": 3});
+        let (mut t, sent) = open(st, 1080.0, 1700.0);
+        t.get_by_label("Another is new.");
+        t.get_by_label("and 3 more");
+        click(&mut t, "Got it");
+        assert!(t.query_by_label("Another is new.").is_none());
+        assert_eq!(*sent.borrow(), [json!({"do": "news-seen"})]);
     }
     #[test]
     fn a_wide_window_shows_everything_at_once() {

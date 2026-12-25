@@ -2,6 +2,14 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Run 9: 3.8.0, what changed
+- **Before:** Ghost updates itself at night and nothing in its window says so. Someone coming from 2.0.0 would find a new program without a word.
+- **After:** a card at the top of the window with one sentence for each version since theirs, at most five, the biggest step first. It is made from CHANGELOG.md, so it can't be forgotten: a test fails when this version has no entry.
+- **Accepted when:** it shows after going from 2.0.0 to this version, stays over a restart, goes away for good with "Got it", and never shows on a new computer.
+- **Also:** the native Mac part, written in a second work stream, is in the source with its own job on GitHub's Mac. It compiles for Apple chips. No person has used it, so the released Mac app is still the Electron one.
+- **Independent review of 3.7.0** found two slips in looking closer (trackpads, AltGr). Both are fixed.
+- **Checked:** 64 tests inside the program, 12 viewer steps, the card at three window sizes.
+
 ## Run 8: 3.7.0, look closer
 - **Before:** an ultrawide screen shown in a laptop-sized window had text too small to read. The only choice was "Actual size", all or nothing.
 - **After:** thirteen steps from "everything" to four times as large, by keyboard, wheel or menu. The bar shows the size and one click shows everything again.

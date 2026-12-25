@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 const BAR: f32 = 46.0;
 const CLOSEST: u8 = 12;     // four times as large
+fn whole_steps(rest: &mut f32, d: f32) -> i8 { *rest += d; let n = (*rest / 100.0).trunc(); *rest -= n * 100.0; n.clamp(-12.0, 12.0) as i8 }
 fn times(closer: u8) -> f32 { 1.0 + f32::from(closer) * 0.25 }
 
 /// What is pressed right now, and what the other computer was told about it.
@@ -15,10 +16,10 @@ pub struct Hands {
     /// The keyboard drives the bar instead of the other computer.
     pub bar: bool, full: bool, reveal: Option<Instant>, typed: bool,
     /// How much closer than "fits the window": 0 is not at all, each step a quarter more.
-    pub closer: u8,
+    pub closer: u8, nearing: f32,
 }
 impl Hands {
-    pub fn reset(&mut self) { self.held.clear(); self.buttons = 0; self.wheel = Vec2::ZERO; self.bar = false; self.closer = 0 }
+    pub fn reset(&mut self) { self.held.clear(); self.buttons = 0; self.wheel = Vec2::ZERO; self.bar = false; self.closer = 0; self.nearing = 0.0 }
     pub fn full(&mut self, ctx: &egui::Context, on: bool) { if self.full != on { self.full = on; ctx.send_viewport_cmd(ViewportCommand::Fullscreen(on)) } }
 }
 
@@ -86,7 +87,8 @@ impl Viewer {
             if k == Key::Enter { let on = !self.hands.full; self.full_screen(ctx, on) } else { self.hands.bar = true; self.hands.reveal = Some(Instant::now()) }
             return;
         }
-        if down && m.ctrl && m.alt && let Some(by) = match k { Key::Plus | Key::Equals => Some(1), Key::Minus => Some(-1), Key::Num0 => Some(0), _ => None } { self.let_go(); self.look_closer(ctx, by); return }
+        // (AltGr on European keyboards counts as Ctrl+Alt on Windows, and types letters.)
+        if down && m.ctrl && m.alt && !self.hands.held.contains_key(&Key::AltRight) && let Some(by) = match k { Key::Plus | Key::Equals => Some(1), Key::Minus => Some(-1), Key::Num0 => Some(0), _ => None } { self.let_go(); self.look_closer(ctx, by); return }
         let Some(code) = keys::code(k) else { return };
         if !down {
             if let Some(sent) = self.hands.held.remove(&k) { self.tell(json!({"type": "keyup", "code": sent, "key": ""})) }
@@ -185,8 +187,11 @@ impl Viewer {
                     moved = None;
                     self.tell(json!({"type": if pressed { "mousedown" } else { "mouseup" }, "button": n, "x": x.clamp(0.0, 1.0), "y": y.clamp(0.0, 1.0)}));
                 }
-                Event::MouseWheel { delta, modifiers, .. } if over && modifiers.ctrl && modifiers.alt => if delta.y != 0.0 { self.look_closer(&ctx, if delta.y > 0.0 { 1 } else { -1 }) },
-                Event::MouseWheel { unit, delta, .. } if over => self.hands.wheel -= delta * match unit { egui::MouseWheelUnit::Point => 1.0, egui::MouseWheelUnit::Line => 100.0, egui::MouseWheelUnit::Page => 800.0 },
+                Event::MouseWheel { unit, delta, modifiers, .. } if over => {
+                    let d = delta * match unit { egui::MouseWheelUnit::Point => 1.0, egui::MouseWheelUnit::Line => 100.0, egui::MouseWheelUnit::Page => 800.0 };
+                    // A trackpad sends many small movements: a hundred points make one step.
+                    if modifiers.ctrl && modifiers.alt { let n = whole_steps(&mut self.hands.nearing, d.y); if n != 0 { self.look_closer(&ctx, n) } } else { self.hands.wheel -= d }
+                }
                 _ => {}
             }
         }
@@ -420,6 +425,9 @@ mod tests {
     #[test]
     fn looking_closer_has_steps_and_an_end() {
         assert_eq!((times(0), times(1), times(CLOSEST)), (1.0, 1.25, 4.0));
+        let mut rest = 0.0;
+        assert_eq!((0..25).map(|_| whole_steps(&mut rest, 10.0) as i32).sum::<i32>(), 2, "a swipe in small bits");
+        assert_eq!(whole_steps(&mut rest, -150.0), -1);
         assert_eq!((0u8.saturating_add_signed(-1), CLOSEST.saturating_add_signed(1).min(CLOSEST)), (0, CLOSEST));
     }
     #[test]

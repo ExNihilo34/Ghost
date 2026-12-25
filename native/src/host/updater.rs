@@ -59,6 +59,23 @@ fn agent() -> ureq::Agent {
     ureq::Agent::config_builder().http_status_as_error(false).max_redirects(5).timeout_connect(Some(Duration::from_secs(20))).timeout_recv_response(Some(Duration::from_secs(30))).build().into()
 }
 
+const CHANGES: &str = include_str!("../../../CHANGELOG.md");
+/// What changed since `from`, one sentence for each version: the newest first, but a new
+/// generation (x.0.0) before all others. At most five, and how many more there are.
+pub fn news(from: &str) -> (Vec<String>, usize) {
+    let mut all: Vec<(bool, String)> = CHANGES.split("\n## ").skip(1).filter_map(|part| {
+        let (head, rest) = part.split_once('\n')?;
+        let v = head.split(' ').next()?;
+        if !is_newer(v, from) || is_newer(v, VERSION) { return None }
+        let line = rest.lines().find(|l| !l.trim().is_empty() && !l.starts_with(['#', '-']))?;
+        let first = line.split_once(". ").map_or(line.trim_end_matches('.'), |x| x.0);
+        Some((v.ends_with(".0.0"), format!("{first}.")))
+    }).collect();
+    all.sort_by_key(|x| !x.0);
+    let more = all.len().saturating_sub(5);
+    (all.into_iter().take(5).map(|x| x.1).collect(), more)
+}
+
 /// Left by the installer when a new version didn't start and it went back to this one.
 fn failed_update() -> Option<String> {
     let v = std::fs::read_to_string(data_dir().join("update-failed.txt")).ok()?.trim().to_string();
@@ -78,6 +95,8 @@ pub fn set_up(hub: &Arc<Hub>, works: bool) {
     }
     let before = store.text("lastVersion").to_string();
     if before != VERSION { store.note("lastVersion", json!(VERSION)) }
+    // Until "Got it" is pressed, the window says what changed. Several quiet updates add up.
+    if is_newer(VERSION, &before) && store.text("newsSince").is_empty() { store.note("newsSince", json!(before)) }
     drop(store);
     if !before.is_empty() && before != VERSION {
         log!("Updated from Ghost {before} to {VERSION}");
@@ -252,6 +271,14 @@ pub fn act(hub: &Arc<Hub>, action: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_news_say_what_changed_since() {
+        let (list, more) = news("2.0.0");
+        assert!(list.len() == 5 && more > 0 && list[0].starts_with("Ghost for Windows and Linux is now one small native program"), "{list:?}");
+        assert!(list.iter().all(|l| l.ends_with('.') && l.len() < 140 && !l.contains('#')), "{list:?}");
+        assert_eq!(news(VERSION), (vec![], 0));
+        assert!(CHANGES.contains(&format!("\n## {VERSION} (")), "the changelog knows this version");
+    }
     #[test]
     fn versions_compare_as_numbers() {
         assert!(is_newer("1.10.0", "1.9.9") && is_newer("v3.0.0", "2.0.0"));

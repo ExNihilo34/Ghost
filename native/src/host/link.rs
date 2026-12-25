@@ -91,6 +91,7 @@ fn act(hub: &Arc<Hub>, v: Value, out: &mpsc::UnboundedSender<Value>) {
         "share" => hub.set_sharing(v["on"] == true),
         "kick" => hub.kick(None, "host", "That computer ended the session."),
         "release" => hub.input.release_all(),
+        "news-seen" => { hub.store.get().note("newsSince", json!("")); hub.changed() }
         "update" => updater::act(&hub, v["action"].as_str().unwrap_or("")),
         "tailscale" => { tokio::spawn(async move { hub.tailscale(v["action"].as_str().unwrap_or("")).await; answer(Ok(())) }); return }
         "open-url" => platform::open_url(v["url"].as_str().unwrap_or("")),

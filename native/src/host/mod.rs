@@ -144,6 +144,7 @@ impl Hub {
             "update": self.updater.get().map(|u| u.state()), "serverError": s.server_error, "trouble": s.trouble, "wantSharing": s.want_sharing, "sharing": s.want_sharing && s.ready, "locked": s.locked, "recent": store.recent(),
             "session": s.live.as_ref().map(|l| json!({"device": l.device, "since": l.since, "stats": l.stats})), "addresses": net::addresses(&platform::cards(), self.port),
             "tailscale": s.tailscale, "job": s.job,
+            "news": match store.text("newsSince") { "" => Value::Null, from => { let (list, more) = updater::news(from); if list.is_empty() { Value::Null } else { json!({"list": list, "more": more}) } } },
         })
     }
     pub fn tray(&self) -> Tray {

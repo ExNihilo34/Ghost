@@ -27,6 +27,7 @@ const states = {
   error: { ...base, serverError: 'Port 3000 is already used by another program on this PC. Close it, or restart this PC, then open Ghost again.', sharing: false },
   offline: { ...base, addresses: [], tailscale: { installed: false, running: false, serveUrl: null }, recent: [] },
   update: { ...base, update: { ...base.update, phase: 'ready', latest: '3.1.0', page: 'https://github.com/' }, job: { phase: 'needs-approval', enableUrl: 'https://login.tailscale.com/' } },
+  updated: { ...base, version: '3.8.0', news: { more: 4, list: ['Ghost for Windows and Linux is now one small native program.', 'Ghost tells you what changed after it updates itself.', 'Read small text on a big screen from a small window.', 'Safer in rare moments, and saved files are one click away.', 'Wake a sleeping computer from the list.'] } },
   long: { ...base, name: 'The very long name of a computer upstairs', session: { ...live, device: { ...live.device, name: 'A tablet with a rather long name of its own' } } }
 };
 
