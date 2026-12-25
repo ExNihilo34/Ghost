@@ -59,7 +59,7 @@ fn settings(v: &Value) -> Prefs {
     let d = Prefs::default();
     let on = |k: &str, or: bool| v[k].as_bool().unwrap_or(or);
     let q = v["quality"].as_str().filter(|q| ["auto", "sharp", "smooth", "saver"].contains(q)).map_or(d.quality, String::from);
-    Prefs { quality: q, sound: on("sound", d.sound), actual_size: v["scale"] == "actual", clipboard: on("clipboardSync", d.clipboard), my_shortcuts: on("macShortcuts", d.my_shortcuts) }
+    Prefs { quality: q, sound: on("sound", d.sound), actual_size: v["scale"] == "actual", clipboard: on("clipboardSync", d.clipboard), my_shortcuts: on("macShortcuts", d.my_shortcuts), start_with: v["startWith"].as_str().unwrap_or("").into() }
 }
 
 #[cfg(test)]

@@ -64,6 +64,20 @@ pub fn received_dir() -> PathBuf {
     test_dir().map(|d| d.join("downloads")).unwrap_or_else(crate::platform::downloads).join("Ghost")
 }
 
+/// How large each of Ghost's windows was when it closed.
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+pub struct Place { pub w: f32, pub h: f32, pub max: bool }
+fn places() -> PathBuf { data_dir().join("windows.json") }
+pub fn place_of(window: &str) -> Option<Place> {
+    let all: serde_json::Value = serde_json::from_slice(&fs::read(places()).ok()?).ok()?;
+    serde_json::from_value::<Place>(all.get(window)?.clone()).ok().filter(|p| (300.0..20_000.0).contains(&p.w) && (300.0..20_000.0).contains(&p.h))
+}
+pub fn keep_place(window: &str, p: Place) {
+    let mut all = fs::read(places()).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).filter(serde_json::Value::is_object).unwrap_or_else(|| serde_json::json!({}));
+    all[window] = serde_json::json!(p);
+    let _ = write_atomic(&places(), all.to_string().as_bytes());
+}
+
 /// Writes a file so that a power cut leaves either the old one or the new one, never half.
 pub fn write_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(dir) = target.parent() { fs::create_dir_all(dir)? }

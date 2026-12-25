@@ -114,14 +114,12 @@ struct Session {
     hub: Arc<Hub>,
     id: String,
     device: super::Device,
-    out: mpsc::UnboundedSender<Out>,
     rtc: Rtc,
     pending: Option<SdpPendingOffer>,
     early_ice: Vec<Value>,
     video: Mid,
     audio: Mid,
     control: ChannelId,
-    pointer: ChannelId,
     files: ChannelId,
     control_open: bool,
     files_open: bool,
@@ -160,7 +158,7 @@ pub async fn run(hub: Arc<Hub>, s: Start, mut tells: mpsc::UnboundedReceiver<Tel
     // Sound travels in its own stream: viewers then don't hold the picture back to line it up.
     let audio = api.add_media(MediaKind::Audio, Direction::SendOnly, Some("ghost-sound".into()), Some("sound".into()), None);
     let control = api.add_channel_with_config(channel("control", true, Reliability::Reliable));
-    let pointer = api.add_channel_with_config(channel("pointer", false, Reliability::MaxRetransmits { retransmits: 0 }));
+    api.add_channel_with_config(channel("pointer", false, Reliability::MaxRetransmits { retransmits: 0 }));
     let files = api.add_channel_with_config(channel("files", true, Reliability::Reliable));
     let Some((offer, pending)) = api.apply() else { return };
     let _ = s.out.send(Out::Json(json!({"type": "offer", "sessionId": s.id, "offer": {"type": "offer", "sdp": offer.to_sdp_string()}})));
@@ -173,7 +171,7 @@ pub async fn run(hub: Arc<Hub>, s: Start, mut tells: mpsc::UnboundedReceiver<Tel
     let speaker = if with_sound { platform::listen(sound_tx).map_err(|e| log!("Sound capture failed ({e}); sharing the picture only")).ok() } else { None };
 
     let mut me = Session {
-        id: s.id, device: s.device, out: s.out, rtc, pending: Some(pending), early_ice: vec![], video, audio, control, pointer, files, control_open: false, files_open: false,
+        id: s.id, device: s.device, rtc, pending: Some(pending), early_ice: vec![], video, audio, control, files, control_open: false, files_open: false,
         orders, preset, estimate: 6_000_000, last_move: -1, sound_on: s.sound, has_sound: speaker.is_some(), incoming: None, pulling: false, pull_queue: VecDeque::new(), sending: None,
         frames: 0, size: (0, 0), encode_ms: 0.0, bytes: None, rtt: None, first_picture: false, dropped_at: None, over: false, hub,
     };

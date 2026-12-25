@@ -27,6 +27,7 @@ impl Viewer {
         let ours = !self.at_work() || self.hands.bar || egui::Popup::is_any_open(ctx);
         if raw.focused != self.hands.focused { self.hands.focused = raw.focused; if let Some(c) = &self.clip { let _ = c.send(clip::Clip::Watch(raw.focused)); } if !raw.focused { self.let_go() } }
         if ours {
+            crate::platform::caught_keys();
             if !self.hands.held.is_empty() { self.let_go() }
             for e in &mut raw.events {
                 // This window hears Ctrl+C as a key; its own text boxes want to hear "copy".
@@ -41,10 +42,14 @@ impl Viewer {
             }
             return;
         }
+        // Keys that Windows would have kept arrive beside the others. The Windows key goes first, so that
+        // Win+D is one; the rest belongs before the moment that Alt or Ctrl is let go.
+        let (mut first, mut late): (Vec<_>, Vec<_>) = crate::platform::caught_keys().into_iter().partition(|(code, down)| *down && code.starts_with("Meta"));
+        self.caught(ctx, &mut first);
         let mut rest = vec![];
         for e in std::mem::take(&mut raw.events) {
             match e {
-                Event::Key { key, physical_key, pressed, modifiers, .. } => { let k = physical_key.unwrap_or(key); self.key(ctx, k, pressed, modifiers); self.hands.typed = pressed && keys::code(k).is_some() }
+                Event::Key { key, physical_key, pressed, modifiers, .. } => { let k = physical_key.unwrap_or(key); if !pressed && !late.is_empty() && keys::code(k).is_some_and(|c| c.starts_with("Alt") || c.starts_with("Control")) { self.caught(ctx, &mut late) } self.key(ctx, k, pressed, modifiers); self.hands.typed = pressed && keys::code(k).is_some() }
                 // Letters come with their key. Text without one (an accent menu, an input method) is typed as it is.
                 Event::Text(t) => if !std::mem::take(&mut self.hands.typed) { self.tell(json!({"type": "text", "text": t})) },
                 Event::Ime(egui::ImeEvent::Commit(t)) => self.tell(json!({"type": "text", "text": t})),
@@ -52,7 +57,14 @@ impl Viewer {
                 e => rest.push(e),
             }
         }
+        self.caught(ctx, &mut late);
         raw.events = rest;
+    }
+    fn caught(&mut self, ctx: &egui::Context, list: &mut Vec<(&'static str, bool)>) {
+        for (code, down) in list.drain(..) {
+            let k = match code { "MetaLeft" => Key::SuperLeft, "MetaRight" => Key::SuperRight, "Tab" => Key::Tab, "Escape" => Key::Escape, "F4" => Key::F4, _ => Key::Space };
+            self.key(ctx, k, down, Modifiers::NONE);
+        }
     }
     fn let_go(&mut self) { if !self.hands.held.is_empty() || self.hands.buttons != 0 { self.tell(json!({"type": "release-all"})) } self.hands.held.clear(); self.hands.buttons = 0; }
 
@@ -60,7 +72,7 @@ impl Viewer {
         // Ghost's own two: everything else belongs to the other computer.
         if down && m.ctrl && m.alt && matches!(k, Key::Enter | Key::M) {
             self.let_go();
-            if k == Key::Enter { let on = !self.hands.full; self.hands.full(ctx, on) } else { self.hands.bar = true; self.hands.reveal = Some(Instant::now()) }
+            if k == Key::Enter { let on = !self.hands.full; self.full_screen(ctx, on) } else { self.hands.bar = true; self.hands.reveal = Some(Instant::now()) }
             return;
         }
         let Some(code) = keys::code(k) else { return };
@@ -83,6 +95,11 @@ impl Viewer {
         let sent = if mac { keys::for_mac(code) } else { code };
         self.hands.held.insert(k, sent);
         self.tell(json!({"type": "keydown", "code": sent, "key": ""}));
+    }
+
+    fn full_screen(&mut self, ctx: &egui::Context, on: bool) {
+        self.hands.full(ctx, on);
+        if on { self.hands.reveal = None; self.toasts.say(ctx, if crate::platform::CATCHES_KEYS { "Every key goes over now. Ctrl+Alt+Enter leaves full screen; the bar is at the top edge." } else { "Ctrl+Alt+Enter leaves full screen; the bar is at the top edge." }) }
     }
 
     // ---------- the picture ----------
@@ -109,6 +126,7 @@ impl Viewer {
         // The keyboard belongs to the picture, not to a button that was clicked.
         if self.at_work() && !self.hands.bar && !egui::Popup::is_any_open(&ctx) { ctx.memory_mut(|m| if let Some(f) = m.focused() { m.surrender_focus(f) }) }
         self.troubles(&ctx, all);
+        crate::platform::catch_keys((full && self.at_work() && self.hands.focused && !self.hands.bar && !egui::Popup::is_any_open(&ctx)).then_some(&ctx));
         let dropped: Vec<_> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| p.is_absolute()).collect());
         if !dropped.is_empty() && let Some(l) = &self.link { l.order(Order::Send(dropped)) }
         if !ctx.input(|i| i.raw.hovered_files.is_empty()) && self.at_work() {
@@ -194,7 +212,7 @@ impl Viewer {
 
         let mut b = ui.new_child(UiBuilder::new().id_salt("right").max_rect(r.shrink2(vec2(10.0, 6.0))).layout(Layout::right_to_left(Align::Center)));
         b.spacing_mut().item_spacing.x = 2.0;
-        if icon_button_on(&mut b, I::Full, if self.hands.full { "Leave full screen (Ctrl+Alt+Enter)" } else { "Full screen (Ctrl+Alt+Enter)" }, self.hands.full).clicked() { let on = !self.hands.full; self.hands.full(&ctx, on) }
+        if icon_button_on(&mut b, I::Full, if self.hands.full { "Leave full screen (Ctrl+Alt+Enter)" } else { "Full screen (Ctrl+Alt+Enter)" }, self.hands.full).clicked() { let on = !self.hands.full; self.full_screen(&ctx, on) }
         let v = icon_button(&mut b, I::Gear, "Picture and settings");
         menu(&v, 290.0, |ui| self.view_menu(ui, &ctx));
         if self.remote.info["sound"] == true && crate::platform::HAS_SPEAKER {

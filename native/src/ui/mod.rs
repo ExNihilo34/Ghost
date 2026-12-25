@@ -25,11 +25,32 @@ pub fn icon() -> egui::IconData {
     let i = image::load_from_memory(include_bytes!("../../../desktop/build/icon.png")).expect("built in").thumbnail(256, 256).into_rgba8();
     egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() }
 }
+/// Notices how large a window is, and keeps that when it closes.
+pub struct Sized { name: &'static str, now: crate::util::Place }
+impl Sized {
+    pub fn new(name: &'static str) -> Self { Self { name, now: Default::default() } }
+    pub fn look(&mut self, ctx: &egui::Context) {
+        ctx.input(|i| {
+            let v = i.viewport();
+            if v.fullscreen == Some(true) || v.minimized == Some(true) { return }
+            self.now.max = v.maximized == Some(true);
+            if !self.now.max && let Some(r) = v.inner_rect { (self.now.w, self.now.h) = (r.width(), r.height()) }
+        });
+    }
+    pub fn keep(&self) {
+        let mut p = self.now;
+        if p.w == 0.0 { match crate::util::place_of(self.name) { Some(o) => (p.w, p.h) = (o.w, o.h), None => (p.w, p.h) = (1080.0, 740.0) } }
+        crate::util::keep_place(self.name, p);
+    }
+}
 /// Opens one of Ghost's windows and stays until it closes.
 pub fn open(title: &str, size: Vec2, clipboard_shortcuts: bool, make: impl FnOnce(&eframe::CreationContext) -> Box<dyn eframe::App>) {
     let gl = !cfg!(windows) || std::env::var("GHOST_RENDERER").is_ok_and(|v| v == "gl");
+    // As large as it was left, unless a test asks for a size.
+    let last = crate::util::place_of(title).filter(|_| std::env::var_os("GHOST_WINDOW_SIZE").is_none());
+    let size = last.map_or(size, |p| vec2(p.w, p.h));
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title(title).with_inner_size(size).with_min_inner_size([400.0, 480.0]).with_icon(icon()).with_app_id("ghost"),
+        viewport: egui::ViewportBuilder::default().with_title(title).with_maximized(last.is_some_and(|p| p.max)).with_inner_size(size).with_min_inner_size([400.0, 480.0]).with_icon(icon()).with_app_id("ghost"),
         renderer: renderer(gl), centered: true, clipboard_shortcuts, ..Default::default()
     };
     let r = eframe::run_native(title, options, Box::new(|cc| {
@@ -67,7 +88,7 @@ type After = Box<dyn FnOnce(&mut Window, &egui::Context, Answer)>;
 
 pub struct Window {
     pub st: Value, link: Option<(Client, Receiver<News>)>, waiting: Vec<(Receiver<Answer>, After)>, pub tab: Tab, lost: bool,
-    rain: Rain, mark: egui::TextureHandle, toasts: Toasts, still: bool,
+    rain: Rain, mark: egui::TextureHandle, toasts: Toasts, size: Sized,
     chosen: Option<String>, name: Option<String>, pin: [String; 2], show_pin: bool, pin_open: bool, pin_error: String, busy: bool,
     #[cfg(test)] pub wishes: std::rc::Rc<std::cell::RefCell<Vec<Value>>>,
     delays: VecDeque<f32>, delay_at: Instant, slow_since: Option<Instant>,
@@ -130,7 +151,7 @@ impl Window {
         let still = platform::reduced_motion();
         if still { ctx.global_style_mut(|s| s.animation_time = 0.0) }
         Self {
-            st: Value::Null, link: None, waiting: vec![], tab: Tab::Connect, lost: false, rain: Rain::new(now_ms() as u32, still), mark, toasts: Toasts::default(), still,
+            st: Value::Null, link: None, waiting: vec![], tab: Tab::Connect, lost: false, rain: Rain::new(now_ms() as u32, still), mark, toasts: Toasts::default(), size: Sized::new("Ghost"),
             chosen: None, name: None, pin: Default::default(), show_pin: false, pin_open: false, pin_error: String::new(), busy: false,
             #[cfg(test)] wishes: Default::default(),
             delays: VecDeque::new(), delay_at: Instant::now(), slow_since: None,
@@ -643,7 +664,8 @@ impl Window {
     }
 }
 impl eframe::App for Window {
-    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) { let ctx = ui.ctx().clone(); self.news(&ctx); self.draw(ui) }
+    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) { let ctx = ui.ctx().clone(); self.size.look(&ctx); self.news(&ctx); self.draw(ui) }
+    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.size.keep() }
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] { [0.0, 0.0, 0.0, 1.0] }
 }
 

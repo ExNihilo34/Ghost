@@ -339,6 +339,7 @@ impl Hub {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub enum Power { Locked, Unlocked, Sleep, Shutdown, Awake }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look { Off, On, Live }

@@ -538,6 +538,45 @@ pub fn reduced_motion() -> bool {
     !on.as_bool()
 }
 
+// ---------- keys Windows keeps for itself ----------
+/// The Windows key, Alt+Tab and their like, caught for the computer on screen.
+struct Caught { until: Option<Instant>, keys: Vec<(&'static str, bool)>, down: Vec<u32>, wake: Option<eframe::egui::Context>, thread: bool }
+static CAUGHT: Mutex<Caught> = Mutex::new(Caught { until: None, keys: vec![], down: vec![], wake: None, thread: false });
+unsafe extern "system" fn on_key(n: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if n == HC_ACTION as i32 {
+        let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
+        let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+        let held = |v: VIRTUAL_KEY| unsafe { GetAsyncKeyState(v.0 as i32) } < 0;
+        let (alt, ctrl) = (k.flags.0 & LLKHF_ALTDOWN.0 != 0 || held(VK_MENU), held(VK_CONTROL));
+        let code = match VIRTUAL_KEY(k.vkCode as u16) { VK_LWIN => Some("MetaLeft"), VK_RWIN => Some("MetaRight"), VK_TAB if alt => Some("Tab"), VK_ESCAPE if alt || ctrl => Some("Escape"), VK_F4 if alt => Some("F4"), VK_SPACE if alt => Some("Space"), _ => None };
+        let mut c = CAUGHT.get();
+        let ours = c.down.contains(&k.vkCode);
+        // Only while the window keeps asking for it: should Ghost ever hang, Windows gets its keys back at once.
+        if !ours && down && code.is_some() && c.until.is_some_and(|t| t > Instant::now()) { c.down.push(k.vkCode) } else if !ours { drop(c); return unsafe { CallNextHookEx(None, n, wp, lp) } }
+        let code = code.unwrap_or(match VIRTUAL_KEY(k.vkCode as u16) { VK_TAB => "Tab", VK_ESCAPE => "Escape", VK_F4 => "F4", _ => "Space" });
+        if !down { c.down.retain(|d| *d != k.vkCode) }
+        c.keys.push((code, down));
+        if let Some(w) = &c.wake { w.request_repaint() }
+        return LRESULT(1);
+    }
+    unsafe { CallNextHookEx(None, n, wp, lp) }
+}
+/// Call it again and again while the keys should be caught. Ctrl+Alt+Del always stays with Windows.
+pub fn catch_keys(on: Option<&eframe::egui::Context>) {
+    let mut c = CAUGHT.get();
+    c.until = on.map(|_| Instant::now() + Duration::from_millis(1500));
+    let Some(ctx) = on else { return };
+    if c.wake.is_none() { c.wake = Some(ctx.clone()) }
+    if std::mem::replace(&mut c.thread, true) { return }
+    std::thread::spawn(|| unsafe {
+        if let Err(e) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), None, 0) { log!("The Windows key stays here: {e}"); return }
+        let mut m = MSG::default();
+        while GetMessageW(&mut m, None, 0, 0).0 > 0 { DispatchMessageW(&m); }
+    });
+}
+pub fn caught_keys() -> Vec<(&'static str, bool)> { std::mem::take(&mut CAUGHT.get().keys) }
+pub const CATCHES_KEYS: bool = true;
+
 // ---------- the icon by the clock, and what Windows tells programs ----------
 const CHANGED: u32 = WM_APP + 1;
 static WINDOW: AtomicIsize = AtomicIsize::new(0);

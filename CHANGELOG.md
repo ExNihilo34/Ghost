@@ -2,6 +2,15 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.2.0 (2026-12-24)
+Full screen now really means the other computer.
+
+### New
+- **The Windows key and Alt+Tab go over too** while you control a computer in full screen on Windows, just like Alt+F4 and Ctrl+Esc. Ctrl+Alt+Enter leaves full screen, and Ctrl+Alt+Del always stays with the computer you sit at. A short note says so each time.
+- **Connect when this opens:** choose it in a computer's menu, and Ghost goes straight to it when it's ready and nobody else is using it. Your choice from Ghost 2 comes along.
+- Ghost's windows open as large as you left them.
+- While Ghost connects, the last picture of that computer shows faintly behind the rain, so you can see at once which one it is.
+
 ## 3.1.0 (2026-12-24)
 Control another computer from Ghost's own window on Windows and Linux, without a browser.
 
@@ -14,7 +23,7 @@ Control another computer from Ghost's own window on Windows and Linux, without a
 
 ### Good to know
 - The other computer's sound plays on Windows, not yet on Linux.
-- The Windows key and Alt+Tab still belong to the computer you sit at; the keyboard menu sends them.
+- The Windows key and Alt+Tab still belong to the computer you sit at; the keyboard menu sends them. (Changed in 3.2.0.)
 
 ## 3.0.0 (2026-12-24)
 Ghost for Windows and Linux is now one small native program. There is no web browser inside it any more: its window, its picture and its connection are Ghost's own. Your PIN, name and settings carry over, and your devices connect exactly as before.

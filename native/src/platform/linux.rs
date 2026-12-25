@@ -313,6 +313,10 @@ pub fn keep_awake(system: bool, screen: bool) {
 }
 
 /// Linux has no one keeper for secrets: the file they are in is readable by this account only.
+/// Only Windows lets a program have the keys it keeps for itself.
+pub const CATCHES_KEYS: bool = false;
+pub fn catch_keys(_: Option<&eframe::egui::Context>) {}
+pub fn caught_keys() -> Vec<(&'static str, bool)> { vec![] }
 /// Playing the other computer's sound here isn't built for Linux yet.
 pub const HAS_SPEAKER: bool = false;
 pub fn speaker() -> Option<std::sync::mpsc::Sender<Vec<f32>>> { None }

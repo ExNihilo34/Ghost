@@ -2,6 +2,13 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Run 3: 3.2.0, full screen means every key
+- **Before:** in full screen the Windows key and Alt+Tab opened things on the computer in front of you, on top of the one you were controlling.
+- **After:** they go over, and only then. Ghost asks for them again every half second, so if it ever hung, Windows would have them back after a second and a half.
+- **Also:** connect by itself when the list opens, windows keep their size, and the last picture shows while connecting.
+- **Checked:** 10 of 10 steps with a real mouse and keyboard on Linux, and the Windows program under Wine controlling a real Ghost: the Windows key, Alt+Tab, Ctrl+Esc and Alt+F4 all arrive there, in the right order.
+- **Not checked here:** real Windows.
+
 ## Run 2: 3.1.0, controlling another computer without a browser
 - **Before:** 3.0.0 could be controlled, but not control; its window sent you to the browser.
 - **After:** a native viewer: the list with last pictures, PIN, live picture, mouse, keys, clipboard, files, screens, screen size, reconnecting, and the list of Ghost 2 brought over.

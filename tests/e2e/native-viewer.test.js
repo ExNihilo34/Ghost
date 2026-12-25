@@ -48,7 +48,7 @@ test.before(async () => {
   await until('a second screen', () => { try { x('getmouselocation'); return true; } catch { return false; } });
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghost-viewer-'));
   // A window manager, or no window ever gets the keyboard; without frames, so that places are easy to work out.
-  fs.writeFileSync(path.join(dir, 'rc.xml'), '<openbox_config xmlns="http://openbox.org/3.4/rc"><applications><application class="*"><decor>no</decor><position force="yes"><x>0</x><y>0</y></position><focus>yes</focus></application></applications></openbox_config>');
+  fs.writeFileSync(path.join(dir, 'rc.xml'), '<openbox_config xmlns="http://openbox.org/3.4/rc"><keyboard><keybind key="A-F4"><action name="Close"/></keybind></keyboard><applications><application class="*"><decor>no</decor><position force="yes"><x>0</x><y>0</y></position><focus>yes</focus></application></applications></openbox_config>');
   manager = spawn('openbox', ['--config-file', path.join(dir, 'rc.xml')], { env, stdio: 'ignore' });
   await wait(500);
   for (const d of ['userData', 'downloads']) fs.mkdirSync(path.join(dir, d));
@@ -176,4 +176,20 @@ test('a computer that is off says so', { skip }, async () => {
   await wait(3500);
   shot('11-off');
   assert.match(viewer.said, /./);
+});
+test('closing keeps the size, and a chosen computer opens by itself', { skip }, async () => {
+  const gone = new Promise((r) => viewer.on('exit', r));
+  x('key', 'alt+F4');
+  assert.equal(await Promise.race([gone, wait(5000)]), 0);
+  const size = JSON.parse(fs.readFileSync(path.join(dir, 'userData', 'windows.json'), 'utf8'))['Ghost Viewer'];
+  assert.deepEqual([size.w, size.h, size.max], [...SIZE, false]);
+  const book = saved();
+  book.prefs.startWith = 'aa11';
+  fs.writeFileSync(path.join(dir, 'userData', 'computers.json'), JSON.stringify(book));
+  const from = Date.now();
+  open();
+  await until('the session, without a click', async () => (await info()).busy, 8000);
+  console.log(`From starting the viewer to being connected: ${Date.now() - from} ms`);
+  await wait(600);
+  shot('12-by-itself');
 });

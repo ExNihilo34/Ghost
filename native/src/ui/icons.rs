@@ -4,7 +4,7 @@ use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, epaint::PathStroke,
 /// Shapes on a 24 by 24 grid: `M L H V C Z` and their small (relative) forms, `R x y w h r` for a
 /// rounded box, `O x y r` for a circle. A shape ending in `F` is filled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum I { Eye, EyeOff, Arrow, Back, Power, Pause, Play, Copy, Qr, Check, X, Alert, Info, Lock, Globe, Home, Phone, Laptop, Tablet, Monitor, Folder, Doc, External, Gear, Link, Keys, Update, Clock, Plus, Trash, Pen, Full, Sound, Mute, Clip, Send, Screens, More, Down }
+pub enum I { Eye, EyeOff, Arrow, Back, Power, Pause, Play, Copy, Qr, Check, X, Alert, Info, Lock, Globe, Home, Phone, Laptop, Tablet, Monitor, Folder, Doc, External, Gear, Link, Keys, Update, Plus, Trash, Pen, Full, Sound, Mute, Clip, Send, Screens, More, Down }
 impl I {
     fn lines(self) -> &'static str {
         match self {
@@ -35,7 +35,6 @@ impl I {
             I::Link => "M10 14L14 10 M11 7L13 5C14.7 3.3 17.3 3.3 19 5C20.7 6.7 20.7 9.3 19 11L17 13 M13 17L11 19C9.3 20.7 6.7 20.7 5 19C3.3 17.3 3.3 14.7 5 13L7 11",
             I::Keys => "R2.5 6 19 12 2 M6 10V10.1 M10 10V10.1 M14 10V10.1 M18 10V10.1 M8 14H16",
             I::Update => "M12 4V15 M7 10.5L12 15.5L17 10.5 M5 20H19",
-            I::Clock => "O12 12 8.5 M12 7V12L15.5 14",
             I::Plus => "M12 5V19 M5 12H19",
             I::Trash => "M4 7H20 M9 7V4.5H15V7 M6 7L7 20H17L18 7 M10 11V16 M14 11V16",
             I::Pen => "M4 20L5 15.5L16 4.5L19.5 8L8.5 19Z M14 6.5L17.5 10",

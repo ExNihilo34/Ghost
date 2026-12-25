@@ -62,7 +62,9 @@ pub struct Viewer {
     link: Option<Link>, clip: Option<Sender<clip::Clip>>, now: Computer, remote: Remote, tried_pin: Option<(String, bool)>, start: Option<String>,
     picture: Option<egui::TextureHandle>, last: Option<Arc<egui::ColorImage>>, small: HashMap<String, Option<egui::TextureHandle>>,
     hands: screen::Hands,
-    rain: Rain, mark: egui::TextureHandle, toasts: Toasts,
+    rain: Rain, mark: egui::TextureHandle, toasts: Toasts, size: ui::Sized,
+    /// Still free to connect by itself: nobody has touched anything.
+    fresh: bool,
 }
 
 impl Viewer {
@@ -70,7 +72,7 @@ impl Viewer {
         let still = crate::platform::reduced_motion();
         if still { ctx.global_style_mut(|s| s.animation_time = 0.0) }
         Self { book, watch: Watch::default(), page: Page::Home, dialog: None, trouble: None, link: None, clip: None, now: Computer::default(), remote: Remote::default(), tried_pin: None, start: None,
-            picture: None, last: None, small: HashMap::new(), hands: Default::default(), rain: Rain::new(now_ms() as u32, still), mark: ui::mark(ctx), toasts: Toasts::default() }
+            picture: None, last: None, small: HashMap::new(), hands: Default::default(), rain: Rain::new(now_ms() as u32, still), mark: ui::mark(ctx), toasts: Toasts::default(), size: ui::Sized::new("Ghost Viewer"), fresh: true }
     }
     fn kind(&self) -> keys::Kind { keys::kind(&self.now.platform) }
     /// Ghost's texts are written for "the PC"; this says "Mac" when that is what you control.
@@ -258,6 +260,11 @@ impl Viewer {
     fn home(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if ui.input(|i| i.focused) || crate::util::testing() { let wake = ctx.clone(); self.watch.look(&self.book.computers, move || wake.request_repaint()); ctx.request_repaint_after(Duration::from_secs(2)) }
+        if self.fresh {
+            if self.dialog.is_some() || ui.input(|i| i.pointer.any_pressed() || i.events.iter().any(|e| matches!(e, egui::Event::Key { .. }))) { self.fresh = false }
+            let id = self.book.prefs.start_with.clone();
+            match self.book.get(&id).and_then(|c| self.watch.state(&c.addr)).map(|s| s.state) { Some(State::Online) if self.fresh => { self.fresh = false; self.connect(&ctx, &id); return } None => {} _ => self.fresh = false }
+        }
         let all = ui.max_rect();
         let wide = all.width() >= 800.0;
         if wide {
@@ -314,7 +321,7 @@ impl Viewer {
             ui.add_space(GAP - 8.0);
         }
         let ctx = ui.ctx().clone();
-        match act { Some((Act::Go, id)) => self.ask(&ctx, &id), Some((Act::Edit, id)) => { let c = self.book.get(&id).cloned(); self.edit(c) } Some((Act::Remove, id)) => self.dialog = Some(Dialog::Remove(id)), None => {} }
+        match act { Some((Act::Go, id)) => self.ask(&ctx, &id), Some((Act::Edit, id)) => { let c = self.book.get(&id).cloned(); self.edit(c) } Some((Act::Start, id)) => { let p = &mut self.book.prefs.start_with; *p = if *p == id { String::new() } else { id }; self.book.save() } Some((Act::Remove, id)) => self.dialog = Some(Dialog::Remove(id)), None => {} }
     }
     fn thumb(&mut self, ctx: &egui::Context, id: &str) -> Option<egui::TextureHandle> {
         self.small.entry(id.into()).or_insert_with(|| {
@@ -337,11 +344,7 @@ impl Viewer {
         ui.painter().rect_filled(pic, top, WELL);
         let dim = matches!(seen.as_ref().map(|s| s.state), Some(State::Offline) | None);
         if let Some(tex) = self.thumb(ui.ctx(), &c.id) {
-            // Fills the frame; what doesn't fit is cut off evenly.
-            let (a, b) = (tex.resolution_vec2(), pic.size());
-            let k = (b.x / a.x).max(b.y / a.y);
-            let part = vec2(b.x / (a.x * k), b.y / (a.y * k));
-            let uv = Rect::from_center_size(pos2(0.5, 0.5), part);
+            let uv = cover(tex.resolution_vec2(), pic.size());
             let mut m = egui::epaint::RectShape::filled(pic, top, if dim { Color32::from_gray(95) } else { Color32::from_gray(225 + (30.0 * t) as u8) });
             m.brush = Some(Arc::new(egui::epaint::Brush { fill_texture_id: tex.id(), uv }));
             ui.painter().add(m);
@@ -364,9 +367,10 @@ impl Viewer {
         let mut m = ui.new_child(UiBuilder::new().id_salt(("more", &c.id)).max_rect(Rect::from_min_size(pos2(r.right() - 44.0, pic.bottom() + 15.0), Vec2::splat(34.0))));
         let more = icon_button(&mut m, I::More, &format!("Options for {}", c.title()));
         let mut act = resp.clicked().then_some(Act::Go);
-        menu(&more, 210.0, |ui| {
+        menu(&more, 270.0, |ui| {
             if item(ui, Some(I::Arrow), "Connect", "", false).clicked() { act = Some(Act::Go) }
             if item(ui, Some(I::Pen), "Edit", "", false).clicked() { act = Some(Act::Edit) }
+            if item(ui, None, "Connect when this opens", "If it’s ready and nobody uses it", self.book.prefs.start_with == c.id).clicked() { act = Some(Act::Start) }
             if item(ui, Some(I::Trash), "Remove", "", false).clicked() { act = Some(Act::Remove) }
         });
         focus_ring(ui, &resp, R_CARD);
@@ -378,6 +382,9 @@ impl Viewer {
         let ctx = ui.ctx().clone();
         let all = ui.max_rect();
         let p = ui.painter().clone();
+        // What was last seen of it, faintly: you can tell at once which computer this is.
+        let id = self.now.id.clone();
+        if let Some(t) = self.thumb(&ctx, &id) { p.image(t.id(), all, cover(t.resolution_vec2(), all.size()), Color32::from_gray(26)); }
         self.rain.show(ui, &p, all, 16.0, 0.6, failed.is_none());
         if self.dialog.is_some() { return }     // one panel at a time
         let (mut again, mut cancel, mut edit) = (false, false, false);
@@ -532,8 +539,10 @@ impl Viewer {
         self.toasts.show(&ctx);
     }
 }
-enum Act { Go, Edit, Remove }
+enum Act { Go, Edit, Start, Remove }
 
+/// The part of a picture that fills a frame; what doesn't fit is cut off evenly.
+fn cover(a: Vec2, b: Vec2) -> Rect { let k = (b.x / a.x).max(b.y / a.y); Rect::from_center_size(pos2(0.5, 0.5), vec2(b.x / (a.x * k), b.y / (a.y * k))) }
 /// A panel in the middle of the window, as high as what is in it.
 fn centered(ui: &mut egui::Ui, w: f32, name: &str, add: impl FnOnce(&mut egui::Ui)) {
     let all = ui.max_rect();
@@ -550,9 +559,9 @@ fn centered(ui: &mut egui::Ui, w: f32, name: &str, add: impl FnOnce(&mut egui::U
 
 impl eframe::App for Viewer {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) { self.keyboard(ctx, raw) }
-    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) { let ctx = ui.ctx().clone(); self.news(&ctx); self.draw(ui) }
+    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) { let ctx = ui.ctx().clone(); self.size.look(&ctx); self.news(&ctx); self.draw(ui) }
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] { [0.0, 0.0, 0.0, 1.0] }
-    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.leave(); std::thread::sleep(Duration::from_millis(150)) }      // the goodbye gets out
+    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.size.keep(); self.leave(); std::thread::sleep(Duration::from_millis(150)) }      // the goodbye gets out
 }
 
 #[cfg(test)]
@@ -608,6 +617,17 @@ mod tests {
             t.get_by_label(answer).click();
             t.run_steps(5);
             assert_eq!(count(), left);
+        }
+    }
+    #[test]
+    fn a_computer_can_be_chosen_to_open_by_itself() {
+        let (mut t, me) = open(vec![computer("a", "Studio PC")], 1180.0, 760.0, |_, _| {});
+        for want in ["a", ""] {
+            t.get_by_label("Options for Studio PC").click();
+            t.run_steps(5);
+            t.get_by_label_contains("Connect when this opens").click();
+            t.run_steps(5);
+            assert_eq!(me.borrow().as_ref().unwrap().book.prefs.start_with, want);
         }
     }
     #[test]

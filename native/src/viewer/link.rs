@@ -89,13 +89,13 @@ impl Link {
 impl Drop for Link { fn drop(&mut self) { let _ = self.orders.send(Order::Stop); } }
 
 // ---------- signing in: a WebSocket on its own thread ----------
-enum Sig { Open, Said(Value), Closed(bool) }
+enum Sig { Open, Said(Value), Closed }
 struct Signal { out: std_mpsc::Sender<Value>, inbox: mpsc::UnboundedReceiver<Sig> }
 fn dial(addr: &str) -> Signal {
     let (out, mail) = std_mpsc::channel::<Value>();
     let (tx, inbox) = mpsc::unbounded_channel();
     let addr = addr.to_string();
-    std::thread::spawn(move || { let opened = talk(&addr, &mail, &tx).unwrap_or_else(|e| { log!("Signing in: {e}"); false }); let _ = tx.send(Sig::Closed(opened)); });
+    std::thread::spawn(move || { if let Err(e) = talk(&addr, &mail, &tx) { log!("Signing in: {e}") } let _ = tx.send(Sig::Closed); });
     Signal { out, inbox }
 }
 fn talk(addr: &str, mail: &std_mpsc::Receiver<Value>, tx: &mpsc::UnboundedSender<Sig>) -> Result<bool, String> {
@@ -279,7 +279,7 @@ impl Run {
                 },
                 s = sig.inbox.recv() => match s {
                     Some(Sig::Open) => { *step = Step::SignIn; self.news(News::Step(*step)); self.join(&sig); limit = Some((Instant::now() + Duration::from_secs(12), Why::NoAnswer)) }
-                    Some(Sig::Closed(_)) | None => return if live || *step == Step::Picture && self.ever { End::Lost } else { End::Failed(Why::Unreachable, String::new()) },
+                    Some(Sig::Closed) | None => return if live || *step == Step::Picture && self.ever { End::Lost } else { End::Failed(Why::Unreachable, String::new()) },
                     Some(Sig::Said(m)) => match m["type"].as_str().unwrap_or("") {
                         "auth-error" => {
                             let text = m["message"].as_str().unwrap_or("").to_string();

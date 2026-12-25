@@ -28,8 +28,10 @@ impl Computer {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Prefs { pub quality: String, pub sound: bool, pub actual_size: bool, pub clipboard: bool, pub my_shortcuts: bool }
-impl Default for Prefs { fn default() -> Self { Self { quality: "auto".into(), sound: true, actual_size: false, clipboard: true, my_shortcuts: true } } }
+pub struct Prefs { pub quality: String, pub sound: bool, pub actual_size: bool, pub clipboard: bool, pub my_shortcuts: bool,
+    /// The computer to connect to when the list opens.
+    pub start_with: String }
+impl Default for Prefs { fn default() -> Self { Self { quality: "auto".into(), sound: true, actual_size: false, clipboard: true, my_shortcuts: true, start_with: String::new() } } }
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
