@@ -2,6 +2,13 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Run 8: 3.7.0, look closer
+- **Before:** an ultrawide screen shown in a laptop-sized window had text too small to read. The only choice was "Actual size", all or nothing.
+- **After:** thirteen steps from "everything" to four times as large, by keyboard, wheel or menu. The bar shows the size and one click shows everything again.
+- **Accepted when:** at 200 %, a click lands within 5 points of the spot under the mouse, the shortcut does not reach the other computer, and Ctrl+Alt+0 brings the old view back. A new viewer step checks all three.
+- **Also measured:** the same session over a made-up slow line (one Linux machine, browser viewer, scrolling text). 3 Mbit/s with 40 ms delay each way: 49 pictures a second, click to picture 121 ms still and 156 ms while scrolling. With 1 % loss: 49 and 174 ms. 1.2 Mbit/s with 80 ms each way: 58 pictures a second, 231 ms. One run each; no comparison with 2.0.0, whose run did not finish on this setup.
+- **Checked:** 61 tests inside the program, 12 viewer steps.
+
 ## Run 7: 3.6.0, what independent testing found
 - **Before:** in 12 of 12 tries, one of 8 devices waiting in line got in with the old PIN just after it was changed. If both settings files were damaged, they were overwritten.
 - **After:** 0 of 12 with the same script. The PIN is read when a device's turn comes and looked at again once it is connected. Unreadable settings are set aside.

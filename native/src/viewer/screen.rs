@@ -5,6 +5,8 @@ use eframe::egui::{Event, Modifiers, PointerButton, ViewportCommand};
 use std::collections::BTreeMap;
 
 const BAR: f32 = 46.0;
+const CLOSEST: u8 = 12;     // four times as large
+fn times(closer: u8) -> f32 { 1.0 + f32::from(closer) * 0.25 }
 
 /// What is pressed right now, and what the other computer was told about it.
 #[derive(Default)]
@@ -12,13 +14,22 @@ pub struct Hands {
     held: BTreeMap<Key, &'static str>, buttons: u8, wheel: Vec2, focused: bool,
     /// The keyboard drives the bar instead of the other computer.
     pub bar: bool, full: bool, reveal: Option<Instant>, typed: bool,
+    /// How much closer than "fits the window": 0 is not at all, each step a quarter more.
+    pub closer: u8,
 }
 impl Hands {
-    pub fn reset(&mut self) { self.held.clear(); self.buttons = 0; self.wheel = Vec2::ZERO; self.bar = false }
+    pub fn reset(&mut self) { self.held.clear(); self.buttons = 0; self.wheel = Vec2::ZERO; self.bar = false; self.closer = 0 }
     pub fn full(&mut self, ctx: &egui::Context, on: bool) { if self.full != on { self.full = on; ctx.send_viewport_cmd(ViewportCommand::Fullscreen(on)) } }
 }
 
 impl Viewer {
+    /// Closer (1), back (-1), or everything again (0).
+    fn look_closer(&mut self, ctx: &egui::Context, by: i8) {
+        let was = self.hands.closer;
+        self.hands.closer = if by == 0 { 0 } else { was.saturating_add_signed(by).min(CLOSEST) };
+        if was == 0 && self.hands.closer > 0 { self.toasts.say(ctx, "Move the mouse to look around. Ctrl+Alt+0 shows everything again.") }
+        ctx.request_repaint();
+    }
     fn at_work(&self) -> bool { self.page == Page::Live && self.trouble.is_none() && self.dialog.is_none() }
 
     /// Keys go to the other computer before Ghost's own window sees them, so Tab, Esc and every
@@ -75,6 +86,7 @@ impl Viewer {
             if k == Key::Enter { let on = !self.hands.full; self.full_screen(ctx, on) } else { self.hands.bar = true; self.hands.reveal = Some(Instant::now()) }
             return;
         }
+        if down && m.ctrl && m.alt && let Some(by) = match k { Key::Plus | Key::Equals => Some(1), Key::Minus => Some(-1), Key::Num0 => Some(0), _ => None } { self.let_go(); self.look_closer(ctx, by); return }
         let Some(code) = keys::code(k) else { return };
         if !down {
             if let Some(sent) = self.hands.held.remove(&k) { self.tell(json!({"type": "keyup", "code": sent, "key": ""})) }
@@ -139,17 +151,14 @@ impl Viewer {
     pub(super) fn lay(&self, ctx: &egui::Context, area: Rect) -> Option<Rect> {
         let size = self.picture.as_ref()?.resolution_vec2();
         let px = ctx.pixels_per_point();
-        if self.book.prefs.actual_size {
-            let own = size / px;
-            // Bigger than the window: it slides along with the mouse.
-            let at = ctx.input(|i| i.pointer.latest_pos()).unwrap_or(area.center());
-            let slide = |have: f32, want: f32, t: f32| if want <= have { (have - want) / 2.0 } else { (have - want) * ((t - 0.06) / 0.88).clamp(0.0, 1.0) };
-            let t = (at - area.min) / area.size();
-            let from = area.min + vec2(slide(area.width(), own.x, t.x), slide(area.height(), own.y, t.y));
-            return Some(Rect::from_min_size(pos2((from.x * px).round() / px, (from.y * px).round() / px), own));
-        }
         let k = (area.width() / size.x).min(area.height() / size.y);
-        Some(Rect::from_center_size(area.center(), size * k))
+        let own = if self.hands.closer > 0 { size * k * times(self.hands.closer) } else if self.book.prefs.actual_size { size / px } else { return Some(Rect::from_center_size(area.center(), size * k)) };
+        // Bigger than the window: it slides along with the mouse.
+        let at = ctx.input(|i| i.pointer.latest_pos()).unwrap_or(area.center());
+        let slide = |have: f32, want: f32, t: f32| if want <= have { (have - want) / 2.0 } else { (have - want) * ((t - 0.06) / 0.88).clamp(0.0, 1.0) };
+        let t = (at - area.min) / area.size();
+        let from = area.min + vec2(slide(area.width(), own.x, t.x), slide(area.height(), own.y, t.y));
+        Some(Rect::from_min_size(pos2((from.x * px).round() / px, (from.y * px).round() / px), own))
     }
     fn picture(&mut self, ui: &mut egui::Ui, area: Rect) {
         let ctx = ui.ctx().clone();
@@ -176,6 +185,7 @@ impl Viewer {
                     moved = None;
                     self.tell(json!({"type": if pressed { "mousedown" } else { "mouseup" }, "button": n, "x": x.clamp(0.0, 1.0), "y": y.clamp(0.0, 1.0)}));
                 }
+                Event::MouseWheel { delta, modifiers, .. } if over && modifiers.ctrl && modifiers.alt => if delta.y != 0.0 { self.look_closer(&ctx, if delta.y > 0.0 { 1 } else { -1 }) },
                 Event::MouseWheel { unit, delta, .. } if over => self.hands.wheel -= delta * match unit { egui::MouseWheelUnit::Point => 1.0, egui::MouseWheelUnit::Line => 100.0, egui::MouseWheelUnit::Page => 800.0 },
                 _ => {}
             }
@@ -209,6 +219,7 @@ impl Viewer {
         let color = match (self.trouble.is_some() || quiet, delay) { (true, _) => AMBER, (_, Some(d)) if d >= 150 => RED, (_, Some(d)) if d >= 60 => AMBER, _ => GREEN };
         let name = pill(&mut l, &self.now.title(), &if quiet { "no answer, waiting".into() } else { delay.map(|d| format!("{d} ms")).unwrap_or_default() }, color, if slim { 120.0 } else { 260.0 });
         menu(&name, 300.0, |ui| self.about(ui, &ctx));
+        if self.hands.closer > 0 && button(&format!("{:.0} %", times(self.hands.closer) * 100.0), Kind::Quiet).icon(I::Eye).show(&mut l).on_hover_text("Show everything again (Ctrl+Alt+0)").clicked() { self.look_closer(&ctx, 0) }
 
         let mut b = ui.new_child(UiBuilder::new().id_salt("right").max_rect(r.shrink2(vec2(10.0, 6.0))).layout(Layout::right_to_left(Align::Center)));
         b.spacing_mut().item_spacing.x = 2.0;
@@ -275,6 +286,8 @@ impl Viewer {
             if item(ui, None, t, sub, self.book.prefs.quality == k).clicked() { self.quality(k) }
         }
         separator(ui);
+        if item_with(ui, "Look closer", "Ctrl Alt +").clicked() { self.look_closer(ctx, 1) }
+        if self.hands.closer > 0 && item_with(ui, "Show everything again", "Ctrl Alt 0").clicked() { self.look_closer(ctx, 0) }
         let a = self.book.prefs.actual_size;
         if item(ui, None, "Fit to the window", "", !a).clicked() || item(ui, None, "Actual size", "Slides along with the mouse", a).clicked() { self.book.prefs.actual_size = !a; self.book.save() }
         if self.now.platform == "win32" {
@@ -404,6 +417,11 @@ fn pill(ui: &mut egui::Ui, name: &str, note: &str, color: Color32, max: f32) -> 
 mod tests {
     use super::*;
 
+    #[test]
+    fn looking_closer_has_steps_and_an_end() {
+        assert_eq!((times(0), times(1), times(CLOSEST)), (1.0, 1.25, 4.0));
+        assert_eq!((0u8.saturating_add_signed(-1), CLOSEST.saturating_add_signed(1).min(CLOSEST)), (0, CLOSEST));
+    }
     #[test]
     fn the_connection_is_put_into_words() {
         let v = |d, l, s: Value, q| verdict(Some(d), l, &s, "PC", q);

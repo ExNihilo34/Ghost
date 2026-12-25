@@ -2,6 +2,15 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.7.0 (2026-12-24)
+Read small text on a big screen from a small window.
+
+### New
+- **Look closer.** In Ghost's own viewer, Ctrl+Alt+plus makes the picture larger in steps, up to four times. Move the mouse to look around; clicks land where you see them. Ctrl+Alt+minus goes back a step and Ctrl+Alt+0 shows everything again. Ctrl+Alt with the mouse wheel and the display menu do the same, and the bar shows how close you are.
+
+### Better
+- "Actual size" also slides along with the mouse without a jump at the edges.
+
 ## 3.6.0 (2026-12-24)
 Safer in rare moments, and saved files are one click away.
 

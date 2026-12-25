@@ -152,6 +152,21 @@ test('a picture of the screen is saved, and a note leads to it', { skip }, async
   shot('5c-saved');
   goTo(0.5, 0.5); x('click', 1);
 });
+test('looking closer: the picture slides with the mouse, clicks still land right', { skip }, async () => {
+  for (let i = 0; i < 4; i++) x('key', 'ctrl+alt+equal');     // twice as large
+  await wait(400);
+  await fresh();
+  // A quarter in from the window's corner. The picture (1072 x 754 when it fits) is 2144 x 1508 now.
+  x('mousemove', 320, BAR + 188); await wait(300); x('click', 1);
+  const e = await until('the click', async () => (await events('mousedown'))[0]);
+  assert.ok(Math.abs(e.sx - 0.2362 * HOST[0]) < 5 && Math.abs(e.sy - 0.2329 * HOST[1]) < 5, `${e.sx},${e.sy}`);
+  shot('5d-closer');
+  assert.equal((await events('keydown')).length, 0, 'the shortcut stays here');
+  x('key', 'ctrl+alt+0'); await wait(400);
+  await fresh(); goTo(0.1, 0.1); x('click', 1);
+  const back = await until('the click', async () => (await events('mousedown'))[0]);
+  assert.ok(Math.abs(back.sx - 0.1 * HOST[0]) < 4, 'everything again');
+});
 test('full screen and back', { skip }, async () => {
   x('key', 'ctrl+alt+Return'); await wait(1200);
   shot('6-full');
