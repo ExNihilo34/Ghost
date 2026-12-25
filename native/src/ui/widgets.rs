@@ -247,30 +247,37 @@ pub fn bar(ui: &mut Ui, part: f32) {
 }
 
 #[derive(Default)]
-pub struct Toasts(Vec<(String, bool, f64)>);
+pub struct Toasts(Vec<(String, bool, f64, Option<&'static str>)>);
 impl Toasts {
-    pub fn say(&mut self, ctx: &egui::Context, s: impl Into<String>) { self.push(ctx, s.into(), true) }
-    pub fn warn(&mut self, ctx: &egui::Context, s: impl Into<String>) { self.push(ctx, s.into(), false) }
-    fn push(&mut self, ctx: &egui::Context, s: String, ok: bool) { let end = ctx.input(|i| i.time) + if ok { 2.8 } else { 6.0 }; self.0.push((s, ok, end)); if self.0.len() > 3 { self.0.remove(0); } }
-    pub fn show(&mut self, ctx: &egui::Context) {
+    pub fn say(&mut self, ctx: &egui::Context, s: impl Into<String>) { self.push(ctx, s.into(), true, None) }
+    /// With a button; `show` says when it was pressed.
+    pub fn offer(&mut self, ctx: &egui::Context, s: impl Into<String>, button: &'static str) { self.push(ctx, s.into(), true, Some(button)) }
+    pub fn warn(&mut self, ctx: &egui::Context, s: impl Into<String>) { self.push(ctx, s.into(), false, None) }
+    fn push(&mut self, ctx: &egui::Context, s: String, ok: bool, offer: Option<&'static str>) { let end = ctx.input(|i| i.time) + if offer.is_some() { 9.0 } else if ok { 2.8 } else { 6.0 }; self.0.push((s, ok, end, offer)); if self.0.len() > 3 { self.0.remove(0); } }
+    pub fn show(&mut self, ctx: &egui::Context) -> bool {
+        let mut pressed = false;
         let now = ctx.input(|i| i.time);
         self.0.retain(|t| t.2 > now);
-        if self.0.is_empty() { return }
+        if self.0.is_empty() { return false }
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
-        egui::Area::new(Id::unique("toasts")).anchor(Align2::CENTER_BOTTOM, vec2(0.0, -20.0)).order(egui::Order::Foreground).interactable(false).show(ctx, |ui| {
-            for (s, ok, end) in &self.0 {
+        let live = self.0.iter().any(|t| t.3.is_some());
+        egui::Area::new(Id::unique("toasts")).anchor(Align2::CENTER_BOTTOM, vec2(0.0, -20.0)).order(egui::Order::Foreground).interactable(live).show(ctx, |ui| {
+            for (s, ok, end, offer) in &mut self.0 {
                 let c = if *ok { GREEN } else { RED };
-                ui.set_opacity(((end - now) / 0.25).min(1.0) as f32);
+                ui.set_opacity(((*end - now) / 0.25).min(1.0) as f32);
                 Frame::new().fill(Color32::from_rgb(6, 28, 14)).stroke(Stroke::new(1.0, fade(c, 0.7))).corner_radius(R_CONTROL).inner_margin(Margin::symmetric(14, 10)).shadow(Shadow { offset: [0, 4], blur: 18, spread: 0, color: Color32::from_black_alpha(200) }).show(ui, |ui| {
+                    if offer.is_some() { ui.spacing_mut().interact_size.y = 34.0 }     // text and button on one line
                     ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
                         icons::draw(ui.painter(), if *ok { I::Check } else { I::Alert }, r, c);
-                        let l = ui.add(egui::Label::new(egui::RichText::new(s).font(body(13.5))));
+                        let l = ui.add(egui::Label::new(egui::RichText::new(s.as_str()).font(body(13.5))));
                         ui.ctx().accesskit_node_builder(l.id, |n| n.set_live(egui::accesskit::Live::Polite));
+                        if let Some(b) = *offer && button(b, Kind::Quiet).show(ui).clicked() { pressed = true; *end = now }
                     });
                 });
             }
         });
+        pressed
     }
 }
 

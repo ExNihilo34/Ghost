@@ -107,7 +107,16 @@ impl Store {
 
     // The settings in a file, or None when it is missing or damaged (a power cut can do that).
     fn read(file: &Path) -> Option<Map<String, Value>> {
-        let text = fs::read_to_string(file).map_err(|e| if e.kind() != std::io::ErrorKind::NotFound { log!("Settings can't be read: {e}") }).ok()?;
+        let mut tries = 0;
+        let text = loop {
+            match fs::read_to_string(file) {
+                Ok(t) => break t,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+                // A virus scanner or a backup can hold a file for a moment.
+                Err(e) if tries < 10 && e.kind() != std::io::ErrorKind::InvalidData => { if tries == 0 { log!("Settings can't be read yet: {e}") } tries += 1; std::thread::sleep(std::time::Duration::from_millis(100)) }
+                Err(e) => { log!("Settings can't be read: {e}"); return None }
+            }
+        };
         match serde_json::from_str(text.trim_start_matches('\u{feff}')) {
             Ok(Value::Object(o)) => Some(o),
             _ => { log!("{} is damaged", file.file_name().unwrap_or_default().to_string_lossy()); None }
@@ -122,6 +131,11 @@ impl Store {
             if disk.is_some() { log!("Settings were restored from the spare copy") }
         }
         let first_run = disk.is_none();
+        // Neither can be read: start afresh, but never write over what may still be rescued.
+        if first_run { for f in [self.file(), self.spare()] { if f.exists() {
+            let to = f.with_file_name(format!("{}.unreadable", f.file_name().unwrap_or_default().to_string_lossy()));
+            match fs::rename(&f, &to) { Ok(()) => log!("Settings couldn't be read; the old file was set aside"), Err(e) => log!("Settings couldn't be read or set aside: {e}") }
+        } } }
         for (k, v) in disk.into_iter().flatten() { self.all.insert(k, v); }
         // Never keep a plain-text PIN from an older build.
         if let Some(old) = self.all.remove("pin") {
@@ -249,6 +263,11 @@ mod tests {
         assert!(!again.load_from(&d).first_run);
         assert_eq!((again.name().as_str(), again.is("keepAwake")), ("Desk", false));
         assert_eq!(again.all["fromTheFuture"], json!({"a": 1}));
+        // Both damaged: Ghost starts afresh, and what was there is still there.
+        for f in [s.file(), s.spare()] { fs::write(f, "{ half").unwrap() }
+        let mut fresh = Store::at(d.join("Ghost"), "STUDY");
+        assert!(fresh.load_from(&d).first_run && fresh.persist());
+        for f in ["settings.json.unreadable", "settings.json.bak.unreadable"] { assert_eq!(fs::read_to_string(d.join("Ghost").join(f)).unwrap(), "{ half") }
         fs::remove_dir_all(d).unwrap();
     }
 

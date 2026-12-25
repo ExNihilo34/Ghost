@@ -2,6 +2,13 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Run 7: 3.6.0, what independent testing found
+- **Before:** in 12 of 12 tries, one of 8 devices waiting in line got in with the old PIN just after it was changed. If both settings files were damaged, they were overwritten.
+- **After:** 0 of 12 with the same script. The PIN is read when a device's turn comes and looked at again once it is connected. Unreadable settings are set aside.
+- **Also:** all tests were run on the Windows program under Wine for the first time. 59 of 60 passed; the last one was a real mistake (a picked folder) and is fixed. A log line that would have failed the check on GitHub's Windows machine, which has no speakers, was reworded.
+- **Visible:** notes about saved files have a Show folder button.
+- **Checked:** 60 tests inside the program, 11 viewer steps (one new), and a browser connecting to the Windows program under Wine: PIN, picture, saving a picture, files both ways, quitting. Mouse and keyboard can't be checked that way.
+
 ## Run 6: 3.5.0, wake a sleeping computer from the list
 - **Before:** you had to be connected to one computer to wake another, then go back and try the second one yourself.
 - **After:** one click on Wake in the list; Ghost keeps asking and connects when it answers.

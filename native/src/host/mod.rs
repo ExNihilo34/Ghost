@@ -161,7 +161,7 @@ impl Hub {
 
     /// A device with the right PIN wants in. One at a time: the newest takes over.
     /// → its session's id, or None when sharing is paused.
-    pub fn join(self: &Arc<Self>, device: Device, quality: String, sound: bool, out: &mpsc::UnboundedSender<Out>) -> Option<String> {
+    pub fn join(self: &Arc<Self>, device: Device, quality: String, sound: bool, out: &mpsc::UnboundedSender<Out>, pin_hash: &str) -> Option<String> {
         if !self.state.get().want_sharing || !self.state.get().ready { return None }
         self.kick(None, "replaced", &format!("{} took over this computer.", device.name));
         let id = format!("{:x}-{}", now_ms(), self.sessions.fetch_add(1, SeqCst) + 1);
@@ -179,6 +179,9 @@ impl Hub {
         if share_clip { self.clip.start() }
         self.keep_awake();
         self.changed();
+        // The PIN was changed while this device's one was being checked. (A change after this line ends the
+        // session by itself, because it is already the live one.)
+        if self.store.get().pin_hash() != pin_hash { self.kick(Some(&id), "host", "The PIN on that computer was changed.") }
         Some(id)
     }
 

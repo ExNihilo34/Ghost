@@ -211,6 +211,7 @@ impl Viewer {
                 if self.page == Page::Live { self.trouble = Some(Trouble::Over { title, text, again: Some(again) }) } else { self.page = Page::Connecting { step: Step::Picture, failed: Some(Failed { title, tips: vec![text], edit: false }) } }
             }
             News::WakeSent => self.toasts.say(ctx, "Wake-up signal sent. Give it half a minute to start."),
+            News::File(FileNews::Saved(name)) => { self.toasts.offer(ctx, format!("{name} is on this computer now"), "Show folder"); self.remote.file = None }
             News::File(f) => { if let FileNews::Ended { text, good } = &f { if *good { self.toasts.say(ctx, text.clone()) } else { self.toasts.warn(ctx, text.clone()) } self.remote.file = None } else { self.remote.file = Some(f) } }
             News::Quiet(q) => self.remote.quiet = q,
             News::Figures { delay, kbps, loss, link } => {
@@ -578,7 +579,7 @@ impl Viewer {
         ui.painter().rect_filled(ui.max_rect(), 0.0, BG);
         match self.page.clone() { Page::Home => self.home(ui), Page::Connecting { step, failed } => self.connecting(ui, step, failed), Page::Live => self.screen(ui) }
         self.dialogs(&ctx);
-        self.toasts.show(&ctx);
+        if self.toasts.show(&ctx) { self.open_received(&ctx) }
     }
 }
 enum Act { Go, Edit, Start, Remove, Wake, Stay }

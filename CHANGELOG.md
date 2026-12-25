@@ -2,6 +2,18 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.6.0 (2026-12-24)
+Safer in rare moments, and saved files are one click away.
+
+### New
+- When a file or a picture of the screen is saved on this computer, the note has a **Show folder** button.
+
+### Fixed
+- **A changed PIN counts at once.** A device that was already waiting to be checked could still get in with the old PIN during the second it was changed. Now it is asked for the new one.
+- **Damaged settings are never thrown away.** If neither the settings nor their spare copy can be read, Ghost starts afresh and keeps the old files beside the new ones. If another program holds the file for a moment, Ghost waits for it.
+- On Windows, a folder picked by accident among files is skipped quietly, as on other systems.
+- File names such as "con .txt", which Windows can't store, get another name.
+
 ## 3.5.0 (2026-12-24)
 Wake a sleeping computer from the list.
 

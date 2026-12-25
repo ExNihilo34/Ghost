@@ -323,7 +323,7 @@ impl Viewer {
         let name = crate::host::transfers::safe_name(&format!("{} {}-{:02}-{:02} {:02}.{:02}.{:02}.png", self.now.title(), t.year, t.month, t.day, t.hour, t.minute, now_ms() / 1000 % 60));
         let to = crate::util::received_dir().join(&name);
         let ok = png(img.resolution()[0], img.resolution()[1], bytemuck::cast_slice(img.pixels())).is_some_and(|p| crate::util::write_atomic(&to, &p).is_ok());
-        if ok { self.toasts.say(ctx, "Saved in Downloads › Ghost") } else { self.toasts.warn(ctx, "The picture couldn’t be saved.") }
+        if ok { self.toasts.offer(ctx, "Picture of the screen saved", "Show folder") } else { self.toasts.warn(ctx, "The picture couldn’t be saved.") }
     }
 
     // ---------- over the picture ----------

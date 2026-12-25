@@ -60,7 +60,9 @@ pub enum News {
     Figures { delay: Option<u32>, kbps: Option<u32>, loss: f32, link: &'static str },
 }
 #[derive(Clone, PartialEq, Debug)]
-pub enum FileNews { Going { name: String, part: f32, inward: bool }, Ended { text: String, good: bool } }
+pub enum FileNews { Going { name: String, part: f32, inward: bool }, Ended { text: String, good: bool },
+    /// A file arrived here, under this name.
+    Saved(String) }
 
 pub struct Start { pub addr: String, pub pin: String, pub device: String, pub quality: String, pub sound: bool }
 
@@ -510,7 +512,7 @@ impl Peer {
                 Ok((job, saved)) => { let name = saved.unwrap_or_default(); run.news(News::File(FileNews::Going { name: name.clone(), part: 0.0, inward: true })); self.inward = Some((job, name, m["size"].as_u64().unwrap_or(0), 0.0)) }
                 Err(e) => { self.say(&json!({"type": "file-pull-cancel"})); ended(e, false) }
             },
-            "pull-end" => if let Some((job, ..)) = self.inward.take() { match job.end() { Ok(Done::File { name, .. }) => ended(format!("{name} is in Downloads › Ghost on this computer"), true), Ok(_) => {} Err(e) => ended(e, false) } },
+            "pull-end" => if let Some((job, ..)) = self.inward.take() { match job.end() { Ok(Done::File { name, .. }) => run.news(News::File(FileNews::Saved(name))), Ok(_) => {} Err(e) => ended(e, false) } },
             "pull-abort" => if let Some((_, name, ..)) = self.inward.take() { ended(format!("Stopped getting {name}"), true) },
             _ => {}
         }

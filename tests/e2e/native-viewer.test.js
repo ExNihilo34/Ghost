@@ -140,6 +140,18 @@ test('the bar works with only the keyboard, and gives the keyboard back', { skip
   await until('a letter again', async () => (await events('keydown')).some((e) => e.code === 'KeyB'));
   x('key', 'BackSpace');
 });
+test('a picture of the screen is saved, and a note leads to it', { skip }, async () => {
+  x('mousemove', 1182, 24); x('click', 1); await wait(500);
+  shot('5b-files');
+  x('mousemove', 1030, 315); x('click', 1);
+  const folder = path.join(dir, 'downloads', 'Ghost');
+  const name = await until('the picture', () => fs.readdirSync(folder).find((f) => f.startsWith('Test computer ') && f.endsWith('.png')));
+  const png = fs.readFileSync(path.join(folder, name));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], HOST, 'in full size');
+  await wait(400);
+  shot('5c-saved');
+  goTo(0.5, 0.5); x('click', 1);
+});
 test('full screen and back', { skip }, async () => {
   x('key', 'ctrl+alt+Return'); await wait(1200);
   shot('6-full');

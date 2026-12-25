@@ -234,14 +234,18 @@ impl Talk {
         let (hub, out, address) = (self.ctx.hub.clone(), self.out.clone(), self.address.clone());
         self.checking = true;
         tokio::spawn(async move {
-            let hash = hub.store.get().pin_hash();
             let mut id = None;
-            match hub.guard.attempt(&address, move || settings::check_pin(&pin, &hash)).await {
+            // The PIN counts as it is when this device's turn comes, not when it asked.
+            let (store, checked) = (hub.clone(), Arc::new(Mutex::new(String::new())));
+            let used = checked.clone();
+            let verify = move || { let hash = store.store.get().pin_hash(); let ok = settings::check_pin(&pin, &hash); *used.get() = hash; ok };
+            match hub.guard.attempt(&address, verify).await {
                 Verdict::Busy => Self::refuse(&out, "busy", "Too many tries at once. Wait a moment and try again.", json!({})),
                 Verdict::Locked { minutes } => Self::refuse(&out, "locked", &locked(minutes), json!({"minutes": minutes, "triesLeft": 0})),
                 Verdict::Wrong { left } => Self::refuse(&out, "bad-pin", &format!("Wrong PIN. {left} {} left.", if left == 1 { "try" } else { "tries" }), json!({"triesLeft": left})),
                 Verdict::Right if joined.is_closed() => {}
-                Verdict::Right => { id = hub.join(device, quality, sound, &out); if id.is_none() { Self::refuse(&out, "not-sharing", "Ghost is running on this computer, but sharing is paused.", json!({})) } }
+                Verdict::Right if hub.store.get().pin_hash() != *checked.get() => Self::refuse(&out, "pin-required", "The PIN was just changed. Enter the new one.", json!({})),
+                Verdict::Right => { id = hub.join(device, quality, sound, &out, &checked.get().clone()); if id.is_none() { Self::refuse(&out, "not-sharing", "Ghost is running on this computer, but sharing is paused.", json!({})) } }
             }
             if let Err(e) = joined.send(id) && let Some(id) = e.0 { hub.leave(&id) }
         });

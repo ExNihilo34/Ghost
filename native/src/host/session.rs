@@ -168,7 +168,7 @@ pub async fn run(hub: Arc<Hub>, s: Start, mut tells: mpsc::UnboundedReceiver<Tel
     let (pic_tx, mut pictures) = mpsc::channel::<Encoded>(4);
     picture::start(hub.clone(), preset, order_rx, pic_tx);
     let (sound_tx, mut sounds) = mpsc::channel::<Sound>(16);
-    let speaker = if with_sound { platform::listen(sound_tx).map_err(|e| log!("Sound capture failed ({e}); sharing the picture only")).ok() } else { None };
+    let speaker = if with_sound { platform::listen(sound_tx).map_err(|e| log!("No sound from this computer ({e}); sharing the picture only")).ok() } else { None };
 
     let mut me = Session {
         id: s.id, device: s.device, rtc, pending: Some(pending), early_ice: vec![], video, audio, control, files, control_open: false, files_open: false,

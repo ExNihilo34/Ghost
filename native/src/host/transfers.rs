@@ -106,6 +106,7 @@ pub struct Outgoing { pub name: String, pub size: u64, pub file: Result<File, Op
 pub fn open_picked(paths: &[PathBuf]) -> Vec<Outgoing> {
     paths.iter().take(MAX_PICKED).filter_map(|p| {
         let name = p.file_name()?.to_string_lossy().into_owned();
+        if p.is_dir() { return None }       // Windows can't even open one
         Some(match File::open(p).and_then(|f| Ok((f.metadata()?, f))) {
             Ok((m, _)) if !m.is_file() => return None,
             Ok((m, _)) if m.len() > MAX_OUT => Outgoing { name, size: m.len(), file: Err(None) },
