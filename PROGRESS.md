@@ -2,6 +2,12 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Run 6: 3.5.0, wake a sleeping computer from the list
+- **Before:** you had to be connected to one computer to wake another, then go back and try the second one yourself.
+- **After:** one click on Wake in the list; Ghost keeps asking and connects when it answers.
+- **Checked:** 60 tests inside the program (one new: the signal goes only to the chosen computer, and Ghost connects once it answers), the 10 viewer steps, screenshots of both states.
+- **Not checked here:** waking a real sleeping computer. The signal itself is the one 2.0.0 already sent.
+
 ## Run 5: 3.4.0, windows that use a wide screen
 - **Before:** at 3440 × 1440 the window was one narrow column in the middle, with the settings behind a tab, and the pictures of your computers were as small as on a laptop.
 - **After:** connecting and settings side by side from about 1540 points; pictures 1.5 times as wide there. Smaller windows are unchanged.

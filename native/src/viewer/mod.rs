@@ -65,6 +65,15 @@ pub struct Viewer {
     rain: Rain, mark: egui::TextureHandle, toasts: Toasts, size: ui::Sized,
     /// Still free to connect by itself: nobody has touched anything.
     fresh: bool,
+    waking: Option<Waking>, packet: fn(&[String]),
+}
+/// A computer that was asked to wake up. Ghost connects as soon as it answers.
+struct Waking { id: String, since: Instant, sent: Instant }
+const WAKE_FOR: Duration = Duration::from_secs(150);
+fn wake_packet(macs: &[String]) {
+    if crate::util::testing() { return log!("Would wake {}", macs.join(", ")) }
+    let macs: Vec<_> = macs.iter().filter_map(|m| crate::host::net::parse_mac(m)).collect();
+    std::thread::spawn(move || for m in macs { if let Err(e) = crate::host::net::wake(m, &crate::platform::cards()) { log!("Wake-up failed: {e}") } });
 }
 
 impl Viewer {
@@ -72,7 +81,7 @@ impl Viewer {
         let still = crate::platform::reduced_motion();
         if still { ctx.global_style_mut(|s| s.animation_time = 0.0) }
         Self { book, watch: Watch::default(), page: Page::Home, dialog: None, trouble: None, link: None, clip: None, now: Computer::default(), remote: Remote::default(), tried_pin: None, start: None,
-            picture: None, last: None, small: HashMap::new(), hands: Default::default(), rain: Rain::new(now_ms() as u32, still), mark: ui::mark(ctx), toasts: Toasts::default(), size: ui::Sized::new("Ghost Viewer"), fresh: true }
+            picture: None, last: None, small: HashMap::new(), hands: Default::default(), rain: Rain::new(now_ms() as u32, still), mark: ui::mark(ctx), toasts: Toasts::default(), size: ui::Sized::new("Ghost Viewer"), fresh: true, waking: None, packet: wake_packet }
     }
     fn kind(&self) -> keys::Kind { keys::kind(&self.now.platform) }
     /// Ghost's texts are written for "the PC"; this says "Mac" when that is what you control.
@@ -265,6 +274,7 @@ impl Viewer {
             let id = self.book.prefs.start_with.clone();
             match self.book.get(&id).and_then(|c| self.watch.state(&c.addr)).map(|s| s.state) { Some(State::Online) if self.fresh => { self.fresh = false; self.connect(&ctx, &id); return } None => {} _ => self.fresh = false }
         }
+        if self.awake(&ctx) { return }
         let all = ui.max_rect();
         let wide = all.width() >= 800.0;
         if wide {
@@ -278,6 +288,28 @@ impl Viewer {
         } else {
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| { let w = all.width(); inset(ui, w, 18.0, |ui| { ui.add_space(16.0); self.head(ui, false) }); ui.add_space(14.0); self.tiles(ui, 18.0); ui.add_space(20.0) });
         }
+    }
+    fn wake(&mut self, ctx: &egui::Context, id: &str) {
+        let Some(c) = self.book.get(id) else { return };
+        (self.packet)(&c.macs);
+        self.toasts.say(ctx, format!("Waking {}. Ghost connects as soon as it answers.", c.title()));
+        self.waking = Some(Waking { id: id.into(), since: Instant::now(), sent: Instant::now() });
+    }
+    /// Has the computer that was woken answered? True when Ghost is connecting to it now.
+    fn awake(&mut self, ctx: &egui::Context) -> bool {
+        let Some(w) = &mut self.waking else { return false };
+        let Some(c) = self.book.get(&w.id) else { self.waking = None; return false };
+        let (id, name) = (c.id.clone(), c.title());
+        // One packet is easily lost while a network card is half asleep.
+        if w.sent.elapsed() > Duration::from_secs(10) { w.sent = Instant::now(); (self.packet)(&c.macs) }
+        let late = w.since.elapsed() > WAKE_FOR;
+        match self.watch.state(&c.addr).map(|s| s.state) {
+            Some(State::Online) => { self.waking = None; if self.dialog.is_none() { self.connect(ctx, &id); return true } }
+            Some(State::Busy | State::Paused) => { self.waking = None; self.toasts.say(ctx, format!("{name} is awake.")) }
+            _ if late => { self.waking = None; self.toasts.warn(ctx, format!("{name} didn’t wake up. It must be on the same network, with waking over the network switched on.")) }
+            _ => ctx.request_repaint_after(Duration::from_secs(1)),
+        }
+        false
     }
     fn open_received(&mut self, ctx: &egui::Context) { let d = crate::util::received_dir(); let _ = std::fs::create_dir_all(&d); if { crate::platform::open_folder(&d); false } { self.toasts.warn(ctx, "The folder can’t be opened.") } }
     fn head(&mut self, ui: &mut egui::Ui, tall: bool) {
@@ -323,7 +355,7 @@ impl Viewer {
             ui.add_space(GAP - 8.0);
         }
         let ctx = ui.ctx().clone();
-        match act { Some((Act::Go, id)) => self.ask(&ctx, &id), Some((Act::Edit, id)) => { let c = self.book.get(&id).cloned(); self.edit(c) } Some((Act::Start, id)) => { let p = &mut self.book.prefs.start_with; *p = if *p == id { String::new() } else { id }; self.book.save() } Some((Act::Remove, id)) => self.dialog = Some(Dialog::Remove(id)), None => {} }
+        match act { Some((Act::Go, id)) => { self.waking = None; self.ask(&ctx, &id) } Some((Act::Wake, id)) => self.wake(&ctx, &id), Some((Act::Stay, _)) => self.waking = None, Some((Act::Edit, id)) => { let c = self.book.get(&id).cloned(); self.edit(c) } Some((Act::Start, id)) => { let p = &mut self.book.prefs.start_with; *p = if *p == id { String::new() } else { id }; self.book.save() } Some((Act::Remove, id)) => self.dialog = Some(Dialog::Remove(id)), None => {} }
     }
     fn thumb(&mut self, ctx: &egui::Context, id: &str) -> Option<egui::TextureHandle> {
         self.small.entry(id.into()).or_insert_with(|| {
@@ -334,6 +366,9 @@ impl Viewer {
     fn tile(&mut self, ui: &mut egui::Ui, c: &Computer, w: f32) -> Option<Act> {
         let seen = self.watch.state(&c.addr);
         let (label, color) = match seen.as_ref().map(|s| s.state) { None | Some(State::Looking) => ("Looking", TEXT_3), Some(State::Online) => ("Ready", GREEN), Some(State::Busy) => ("In use", AMBER), Some(State::Paused) => ("Paused", AMBER), Some(State::Outdated) => ("Not Ghost", AMBER), Some(State::Offline) => ("Offline", TEXT_3) };
+        let waking = self.waking.as_ref().is_some_and(|k| k.id == c.id);
+        let (label, color) = if waking { ("Waking up", AMBER) } else { (label, color) };
+        let sleeps = seen.as_ref().is_some_and(|s| s.state == State::Offline) && !c.macs.is_empty();
         let ph = (w * 0.5625).round();
         let (r, resp) = ui.allocate_exact_size(vec2(w, ph + 66.0), Sense::click());
         resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("Connect to {}, {label}", c.title())));
@@ -369,6 +404,11 @@ impl Viewer {
         let mut m = ui.new_child(UiBuilder::new().id_salt(("more", &c.id)).max_rect(Rect::from_min_size(pos2(r.right() - 44.0, pic.bottom() + 15.0), Vec2::splat(34.0))));
         let more = icon_button(&mut m, I::More, &format!("Options for {}", c.title()));
         let mut act = resp.clicked().then_some(Act::Go);
+        if sleeps || waking {
+            let mut b = ui.new_child(UiBuilder::new().id_salt(("wake", &c.id)).max_rect(pic.shrink(10.0)).layout(Layout::bottom_up(Align::Max)));
+            if waking { if button("Stop waiting", Kind::Quiet).show(&mut b).clicked() { act = Some(Act::Stay) } }
+            else if button("Wake", Kind::Secondary).icon(I::Power).show(&mut b).on_hover_text("Turns it on from sleep, then connects").clicked() { act = Some(Act::Wake) }
+        }
         menu(&more, 270.0, |ui| {
             if item(ui, Some(I::Arrow), "Connect", "", false).clicked() { act = Some(Act::Go) }
             if item(ui, Some(I::Pen), "Edit", "", false).clicked() { act = Some(Act::Edit) }
@@ -541,7 +581,7 @@ impl Viewer {
         self.toasts.show(&ctx);
     }
 }
-enum Act { Go, Edit, Start, Remove }
+enum Act { Go, Edit, Start, Remove, Wake, Stay }
 
 /// The part of a picture that fills a frame; what doesn't fit is cut off evenly.
 fn cover(a: Vec2, b: Vec2) -> Rect { let k = (b.x / a.x).max(b.y / a.y); Rect::from_center_size(pos2(0.5, 0.5), vec2(b.x / (a.x * k), b.y / (a.y * k))) }
@@ -620,6 +660,24 @@ mod tests {
             t.run_steps(5);
             assert_eq!(count(), left);
         }
+    }
+    #[test]
+    fn a_sleeping_computer_is_woken_and_then_opened() {
+        static SENT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let sleeper = Computer { macs: vec!["02:00:00:00:00:01".into()], ..computer("a", "Mac mini") };
+        let (mut t, me) = open(vec![sleeper, computer("b", "No address card")], 1180.0, 760.0, |v, _| {
+            v.packet = |m| { SENT.fetch_add(m.len(), std::sync::atomic::Ordering::SeqCst); };
+            for c in &v.book.computers { v.watch.set(&c.addr, book::Seen { state: State::Offline }) }
+        });
+        t.get_by_label("Wake").click();     // only one of the two can be woken
+        t.run_steps(3);
+        assert_eq!(SENT.load(std::sync::atomic::Ordering::SeqCst), 1);
+        t.get_by_label("Connect to Mac mini, Waking up");
+        assert!(t.query_by_label("Stop waiting").is_some());
+        { let mut v = me.borrow_mut(); let v = v.as_mut().unwrap(); let a = v.book.computers[0].addr.clone(); v.watch.set(&a, book::Seen { state: State::Online }) }
+        t.run_steps(3);
+        let v = me.borrow();
+        assert!(v.as_ref().unwrap().waking.is_none() && matches!(v.as_ref().unwrap().page, Page::Connecting { .. }));
     }
     #[test]
     fn a_computer_can_be_chosen_to_open_by_itself() {

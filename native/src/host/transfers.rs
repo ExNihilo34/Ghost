@@ -24,7 +24,7 @@ pub fn safe_name(name: &str) -> String {
     let ext: String = split_ext(n).1.chars().take(20).collect();
     let count = n.chars().count();
     let short: String = if count > 120 { n.chars().take(120 - ext.chars().count()).chain(ext.chars()).collect() } else { n.into() };
-    let stem = short.split('.').next().unwrap_or("").to_lowercase();
+    let stem = short.split('.').next().unwrap_or("").trim_end().to_lowercase();
     let reserved = matches!(stem.as_str(), "con" | "prn" | "aux" | "nul") || (stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")) && stem.as_bytes()[3].is_ascii_digit());
     if short.is_empty() || reserved { format!("file-{}{ext}", now_ms()) } else { short }
 }

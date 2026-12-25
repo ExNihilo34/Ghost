@@ -2,6 +2,15 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.5.0 (2026-12-24)
+Wake a sleeping computer from the list.
+
+### New
+- **Wake:** a sleeping computer that Ghost has connected to before has a Wake button on its picture. Ghost sends the wake-up signal, sends it again every ten seconds, and connects by itself as soon as the computer answers. After two and a half minutes it says that it didn't work and what to check.
+
+### Good to know
+- This works on the same home network, for computers with waking over the network switched on (on a Mac: "Wake for network access"). The signal doesn't travel through Tailscale.
+
 ## 3.4.0 (2026-12-24)
 Ghost's windows use the whole of a wide screen.
 
