@@ -65,7 +65,7 @@ const SWITCHES: [(&str, bool); 7] = [
     ("autoShare", true),
     ("startAtLogin", cfg!(windows)),
     ("keepAwake", true),
-    ("shareSound", cfg!(windows)),
+    ("shareSound", cfg!(any(windows, target_os = "macos"))),
     ("clipboardSync", true),
     ("notifyOnConnect", true),
     ("autoUpdate", true),

@@ -23,7 +23,9 @@ pub struct Job { pub phase: String, #[serde(rename = "enableUrl")] pub enable_ur
 fn cli() -> Option<PathBuf> {
     #[cfg(windows)]
     let list = ["ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(std::env::var_os).map(|b| PathBuf::from(b).join("Tailscale").join("tailscale.exe"));
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    let list = ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale"].iter().map(PathBuf::from);
+    #[cfg(not(any(windows, target_os = "macos")))]
     let list = ["/usr/bin/tailscale", "/usr/local/bin/tailscale", "/usr/sbin/tailscale"].iter().map(PathBuf::from);
     if crate::util::testing() { return None }      // tests never touch the real one
     list.into_iter().find(|p| p.is_file())

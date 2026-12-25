@@ -77,7 +77,7 @@ async fn serve(hub: Arc<Hub>, s: TcpStream, token: String) {
     let hint = { let s = hub.store.get(); s.has_pin() && !s.is("closeHintShown") };
     if hint && hub.public_info()["sharing"] == true {
         hub.store.get().note("closeHintShown", json!(true));
-        platform::notify("Ghost is still running", if cfg!(windows) { "This PC stays reachable. Find Ghost by the clock (you may need to click ^)." } else { "This computer stays reachable. Open Ghost again to see its window." }, None);
+        platform::notify("Ghost is still running", if cfg!(windows) { "This PC stays reachable. Find Ghost by the clock (you may need to click ^)." } else if cfg!(target_os = "macos") { "This Mac stays reachable. Find Ghost in the menu bar." } else { "This computer stays reachable. Open Ghost again to see its window." }, None);
     }
 }
 

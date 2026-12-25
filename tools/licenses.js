@@ -8,7 +8,7 @@ const { execFileSync } = require('child_process');
 
 const NATIVE = path.join(__dirname, '..', 'native');
 const parts = new Map();
-for (const target of ['x86_64-pc-windows-msvc', 'x86_64-unknown-linux-gnu']) {
+for (const target of ['x86_64-pc-windows-msvc', 'x86_64-unknown-linux-gnu', 'aarch64-apple-darwin']) {
   const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--locked', '--filter-platform', target], { cwd: NATIVE, maxBuffer: 1 << 28 }));
   const byId = new Map(meta.packages.map((p) => [p.id, p]));
   const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));

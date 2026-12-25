@@ -19,6 +19,8 @@ fn main() {
     platform::prepare();
     if has("--hidden") { return host::run(true) }
     if has("--try-screens") { return try_screens(args.iter().find(|a| !a.starts_with("--"))) }
+    #[cfg(target_os = "macos")]
+    if has("--try-mac") { return platform::mac_try::run(args.iter().find(|a| !a.starts_with("--")).map_or("ghost-try", |a| a)) }
     if has("--quit") { ui::client::ask("quit"); return }
     if has("--viewer") {
         util::start_log("viewer");
