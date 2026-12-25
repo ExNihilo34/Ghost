@@ -39,6 +39,8 @@ const APP_ID: &str = "com.ghost.desktop";
 const ANSWER: Duration = Duration::from_secs(5);      // macOS never answers some questions while a permission is missing
 
 pub fn prepare() {}
+/// macOS takes back free memory by itself.
+pub fn tidy() {}
 pub fn let_others_focus() {}
 /// For the thread that streams: goes first.
 pub fn hurry_thread() { unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0); } }

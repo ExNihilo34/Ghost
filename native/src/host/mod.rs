@@ -208,7 +208,7 @@ impl Hub {
         self.clip.stop();
         // A device that takes over keeps the screen as it is; Windows takes a second to change it.
         let me = self.clone();
-        std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(1500)); if me.state.get().live.is_none() { me.screens.restore() } });
+        std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(1500)); if me.state.get().live.is_none() { me.screens.restore(); platform::tidy() } });
         self.keep_awake();
         self.changed();
     }

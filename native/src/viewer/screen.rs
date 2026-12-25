@@ -318,8 +318,15 @@ impl Viewer {
         for s in k.shortcuts { if item_with(ui, s.label, s.show).clicked() { self.tell(json!({"type": "combo", "keys": s.keys})) } }
         separator(ui);
         if self.remote.info["lock"] == true && item(ui, Some(I::Lock), &format!("Lock the {}", k.noun), "Ghost can’t unlock it again", false).clicked() { self.tell(json!({"type": "lock"})); self.toasts.say(ctx, format!("Locked. Unlock it at the {} itself.", k.noun)) }
+        egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 4)).show(ui, |ui| text(ui, k.cannot, 12.0, TEXT_3));
+        separator(ui);
+        // These never go over: they are the only keys this window keeps for itself.
+        heading(ui, "This window’s own keys");
+        if item_with(ui, if self.hands.full { "Leave full screen" } else { "Full screen" }, "Ctrl Alt Enter").clicked() { let on = !self.hands.full; self.full_screen(ctx, on) }
+        if item_with(ui, "Look closer", "Ctrl Alt +").clicked() { self.look_closer(ctx, 1) }
+        if item_with(ui, "Step back", "Ctrl Alt −").clicked() { self.look_closer(ctx, -1) }
+        if item_with(ui, "Show everything", "Ctrl Alt 0").clicked() { self.look_closer(ctx, 0) }
         if item_with(ui, "This bar, by keyboard", "Ctrl Alt M").clicked() { self.hands.bar = true }
-        text(ui, k.cannot, 12.0, TEXT_3);
     }
     fn file_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let k = self.kind();

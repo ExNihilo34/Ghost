@@ -141,6 +141,9 @@ test('the bar works with only the keyboard, and gives the keyboard back', { skip
   x('key', 'BackSpace');
 });
 test('a picture of the screen is saved, and a note leads to it', { skip }, async () => {
+  x('mousemove', 1146, 24); x('click', 1); await wait(500);
+  shot('5a-keys');
+  x('key', 'Escape'); await wait(300);
   x('mousemove', 1182, 24); x('click', 1); await wait(500);
   shot('5b-files');
   x('mousemove', 1030, 315); x('click', 1);

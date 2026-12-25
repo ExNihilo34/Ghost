@@ -2,6 +2,15 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.9.0 (2026-12-24)
+Lighter after a visit, and every shortcut in one place.
+
+### New
+- In Ghost's own viewer, the keyboard menu lists the window's own shortcuts (full screen, look closer, the bar), and each one can be clicked.
+
+### Better
+- On Linux, Ghost gives the memory for its pictures back once a device leaves. After eight visits it used 41 MB instead of 205 MB.
+
 ## 3.8.0 (2026-12-24)
 Ghost tells you what changed after an update.
 

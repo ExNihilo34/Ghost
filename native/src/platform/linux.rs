@@ -23,6 +23,8 @@ pub const NAME: &str = "linux";
 pub const HAS_SOUND: bool = false;
 
 pub fn prepare() {}
+/// After a visit: gives the memory for its pictures back to the system. glibc keeps it otherwise.
+pub fn tidy() { unsafe { libc::malloc_trim(0); } }
 pub fn goodbye() {}
 pub fn let_others_focus() {}
 pub fn hurry_thread() {}

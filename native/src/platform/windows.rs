@@ -53,6 +53,8 @@ pub fn prepare() {
         let _ = SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(APP_ID));
     }
 }
+/// Windows takes back free memory by itself.
+pub fn tidy() {}
 /// Windows lets only the program in use bring another one to the front, unless it says others may.
 pub fn let_others_focus() { let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) }; }
 fn text(b: &[u16]) -> String { String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(b.len())]) }

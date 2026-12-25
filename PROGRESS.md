@@ -2,6 +2,12 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Run 10: 3.9.0, lighter after a visit
+- **Before:** independent testing saw memory stay high after many connections. It was not lost, but the system's memory keeper (glibc) held on to it: 205 MB after eight visits. The viewer's own shortcuts were mentioned in passing notes only.
+- **After:** Ghost hands the memory back 1.5 seconds after a visit ends: 41 MB after eight visits, and level from the second one on. (One Linux machine, test build, 1280 x 900, one run of eight visits each.) The keyboard menu lists all five shortcuts and each can be clicked.
+- **Not measured:** Windows, which takes back free memory by itself.
+- **Checked:** 64 tests inside the program, 12 viewer steps, 16 session steps.
+
 ## Run 9: 3.8.0, what changed
 - **Before:** Ghost updates itself at night and nothing in its window says so. Someone coming from 2.0.0 would find a new program without a word.
 - **After:** a card at the top of the window with one sentence for each version since theirs, at most five, the biggest step first. It is made from CHANGELOG.md, so it can't be forgotten: a test fails when this version has no entry.
