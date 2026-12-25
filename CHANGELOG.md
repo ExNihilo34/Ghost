@@ -2,6 +2,13 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.9.3 (2026-12-25)
+A PC whose monitors went dark shows its picture again.
+
+### Fixed
+- **A black or frozen picture on Windows.** When the PC's monitors had switched themselves off, a connected device got a black picture. Ghost now switches the monitors on when a device connects or changes screens, and never sends the empty first picture Windows hands out.
+- The log says for each screen why the older way of reading it is used, not only the first time.
+
 ## 3.9.2 (2026-12-24)
 Ghost can't freeze itself any more.
 

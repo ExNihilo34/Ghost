@@ -1,6 +1,6 @@
 [package]
 name = "ghost"
-version = "3.9.2"
+version = "3.9.3"
 edition = "2024"
 rust-version = "1.92"
 description = "Ghost: see and control your own computer from your other devices"

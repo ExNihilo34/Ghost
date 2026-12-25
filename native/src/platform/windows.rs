@@ -234,7 +234,7 @@ pub fn reset_mode(id: &str) -> Result<(), String> {
 #[derive(Default)]
 struct Pointer { px: Vec<u32>, w: usize, at: (i32, i32), shown: bool }
 
-struct Dup { ctx: ID3D11DeviceContext, dup: IDXGIOutputDuplication, copy: ID3D11Texture2D, size: (u32, u32), pic: Vec<u8>, p: Pointer, drawn: Option<RECT>, first: bool }
+struct Dup { ctx: ID3D11DeviceContext, dup: IDXGIOutputDuplication, copy: ID3D11Texture2D, size: (u32, u32), pic: Vec<u8>, p: Pointer, drawn: Option<RECT>, empty: bool }
 fn duplicate(s: &Screen) -> Result<Dup, String> {
     unsafe {
         let factory: IDXGIFactory1 = CreateDXGIFactory1().map_err(e)?;
@@ -252,7 +252,9 @@ fn duplicate(s: &Screen) -> Result<Dup, String> {
                 let t = D3D11_TEXTURE2D_DESC { Width: s.width, Height: s.height, MipLevels: 1, ArraySize: 1, Format: DXGI_FORMAT_B8G8R8A8_UNORM, SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, Usage: D3D11_USAGE_STAGING, BindFlags: 0, CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0 };
                 let mut copy = None;
                 dev.CreateTexture2D(&t, None, Some(&mut copy)).map_err(e)?;
-                return Ok(Dup { ctx, dup, copy: copy.ok_or("no room for the picture")?, size: (s.width, s.height), pic: vec![0; s.width as usize * s.height as usize * 4], p: Pointer::default(), drawn: None, first: true });
+                // Until Windows draws this screen again (it doesn't while the monitor is off), the older way knows what is on it.
+                let pic = gdi(s).and_then(|mut g| { g.look(Duration::ZERO)?; Ok(std::mem::take(&mut g.last)) }).unwrap_or_else(|_| vec![0; s.width as usize * s.height as usize * 4]);
+                return Ok(Dup { ctx, dup, copy: copy.ok_or("no room for the picture")?, size: (s.width, s.height), pic, p: Pointer::default(), drawn: None, empty: true });
             }
         }
         Err("this screen isn't connected to a graphics card".into())
@@ -313,10 +315,7 @@ impl Capture for Dup {
         loop {
             let left = end.saturating_duration_since(Instant::now()).as_millis() as u32;
             match unsafe { self.dup.AcquireNextFrame(left, &mut i, &mut res) } {
-                Err(x) if x.code() == DXGI_ERROR_WAIT_TIMEOUT => {
-                    // A screen that never changes still owes its first picture.
-                    return Ok(Got::Same);
-                }
+                Err(x) if x.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(Got::Same),
                 Err(x) => return Err(e(x)),
                 Ok(()) => {}
             }
@@ -328,9 +327,10 @@ impl Capture for Dup {
                     moved = true;
                 }
                 if i.PointerShapeBufferSize > 0 { self.pointer(i.PointerShapeBufferSize)?; moved = true }
-                let fresh = i.LastPresentTime != 0 || self.first;
-                if fresh && let Some(r) = &res { unsafe { self.ctx.CopyResource(&self.copy, &r.cast::<ID3D11Texture2D>()?) }; self.first = false }
-                Ok((fresh, moved))
+                // What comes first often carries no picture yet, only the pointer: all of it is black.
+                let fresh = i.LastPresentTime != 0;
+                if fresh && let Some(r) = &res { unsafe { self.ctx.CopyResource(&self.copy, &r.cast::<ID3D11Texture2D>()?) }; self.empty = false }
+                Ok((fresh, moved && !self.empty))
             };
             let r = change();
             res = None;
@@ -385,10 +385,15 @@ impl Capture for Gdi {
 impl Drop for Gdi { fn drop(&mut self) { unsafe { SelectObject(self.mem, self.old); let _ = DeleteObject(self.bmp.into()); let _ = DeleteDC(self.mem); ReleaseDC(None, self.screen); } } }
 
 pub fn capture(s: &Screen) -> Result<Box<dyn Capture>, String> {
-    static SAID: std::sync::Once = std::sync::Once::new();
+    static SAID: Mutex<String> = Mutex::new(String::new());
+    light_up();
     match duplicate(s) {
         Ok(d) => Ok(Box::new(d)),
-        Err(e) => { SAID.call_once(|| log!("The fast way to read the screen isn't available ({e}); using the older one")); Ok(Box::new(gdi(s)?)) }
+        Err(e) => {
+            let mut said = SAID.get();
+            if *said != e { log!("The fast way to read the screen isn't available ({e}); using the older one"); *said = e }
+            Ok(Box::new(gdi(s)?))
+        }
     }
 }
 
@@ -502,8 +507,12 @@ fn introduce() {
     if let Some(i) = std::env::current_exe().ok().map(|p| p.with_file_name("icon.png")).filter(|p| p.exists()) { set(w!("IconUri"), &i.to_string_lossy()) }
 }
 
+/// Switches on monitors that went dark by themselves. Asking to keep them on (below) doesn't do that,
+/// and while they are off Windows draws nothing new: the picture would be black or stand still.
+fn light_up() { unsafe { SetThreadExecutionState(ES_DISPLAY_REQUIRED); } }
 static AWAKE: Mutex<(isize, bool, bool)> = Mutex::new((0, false, false));
 pub fn keep_awake(system: bool, screen: bool) {
+    if screen { light_up() }
     let mut a = AWAKE.get();
     unsafe {
         if a.0 == 0 {
