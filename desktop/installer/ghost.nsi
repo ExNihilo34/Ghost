@@ -1,7 +1,7 @@
 ; Ghost Windows installer (per-user: no admin rights or UAC prompt needed, so it also
 ; works while you're controlling the PC from another device).
-; Built by `npm run build:win` in the desktop folder: electron-builder makes dist/win-unpacked,
-; tools/brand-exe.js names Ghost.exe, and tools/build-installer.js runs this script with NSIS.
+; Built by `npm run build:win` in the desktop folder: tools/build-native.js makes dist/win-unpacked
+; from the native/ folder, and tools/build-installer.js runs this script with NSIS.
 ; It also replaces NeonJump (Ghost's old name): NeonJump is closed and removed, and
 ; Ghost carries over its PC name and PIN the first time it starts.
 Unicode true
@@ -152,8 +152,16 @@ Section "Ghost" SecMain
 
   SetOutPath "$INSTDIR"
   ; Start clean, so no file from an older version is left behind.
+  ; (Ghost 1 and 2 were made with Electron: about 300 MB of files that Ghost 3 doesn't use.)
   RMDir /r "$INSTDIR\resources"
   RMDir /r "$INSTDIR\locales"
+  Delete "$INSTDIR\*.pak"
+  Delete "$INSTDIR\*.dll"
+  Delete "$INSTDIR\*.bin"
+  Delete "$INSTDIR\icudtl.dat"
+  Delete "$INSTDIR\vk_swiftshader_icd.json"
+  Delete "$INSTDIR\LICENSE.electron.txt"
+  Delete "$INSTDIR\LICENSES.chromium.html"
   File /r "${APPDIR}\*.*"
   File "..\build\icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall Ghost.exe"

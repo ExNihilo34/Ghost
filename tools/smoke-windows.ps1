@@ -2,7 +2,8 @@
 #   1. a first install starts Ghost;
 #   2. a quiet update over it (what Ghost's self-update does) restarts Ghost;
 #   3. a broken "new version" that can't start is rolled back, and the working Ghost comes back;
-#   4. Windows lists its screen sizes, changes the size and puts it back ("fit the PC's screen to your device").
+#   4. Ghost's window opens, and closes again without stopping Ghost;
+#   5. Windows lists its screen sizes, changes the size and puts it back ("fit the PC's screen to your device").
 # Usage: pwsh tools/smoke-windows.ps1   (after `npm run build:win` in desktop/)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -75,39 +76,35 @@ if ($LASTEXITCODE -ne 0) { Fail 'Could not build the broken test installer' }
 $code = Run-Setup $brokenSetup $inst
 if ($code -ne 3) { Fail "The broken update ended with code $code (expected 3 = rolled back)" }
 if (-not (Test-Path $failed) -or (Get-Content $failed -Raw).Trim() -ne '9.9.9') { Fail 'update-failed.txt does not name the broken version' }
-if (-not (Test-Path "$inst\resources\app.asar")) { Fail 'The working Ghost was not put back' }
+if (-not (Test-Path "$inst\icon.png")) { Fail 'The working Ghost was not put back' }
 if (Test-Path "$inst.previous") { Fail 'The set-aside copy is still there after the roll-back' }
 Wait-For { (Ghost-Version) -eq $version } 60 'The working Ghost did not start again after the roll-back'
 $shown = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Ghost').DisplayVersion
 if ($shown -ne $version) { Fail "Windows shows version $shown after the roll-back (expected $version)" }
 Write-Host "The broken version was rolled back and Ghost $version is running again."
 
-Step "4. Screen sizes"
-Push-Location "$root\desktop"
-$js = @'
-const d = require('./displaymode').createDisplayModes();
-(async () => {
-  const out = { list: await d.list() };
-  const scr = out.list.ok && out.list.displays.find((x) => x.primary) || (out.list.displays || [])[0];
-  if (scr) {
-    const other = scr.modes.filter((m) => (m.width !== scr.width || m.height !== scr.height) && m.width >= 800 && m.height >= 600)
-      .sort((a, b) => Math.abs(a.width * a.height - scr.width * scr.height) - Math.abs(b.width * b.height - scr.width * scr.height))[0];
-    if (other) {
-      out.want = other;
-      out.set = await d.set(scr.device, other.width, other.height);
-      out.during = ((await d.list()).displays || []).find((x) => x.device === scr.device);
-      out.reset = await d.reset(scr.device);
-      out.after = ((await d.list()).displays || []).find((x) => x.device === scr.device);
-    }
-  }
-  for (const k of ['during', 'after']) if (out[k]) delete out[k].modes;
-  console.log(JSON.stringify(out));
-})();
-'@
-$json = $js | node -
-Pop-Location
+Step "4. Ghost's window"
+Start-Process -FilePath "$inst\Ghost.exe"
+Wait-For { @(Get-Process Ghost -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'Ghost' }).Count -eq 1 } 30 "Ghost's window did not open"
+$w = Get-Process Ghost | Where-Object { $_.MainWindowTitle -eq 'Ghost' }
+Start-Sleep -Seconds 3
+$w.Refresh()
+if ($w.HasExited) { Fail "Ghost's window closed by itself" }
+Write-Host "The window uses $([math]::Round($w.WorkingSet64 / 1MB)) MB."
+Get-Process Ghost | Where-Object { $_.MainWindowTitle -ne 'Ghost' } | ForEach-Object { Write-Host "Ghost itself uses $([math]::Round($_.WorkingSet64 / 1MB)) MB (private: $([math]::Round($_.PrivateMemorySize64 / 1MB)) MB)." }
+$null = $w.CloseMainWindow()
+if (-not $w.WaitForExit(10000)) { Fail "Ghost's window did not close" }
+if ((Ghost-Version) -ne $version) { Fail 'Closing the window stopped Ghost' }
+
+Step "5. Screen sizes"
+# --try-screens lists the screens and sizes, changes the size and puts it back.
+$out = "$env:TEMP\ghost-screens.json"
+Remove-Item $out -ErrorAction SilentlyContinue
+$p = Start-Process -FilePath "$inst\Ghost.exe" -ArgumentList '--try-screens', "`"$out`"" -PassThru -Wait
+if (-not (Test-Path $out)) { Fail "The screen check ended with code $($p.ExitCode) and wrote nothing" }
+$json = Get-Content $out -Raw
 $res = $json | ConvertFrom-Json
-if (-not $res.list.ok -or $res.list.displays.Count -lt 1 -or $res.list.displays[0].modes.Count -lt 1) { Write-Host $json; Fail 'Windows did not list its screens and sizes' }
+if ($res.list.displays.Count -lt 1 -or $res.list.displays[0].modes.Count -lt 1) { Write-Host $json; Fail 'Windows did not list its screens and sizes' }
 $scr = $res.list.displays[0]
 Write-Host "Windows listed $($res.list.displays.Count) screen(s); the first has $($scr.modes.Count) sizes and is now $($scr.width)x$($scr.height)."
 if ($res.want) {

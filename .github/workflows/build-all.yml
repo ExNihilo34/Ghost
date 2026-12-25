@@ -67,9 +67,9 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$want" ]]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ($want)."; exit 1
           fi
-          for have in "$(node -p "require('./desktop/package.json').version")" "$(node -p "require('./mobile/package.json').version")" "$(sed -n "s/^const VERSION = '\(.*\)';/\1/p" desktop/public/js/core.js)"; do
+          for have in "$(node -p "require('./desktop/package.json').version")" "$(node -p "require('./mobile/package.json').version")" "$(sed -n "s/^const VERSION = '\(.*\)';/\1/p" desktop/public/js/core.js)" "$(sed -n 's/^version = "\(.*\)"$/\1/p' native/Cargo.toml | head -1)"; do
             if [ "$have" != "$want" ]; then
-              echo "::error::Found version $have, but VERSION says $want. Update desktop/package.json, mobile/package.json and desktop/public/js/core.js."
+              echo "::error::Found version $have, but VERSION says $want. Update desktop/package.json, mobile/package.json, desktop/public/js/core.js and native/Cargo.toml."
               exit 1
             fi
           done
@@ -83,7 +83,7 @@ jobs:
             exit 1
           fi
           {
-            echo "**Which file?** Windows PC: \`Ghost-Setup-$v.exe\` · Mac with an Apple chip: \`Ghost-$v-arm64.dmg\` · Intel Mac: \`Ghost-$v.dmg\` · Linux: the \`.deb\` or \`.AppImage\` · Android: \`Ghost-$v-Android.apk\` · Any computer, nothing to install: \`Ghost-Viewer-$v.html\` · iPhone: open your PC's address in Safari and add it to the Home Screen."
+            echo "**Which file?** Windows PC: \`Ghost-Setup-$v.exe\` · Mac with an Apple chip: \`Ghost-$v-arm64.dmg\` · Intel Mac: \`Ghost-$v.dmg\` · Linux: the \`.deb\` (or the \`.tar.gz\`, nothing to install) · Android: \`Ghost-$v-Android.apk\` · Any computer, nothing to install: \`Ghost-Viewer-$v.html\` · iPhone: open your PC's address in Safari and add it to the Home Screen."
             echo
             echo "Already have Ghost on Windows? It updates itself."
             echo
@@ -126,9 +126,9 @@ jobs:
             os: ubuntu-latest
             cmd: npm run build:linux
             artifacts: |
-              desktop/dist/*.AppImage
               desktop/dist/*.deb
-            app: desktop/dist/linux-unpacked/ghost-desktop
+              desktop/dist/*.tar.gz
+            app: desktop/dist/linux-unpacked/ghost
 
     runs-on: ${{ matrix.os }}
 
@@ -143,6 +143,22 @@ jobs:
         with:
           node-version: 24
 
+      # Ghost for Windows and Linux is one native program (native/). The Mac app is still built with Electron.
+      - name: Keep Rust's finished parts between builds
+        if: matrix.name != 'macOS'
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: rust-${{ matrix.name }}-${{ hashFiles('native/Cargo.lock') }}
+          restore-keys: rust-${{ matrix.name }}-
+
+      - name: Check the native program
+        if: matrix.name != 'macOS'
+        working-directory: native
+        run: cargo test --release --locked
+
       # The Windows installer is made with NSIS (desktop/installer/ghost.nsi).
       - name: Install NSIS
         if: matrix.os == 'windows-latest'
@@ -150,6 +166,7 @@ jobs:
         run: if (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") { Write-Host "NSIS is already installed" } else { choco install nsis -y --no-progress }
 
       - name: Install desktop dependencies
+        if: matrix.name == 'macOS'
         working-directory: desktop
         run: npm ci
 
@@ -177,7 +194,7 @@ jobs:
           npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
           # A Mac asks a few questions the first time. Nobody is there to answer them.
           if [ "$RUNNER_OS" = macOS ]; then osascript e2e/answer-mac-questions.applescript & export GHOST_E2E_SOUND=1; fi
-          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y xvfb; run() { xvfb-run -a -s "-screen 0 1280x900x24" npm run e2e; }; else run() { npm run e2e; }; fi
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y xvfb libgl1 libegl1 libgl1-mesa-dri libxkbcommon-x11-0; run() { xvfb-run -a -s "-screen 0 1280x900x24" npm run e2e; }; else run() { npm run e2e; }; fi
           run || { echo "Trying once more"; run; }
 
       # Real Windows: install Ghost, update it quietly, and check that a broken update is rolled back.

@@ -1,0 +1,4 @@
+rain-kana.ttf holds the 45 half-width katakana of the falling signs, taken from Droid Sans Fallback.
+Copyright (c) Google Inc. Licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+Changed for Ghost: every other character was left out.

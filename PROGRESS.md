@@ -1,0 +1,31 @@
+# Progress of the native rebuild
+
+Newest first. Each entry is one finished version that was tested and saved as a commit.
+
+## Run 1: 3.0.0, one native program for Windows and Linux
+- **Before:** Electron 45 carrying Chromium and Node.js; the window was a web page.
+- **After:** one Rust program. The host runs without any window; the window is a separate process of the same program, drawn directly (egui). Talks to it over a loopback connection with a one-time key.
+- **Accepted when:** the start-to-finish test that drives a real session passes unchanged on the packaged program, and settings and PIN from 2.0.0 open as they are.
+- **Checked:** 43 tests inside the program; 16 of 16 start-to-finish tests on the packaged Linux program with the existing browser viewer; the Windows program starts, serves and draws its window under Wine; the installer builds.
+- **Not checked here:** real Windows and a real graphics card; the tray icon and installer there (the build on GitHub does the latter).
+- **Two layouts were compared:** everything in one centered column, and a fixed status panel on the left with the changing part on the right. The second won: status and "stop sharing" never scroll away, and on a wide screen lines stay short.
+
+## What the program must keep doing
+| Function | 2.0.0 | 3.0.0 | How it was checked |
+|---|---|---|---|
+| Share the screen, one device at a time, take over | yes | PASS | start to finish |
+| PIN check, lock-out, strict guard | yes | PASS | unit and start to finish |
+| Mouse, wheel, keys, shortcuts, text, stuck-key release | yes | PASS | start to finish |
+| Clipboard both ways, pictures | yes | PASS (Linux) | start to finish; Windows part UNTESTED here |
+| Files both ways | yes | PASS | start to finish |
+| Several screens, screen size and back | yes | PASS under Wine for sizes | command `--try-screens` |
+| Sound of the PC | yes | UNTESTED | needs real Windows |
+| Pause, quit, tray icon | yes | PASS for pause and quit | tray UNTESTED on real Windows |
+| Start at sign-in, stay awake, sleep notices | yes | UNTESTED on real Windows | |
+| Wake another computer | yes | PASS | unit |
+| Self-update with fingerprint check | yes | PASS for the check and download | installing is tried by the build on GitHub |
+| Tailscale address, secure link, QR code | yes | PASS with a stand-in for Tailscale | unit and window |
+| First-use set-up, settings, device list, health | yes | PASS | window tests and screenshots |
+| Control another computer from this window | yes | not in 3.0.0 | comes back in 3.1.0 |
+| Browser viewer for phones and Macs | yes | unchanged | must stay a web page |
+| Mac app | Electron | unchanged | not native yet |

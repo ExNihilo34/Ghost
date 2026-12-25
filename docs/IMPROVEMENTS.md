@@ -24,17 +24,19 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
 
 Measured the same way each time, so every rethink can show whether Ghost really got better.
 
-| | 1.3.1 | 2.0.0 |
-|---|---|---|
-| Packages in `desktop/node_modules` | 592 | 293 |
-| Packages inside the installed app | 206 | 9 |
-| Known security problems in those (`npm audit --omit=dev`) | 0 | 0 |
-| Size of the Windows installer | 87 MB | 109 MB (the new Electron) |
-| Electron | 32 (no longer supported) | 45 |
-| Automatic checks | 33 | 105 |
-| From a click to the changed picture, on one Linux machine without a graphics card | not measured | about 0.07 s |
-| From tapping a computer to seeing it, on the same machine | not measured | about 0.2 s |
-| Whole app tried from start to finish | no | Windows, Mac and Linux |
+| | 1.3.1 | 2.0.0 | 3.0.0 (Windows and Linux) |
+|---|---|---|---|
+| Packages in `desktop/node_modules` | 592 | 293 | only for the Mac app |
+| Packages inside the installed app | 206 | 9 | none from npm; one program with its Rust parts built in |
+| Known security problems in those (`npm audit --omit=dev`) | 0 | 0 | not measured the same way |
+| Size of the Windows installer | 87 MB | 109 MB (the new Electron) | 9.8 MB |
+| Electron | 32 (no longer supported) | 45 | none (the Mac app: 45) |
+| Automatic checks | 33 | 105 | 43 more in the native program |
+| From a click to the changed picture, on one Linux machine without a graphics card | not measured | about 0.07 s | not measured yet |
+| From tapping a computer to seeing it, on the same machine | not measured | about 0.2 s | not measured yet |
+| Whole app tried from start to finish | no | Windows, Mac and Linux | Linux; Windows and Mac by the build |
+| Memory while waiting for a device, window closed, on one Linux machine (middle of five tries) | not measured | 213 MB | 11 MB |
+| From starting Ghost to answering devices, same machine (middle of five tries) | not measured | 143 ms | 9 ms |
 
 ## Done
 
@@ -51,3 +53,4 @@ Measured the same way each time, so every rethink can show whether Ghost really 
   express, a direct input library instead of nut-js, stricter PIN protection, Electron 45, proper Mac control (keys,
   shortcuts, permission help), picture paste, screen size fitted on every connect, last connected devices, a live
   delay graph, installer that waits for locked files, and a test of the whole app from start to finish.
+- 2026-12-24, 3.0.0: Ghost for Windows and Linux rewritten as one native program (Rust), with its own window instead of a web page.

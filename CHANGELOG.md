@@ -2,6 +2,27 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.0.0 (2026-12-24)
+Ghost for Windows and Linux is now one small native program. There is no web browser inside it any more: its window, its picture and its connection are Ghost's own. Your PIN, name and settings carry over, and your devices connect exactly as before.
+
+### New
+- **A new window.** How this PC is doing, and what you can do about it, stays in a panel on the left; how to connect and the settings are on the right. The rain, the green and the ghost are still there. It opens at once, stays sharp at every size, and can be used with only a keyboard or a screen reader.
+- **Closing the window really closes it.** Ghost itself keeps running by the clock and no longer carries a hidden window around.
+- A waiting update shows first in the settings, long PC names get smaller letters instead of being cut off, and "no network" has its own message.
+
+### Smaller and lighter
+- The Windows installer is about 9 MB (it was 104 MB), and the installed program is one file.
+- While it waits for a device it uses about 11 MB of memory instead of 213 MB, and it is ready in a hundredth of a second (measured on one Linux machine).
+- One program of a few parts takes the place of Electron, Chromium and Node.js, so there are far fewer things that need security updates.
+
+### Changed
+- The picture is always sent as H.264, made by the processor. Every phone, tablet and browser Ghost supports can show it.
+- **Linux:** the `.deb` stays; a `.tar.gz` that needs no installing takes the place of the `.AppImage`. The two lines for Ubuntu's sandbox are no longer needed.
+- "Control another computer" isn't in this window yet. Until it is, open the other computer's address in your browser.
+
+### Not changed
+- The Mac app is still the Electron one, and so are the pages your phone and MacBook open. Those run inside a browser and have to stay web pages.
+
 ## 2.0.0 (2026-12-22)
 Ghost rebuilt from the ground up: the same app and settings, with new insides, proper Mac support and a long list of fixes. Your PIN, name and computer list carry over.
 
