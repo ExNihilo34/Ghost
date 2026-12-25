@@ -1,7 +1,7 @@
 // Ghost viewer: environment, storage, and the small UI kit every screen uses.
 'use strict';
 
-const VERSION = '3.9.0';
+const VERSION = '3.9.1';
 // Is version a ("1.10.0") newer than version b ("1.9.3")?
 function isNewerVersion(a, b) {
   const x = String(a || '').split('.').map(Number);

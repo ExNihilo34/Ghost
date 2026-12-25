@@ -2,6 +2,13 @@
 
 Newest first. Each entry is one finished version that was tested and saved as a commit.
 
+## Final review: 3.9.1
+- **Windows installer tried under Wine** (a stand-in for Windows), for the first time: a first install, a quiet update, a broken update that is rolled back, going back to the published 2.0.0, and the update from 2.0.0 to this version. All five end as they should, with settings kept, and nothing of the old Ghost is left after the update.
+- **Found and fixed on the way:** one request to close "Ghost.exe" closed only one of its two programs there. The installer now asks until none is left.
+- **Added** to the check on GitHub's real Windows: back to 2.0.0 and forward again.
+- **Still only GitHub or a person can tell:** real Windows with a real graphics card, its sound, tray icon and clipboard; waking a real computer; the native Mac part.
+- **Known limits, unchanged:** the Windows sign-in screen and administrator questions can't be controlled; two devices can't watch at once; the PIN crosses plain home Wi-Fi unencrypted (use the Tailscale address).
+
 ## Run 10: 3.9.0, lighter after a visit
 - **Before:** independent testing saw memory stay high after many connections. It was not lost, but the system's memory keeper (glibc) held on to it: 205 MB after eight visits. The viewer's own shortcuts were mentioned in passing notes only.
 - **After:** Ghost hands the memory back 1.5 seconds after a visit ends: 41 MB after eight visits, and level from the second one on. (One Linux machine, test build, 1280 x 900, one run of eight visits each.) The keyboard menu lists all five shortcuts and each can be clicked.
@@ -72,22 +79,25 @@ Newest first. Each entry is one finished version that was tested and saved as a 
 - **Two layouts were compared:** everything in one centered column, and a fixed status panel on the left with the changing part on the right. The second won: status and "stop sharing" never scroll away, and on a wide screen lines stay short.
 
 ## What the program must keep doing
-| Function | 2.0.0 | 3.0.0 | How it was checked |
-|---|---|---|---|
-| Share the screen, one device at a time, take over | yes | PASS | start to finish |
-| PIN check, lock-out, strict guard | yes | PASS | unit and start to finish |
-| Mouse, wheel, keys, shortcuts, text, stuck-key release | yes | PASS | start to finish |
-| Clipboard both ways, pictures | yes | PASS (Linux) | start to finish; Windows part UNTESTED here |
-| Files both ways | yes | PASS | start to finish |
-| Several screens, screen size and back | yes | PASS under Wine for sizes | command `--try-screens` |
-| Sound of the PC | yes | UNTESTED | needs real Windows |
-| Pause, quit, tray icon | yes | PASS for pause and quit | tray UNTESTED on real Windows |
-| Start at sign-in, stay awake, sleep notices | yes | UNTESTED on real Windows | |
-| Wake another computer | yes | PASS | unit |
-| Self-update with fingerprint check | yes | PASS for the check and download | installing is tried by the build on GitHub |
-| Tailscale address, secure link, QR code | yes | PASS with a stand-in for Tailscale | unit and window |
-| First-use set-up, settings, device list, health | yes | PASS | window tests and screenshots |
-| Control another computer from this window | yes | PASS since 3.1.0 | start to finish (Linux); sound UNTESTED |
-| Computers saved in Ghost 2's window | yes | PASS since 3.1.0 | storage written by a real Chromium |
-| Browser viewer for phones and Macs | yes | unchanged | must stay a web page |
-| Mac app | Electron | unchanged | not native yet |
+Compared with 2.0.0, for 3.9.1. PASS means tried here; "Wine" is a stand-in for Windows.
+
+| Function | Result | How it was checked |
+|---|---|---|
+| Share the screen, one device at a time, take over | PASS | start to finish on Linux; picture also under Wine |
+| PIN check, lock-out, strict guard, PIN change | PASS | unit, start to finish, independent attack scripts |
+| Mouse, wheel, keys, shortcuts, text, stuck-key release | PASS on Linux, UNTESTED on real Windows | start to finish |
+| Clipboard both ways, pictures | PASS on Linux, UNTESTED on real Windows | start to finish |
+| Files both ways | PASS | start to finish on Linux and under Wine |
+| Several screens, screen size and back | PASS under Wine for sizes | command `--try-screens` |
+| Sound of the PC | UNTESTED | needs real Windows |
+| Pause, quit | PASS | start to finish |
+| Tray icon, start at sign-in, stay awake, sleep notices | UNTESTED on real Windows | |
+| Wake another computer | PASS for the signal, UNTESTED with a real sleeping computer | unit |
+| Self-update: look, download, fingerprint | PASS | 14 kinds of bad answers, independent script |
+| Install, update from 2.0.0, roll back | PASS under Wine | the build on GitHub repeats it on real Windows |
+| Tailscale address, secure link, QR code | PASS with a stand-in for Tailscale | unit and window |
+| First-use set-up, settings, device list, health | PASS | window tests and screenshots |
+| Control another computer from Ghost's window | PASS, sound UNTESTED | start to finish on Linux |
+| Computers saved in Ghost 2's window | PASS | storage written by a real Chromium |
+| Browser viewer for phones and Macs | PASS, still a web page | iPhones and browsers can't run a native program |
+| Mac app | unchanged (Electron) | native part written, compiled, UNTESTED |

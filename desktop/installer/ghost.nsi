@@ -89,9 +89,18 @@ FunctionEnd
 
 ; No /T: when Ghost updates itself, this installer was started by Ghost, and /T would close it too.
 ; Every Ghost process has the same name, so /IM alone still closes them all.
+; Asks again until nothing is left (Ghost and its window are two programs with one name): what
+; still runs would hold on to its files.
 !macro CloseApp NAME
-  nsExec::Exec 'taskkill /IM "${NAME}" /F'
-  Pop $0
+  StrCpy $R7 0
+  ${Do}
+    nsExec::Exec 'taskkill /IM "${NAME}" /F'
+    Pop $0
+    IntOp $R7 $R7 + 1
+    ${If} $0 != "0"
+      ${ExitDo}
+    ${EndIf}
+  ${LoopUntil} $R7 >= 10
 !macroend
 
 ; Take NeonJump off this PC: it would otherwise start with Windows and hold Ghost's port.

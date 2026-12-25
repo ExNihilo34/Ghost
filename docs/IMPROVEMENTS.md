@@ -5,6 +5,9 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
 
 ## Ideas
 
+- The native Mac app (`native/src/platform/mac.rs`): written, compiled and tried only by GitHub's Mac. Once a person has used it, let it replace the Electron one.
+- iOS 27 closes the app that `npm run ios:setup` makes, because Capacitor 6 knows no scenes. Update Capacitor or add the scene part.
+- Use the graphics card to pack the picture (3.x packs it on the processor).
 - Show the PC's temperature (needs a way that works without admin rights).
 - One-tap wake from the iPhone app (the Capacitor phone app could send the wake-up packet itself on home Wi-Fi; a web page can't).
 - Get a whole folder from the PC as one zip.
@@ -24,16 +27,17 @@ Jake can add ideas at any time: edit this file on GitHub, or open an issue.
 
 Measured the same way each time, so every rethink can show whether Ghost really got better.
 
-| | 1.3.1 | 2.0.0 | 3.0.0 (Windows and Linux) |
+| | 1.3.1 | 2.0.0 | 3.9.1 (Windows and Linux) |
 |---|---|---|---|
 | Packages in `desktop/node_modules` | 592 | 293 | only for the Mac app |
 | Packages inside the installed app | 206 | 9 | none from npm; one program with its Rust parts built in |
 | Known security problems in those (`npm audit --omit=dev`) | 0 | 0 | not measured the same way |
-| Size of the Windows installer | 87 MB | 109 MB (the new Electron) | 9.8 MB |
+| Size of the Windows installer | 87 MB | 109 MB (the new Electron) | 10 MB |
 | Electron | 32 (no longer supported) | 45 | none (the Mac app: 45) |
-| Automatic checks | 33 | 105 | 43 more in the native program |
+| Automatic checks | 33 | 105 | 82 more: 64 in the native program, 12 for its viewer, 6 on real Windows |
 | From a click to the changed picture, on one Linux machine without a graphics card | not measured | about 0.07 s | about 0.07 s at 3440 × 1440, where 2.0.0 took 0.14 s (3.3.0, middle of 15 clicks) |
 | From tapping a computer to seeing it, on the same machine | not measured | about 0.2 s | about 0.2 s, starting the window included (3.2.0) |
+| Memory after eight visits, same machine | not measured | not measured | 41 MB (205 MB before 3.9.0) |
 | Whole app tried from start to finish | no | Windows, Mac and Linux | Linux; Windows and Mac by the build |
 | Memory while waiting for a device, window closed, on one Linux machine (middle of five tries) | not measured | 213 MB | 11 MB |
 | From starting Ghost to answering devices, same machine (middle of five tries) | not measured | 143 ms | 9 ms |
@@ -54,3 +58,4 @@ Measured the same way each time, so every rethink can show whether Ghost really 
   shortcuts, permission help), picture paste, screen size fitted on every connect, last connected devices, a live
   delay graph, installer that waits for locked files, and a test of the whole app from start to finish.
 - 2026-12-24, 3.0.0: Ghost for Windows and Linux rewritten as one native program (Rust), with its own window instead of a web page.
+- 2026-12-24, 3.1.0 to 3.9.1: Ghost's own viewer for controlling other computers, every key in full screen, a smoother and sharper picture, wide-screen layout, Wake, look closer, a note of what changed after an update, safer PIN change and update.

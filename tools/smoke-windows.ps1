@@ -3,7 +3,9 @@
 #   2. a quiet update over it (what Ghost's self-update does) restarts Ghost;
 #   3. a broken "new version" that can't start is rolled back, and the working Ghost comes back;
 #   4. Ghost's window opens, and closes again without stopping Ghost;
-#   5. Windows lists its screen sizes, changes the size and puts it back ("fit the PC's screen to your device").
+#   5. Windows lists its screen sizes, changes the size and puts it back ("fit the PC's screen to your device");
+#   6. the published Ghost 2.0.0 (made with Electron) goes over it, and then updates to this version:
+#      the way back to the old Ghost, and the update everybody with 2.0.0 gets.
 # Usage: pwsh tools/smoke-windows.ps1   (after `npm run build:win` in desktop/)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -117,6 +119,36 @@ if ($res.want) {
 } else {
   Write-Host "This machine's screen has only one size, so changing it was not tried."
 }
+
+Step "6. Back to Ghost 2.0.0, and the update from it"
+$old = "$env:TEMP\Ghost-Setup-2.0.0.exe"
+$oldPrint = 'c36e776244c366a39fcf66c57b485904e439037fcc39711d52e7ba744784e120'
+$ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads many times slower
+for ($i = 1; $i -le 3; $i++) {
+  try { Invoke-WebRequest -Uri 'https://github.com/ExNihilo34/Ghost/releases/download/v2.0.0/Ghost-Setup-2.0.0.exe' -OutFile $old -TimeoutSec 120; break }
+  catch { Write-Host "Download $i failed: $($_.Exception.Message)"; Start-Sleep -Seconds 5 }
+}
+if (-not (Test-Path $old)) { Fail 'Ghost 2.0.0 could not be downloaded' }
+if ((Get-FileHash $old -Algorithm SHA256).Hash -ne $oldPrint) { Fail 'The downloaded Ghost 2.0.0 is not the published file' }
+function Ghost-Settings { return Get-Content "$data\settings.json" -Raw | ConvertFrom-Json }
+$mine = Ghost-Settings
+$code = Run-Setup $old $inst
+if ($code -ne 0) { Fail "Going back to 2.0.0 ended with code $code (expected 0)" }
+Wait-For { (Ghost-Version) -eq '2.0.0' } 60 'Ghost 2.0.0 did not start over this version'
+$then = Ghost-Settings
+foreach ($k in 'pinHash', 'machineName') { if ($then.$k -ne $mine.$k) { Fail "Ghost 2.0.0 did not keep the setting $k" } }
+Write-Host 'Ghost 2.0.0 runs again, with the same name and PIN.'
+$code = Run-Setup $setup $inst
+if ($code -ne 0) { Fail "The update from 2.0.0 ended with code $code (expected 0)" }
+Wait-For { (Ghost-Version) -eq $version } 60 'Ghost did not start after the update from 2.0.0'
+$now = Ghost-Settings
+foreach ($k in 'pinHash', 'machineName', 'startAtLogin', 'autoUpdate') { if ("$($now.$k)" -ne "$($then.$k)") { Fail "The update from 2.0.0 did not keep the setting $k" } }
+$left = @(Get-ChildItem $inst -Recurse -File | Where-Object { $_.Extension -in '.pak', '.dll', '.asar', '.bin' })
+if ($left.Count) { Fail "Files of the old Ghost are still there: $($left[0].FullName)" }
+if (Test-Path "$inst.previous") { Fail 'The set-aside 2.0.0 was not cleaned up' }
+if (Test-Path $failed) { Fail 'The update from 2.0.0 is noted as failed' }
+Remove-Item $old -Force -ErrorAction SilentlyContinue
+Write-Host "Ghost 2.0.0 updated to $version, with the same name, PIN and choices."
 
 Step "Done"
 Get-Process Ghost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue

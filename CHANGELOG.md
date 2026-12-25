@@ -2,6 +2,15 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.9.1 (2026-12-24)
+Updating and going back are surer.
+
+### Fixed
+- **Updating on Windows:** the installer now checks that Ghost and its window are both closed before it replaces them. What was still running could keep the old files in use.
+
+### Behind the scenes
+- The check on real Windows also goes back to the published Ghost 2.0.0 and updates from it, and compares name, PIN and choices.
+
 ## 3.9.0 (2026-12-24)
 Lighter after a visit, and every shortcut in one place.
 
