@@ -2,6 +2,134 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.9.2 (2026-12-24)
+Ghost can't freeze itself any more.
+
+### Fixed
+- **A rare freeze.** When an update check ended at the very moment Ghost's window or its icon by the clock asked for news, both could wait for each other forever, and the computer was out of reach until Ghost was restarted. This was possible from 3.0.0 to 3.9.1. (Ghost 2 is not affected.)
+- A stretched line in the viewer's keyboard menu.
+
+## 3.9.1 (2026-12-24)
+Updating and going back are surer.
+
+### Fixed
+- **Updating on Windows:** the installer now checks that Ghost and its window are both closed before it replaces them. What was still running could keep the old files in use.
+
+### Behind the scenes
+- The check on real Windows also goes back to the published Ghost 2.0.0 and updates from it, and compares name, PIN and choices.
+
+## 3.9.0 (2026-12-24)
+Lighter after a visit, and every shortcut in one place.
+
+### New
+- In Ghost's own viewer, the keyboard menu lists the window's own shortcuts (full screen, look closer, the bar), and each one can be clicked.
+
+### Better
+- On Linux, Ghost gives the memory for its pictures back once a device leaves. After eight visits it used 41 MB instead of 205 MB.
+
+## 3.8.0 (2026-12-24)
+Ghost tells you what changed after an update.
+
+### New
+- **What changed.** Ghost updates quietly, so its window now shows a short list of what is new since the version you had, until you press **Got it**. Several updates in a row add up.
+- A native Mac program is in the source, written but not tried by a person yet. The Mac app you download is still the one from before, brought up to date.
+
+### Fixed
+- Look closer: one swipe on a trackpad no longer jumps all the way in or out, and AltGr letters on European keyboards reach the other computer.
+
+## 3.7.0 (2026-12-24)
+Read small text on a big screen from a small window.
+
+### New
+- **Look closer.** In Ghost's own viewer, Ctrl+Alt+plus makes the picture larger in steps, up to four times. Move the mouse to look around; clicks land where you see them. Ctrl+Alt+minus goes back a step and Ctrl+Alt+0 shows everything again. Ctrl+Alt with the mouse wheel and the display menu do the same, and the bar shows how close you are.
+
+### Better
+- "Actual size" also slides along with the mouse without a jump at the edges.
+
+## 3.6.0 (2026-12-24)
+Safer in rare moments, and saved files are one click away.
+
+### New
+- When a file or a picture of the screen is saved on this computer, the note has a **Show folder** button.
+
+### Fixed
+- **A changed PIN counts at once.** A device that was already waiting to be checked could still get in with the old PIN during the second it was changed. Now it is asked for the new one.
+- **Damaged settings are never thrown away.** If neither the settings nor their spare copy can be read, Ghost starts afresh and keeps the old files beside the new ones. If another program holds the file for a moment, Ghost waits for it.
+- On Windows, a folder picked by accident among files is skipped quietly, as on other systems.
+- File names such as "con .txt", which Windows can't store, get another name.
+
+## 3.5.0 (2026-12-24)
+Wake a sleeping computer from the list.
+
+### New
+- **Wake:** a sleeping computer that Ghost has connected to before has a Wake button on its picture. Ghost sends the wake-up signal, sends it again every ten seconds, and connects by itself as soon as the computer answers. After two and a half minutes it says that it didn't work and what to check.
+
+### Good to know
+- This works on the same home network, for computers with waking over the network switched on (on a Mac: "Wake for network access"). The signal doesn't travel through Tailscale.
+
+## 3.4.0 (2026-12-24)
+Ghost's windows use the whole of a wide screen.
+
+### Better
+- **Connecting and the settings stand side by side** when Ghost's window is about 1540 points wide or more. No tabs, nothing hidden. Smaller windows keep their two tabs.
+- **Bigger pictures of your computers** in the viewer's list on a wide window, and sharper ones: the last picture of each is now kept at nearly twice the size.
+
+## 3.3.0 (2026-12-24)
+A smoother picture on big screens, and sharper text.
+
+### Better
+- **Smoother on wide screens.** Ghost now makes the next picture while the last one is still being packed. On one test machine with a 3440 × 1440 screen, scrolling went from about 21 to 25 pictures a second. A click shows after about 0.07 s; Ghost 2 took 0.14 s there.
+- **Still text gets really sharp.** Once the screen stands still, Ghost sends the fine detail in up to three steps. Before, small text could stay slightly soft after a big change.
+- **"Smooth" is made for video now:** it packs moving pictures more than twice as fast. The other settings stay best for text and scrolling.
+- **The menu of the connection says how it is doing in plain words,** and offers Data saver when the connection is slow.
+
+### For people who build Ghost
+- Building needs NASM now. Without it the video part was silently built several times slower; now the build stops and says so.
+
+## 3.2.0 (2026-12-24)
+Full screen now really means the other computer.
+
+### New
+- **The Windows key and Alt+Tab go over too** while you control a computer in full screen on Windows, just like Alt+F4 and Ctrl+Esc. Ctrl+Alt+Enter leaves full screen, and Ctrl+Alt+Del always stays with the computer you sit at. A short note says so each time.
+- **Connect when this opens:** choose it in a computer's menu, and Ghost goes straight to it when it's ready and nobody else is using it. Your choice from Ghost 2 comes along.
+- Ghost's windows open as large as you left them.
+- While Ghost connects, the last picture of that computer shows faintly behind the rain, so you can see at once which one it is.
+
+## 3.1.0 (2026-12-24)
+Control another computer from Ghost's own window on Windows and Linux, without a browser.
+
+### New
+- **Control another computer** is back in Ghost's window, now as a native one. Your computers stand side by side, each with the last picture of its screen and whether it is ready, in use, paused or off.
+- **Your list comes along.** Computers you added in Ghost 2, their remembered PINs and your viewer settings are brought over the first time you open it. (What you saved in a browser stays in that browser.) On Windows, remembered PINs are locked with your Windows account.
+- **Every key goes over,** also Tab, Esc and most shortcuts. Two stay here: Ctrl+Alt+Enter for full screen, and Ctrl+Alt+M to use the bar above the picture with only the keyboard.
+- When the other computer stops answering, the bar says so after three seconds instead of the picture just standing still.
+- Drop files on the picture to send them; copy and paste text and pictures both ways; save a picture of the screen; change its screen size; switch screens or computers; wake a computer that sleeps.
+
+### Good to know
+- The other computer's sound plays on Windows, not yet on Linux.
+- The Windows key and Alt+Tab still belong to the computer you sit at; the keyboard menu sends them. (Changed in 3.2.0.)
+
+## 3.0.0 (2026-12-24)
+Ghost for Windows and Linux is now one small native program. There is no web browser inside it any more: its window, its picture and its connection are Ghost's own. Your PIN, name and settings carry over, and your devices connect exactly as before.
+
+### New
+- **A new window.** How this PC is doing, and what you can do about it, stays in a panel on the left; how to connect and the settings are on the right. The rain, the green and the ghost are still there. It opens at once, stays sharp at every size, and can be used with only a keyboard or a screen reader.
+- **Closing the window really closes it.** Ghost itself keeps running by the clock and no longer carries a hidden window around.
+- A waiting update shows first in the settings, long PC names get smaller letters instead of being cut off, and "no network" has its own message.
+
+### Smaller and lighter
+- The Windows installer is about 9 MB (it was 104 MB), and the installed program is one file.
+- While it waits for a device it uses about 11 MB of memory instead of 213 MB, and it is ready in a hundredth of a second (measured on one Linux machine).
+- One program of a few parts takes the place of Electron, Chromium and Node.js, so there are far fewer things that need security updates.
+
+### Changed
+- The picture is always sent as H.264, made by the processor. Every phone, tablet and browser Ghost supports can show it.
+- **Linux:** the `.deb` stays; a `.tar.gz` that needs no installing takes the place of the `.AppImage`. The two lines for Ubuntu's sandbox are no longer needed.
+- "Control another computer" isn't in this window yet (it came back in 3.1.0). Until it is, open the other computer's address in your browser.
+
+### Not changed
+- The Mac app is still the Electron one, and so are the pages your phone and MacBook open. Those run inside a browser and have to stay web pages.
+
 ## 2.0.0 (2026-12-22)
 Ghost rebuilt from the ground up: the same app and settings, with new insides, proper Mac support and a long list of fixes. Your PIN, name and computer list carry over.
 

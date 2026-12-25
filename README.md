@@ -1,10 +1,10 @@
 # Ghost: free, private remote desktop
 
-![version](https://img.shields.io/badge/version-2.0.0-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
+![version](https://img.shields.io/badge/version-3.9.2-00FF41?labelColor=000000) ![license](https://img.shields.io/badge/license-MIT-00FF41?labelColor=000000)
 
 See and control your Windows PC or Mac from your iPhone, iPad, Android phone, Mac, or any computer's web browser, at home or away.
 Green-on-black "digital rain" look, and it works much like Jump Desktop: a list of your computers, touch gestures, a toolbar, keyboard keys, clipboard and file sending.
-Built with Electron, WebRTC and Capacitor. Ghost was called **NeonJump** until version 1.0.4.
+On Windows and Linux Ghost is one small native program written in Rust; the Mac app uses Electron, and the phone app Capacitor. They talk to each other over WebRTC. Ghost was called **NeonJump** until version 1.0.4.
 
 ## Download
 Get the latest files from the [**Releases page**](../../releases/latest):
@@ -14,7 +14,7 @@ Get the latest files from the [**Releases page**](../../releases/latest):
 | Windows PC (the computer you control) | `Ghost-Setup-<version>.exe` |
 | Mac (Apple chip: M1, M2, M3…) | `Ghost-<version>-arm64.dmg` |
 | Mac (Intel) | `Ghost-<version>.dmg` |
-| Linux | `ghost-desktop_<version>_amd64.deb` or `Ghost-<version>.AppImage` (see [Install (Linux)](#install-linux)) |
+| Linux | `ghost-desktop_<version>_amd64.deb` or `Ghost-<version>-linux-x64.tar.gz` (see [Install (Linux)](#install-linux)) |
 | Android | `Ghost-<version>-Android.apk` |
 | iPhone and iPad | Nothing to download: open the PC's address in Safari and add it to the Home Screen (see [SETUP-GUIDE.md](SETUP-GUIDE.md)). An app built with Xcode is optional. |
 | Any computer, without installing | `Ghost-Viewer-<version>.html`: the viewer in a single file. Double-click it to open it in your browser. |
@@ -34,21 +34,9 @@ On Ubuntu or Debian, the `.deb` is the easier choice. Open a Terminal in the fol
 ```bash
 sudo apt install ./ghost-desktop_<version>_amd64.deb
 ```
-Then open **Ghost** from the app menu, or run `ghost-desktop` in a Terminal. (A note at the end of the install about a download being "unsandboxed" is harmless.)
+Then open **Ghost** from the app menu, or run `ghost-desktop` in a Terminal.
 
-To use the `.AppImage` instead, first install FUSE 2, which AppImages need: `sudo apt install libfuse2t64` on Ubuntu 24.04 and later, `sudo apt install libfuse2` on Ubuntu 22.04. Then run:
-```bash
-chmod +x Ghost-<version>.AppImage
-./Ghost-<version>.AppImage
-```
-
-**Ubuntu 24.04 and later:** Ghost may close straight away, with "The SUID sandbox helper binary was found, but is not configured correctly" in the Terminal. Ubuntu 24.04 blocks the way Electron's security sandbox normally starts.
-- `.deb`: run these two lines once, and again after each Ghost update, then open Ghost again:
-  ```bash
-  sudo chown root:root /opt/Ghost/chrome-sandbox
-  sudo chmod 4755 /opt/Ghost/chrome-sandbox
-  ```
-- `.AppImage`: start it with `./Ghost-<version>.AppImage --no-sandbox`. This turns the sandbox off, so the `.deb` is the safer choice.
+To run it without installing, unpack the `.tar.gz` and start `ghost` in it.
 
 To share (be controlled from) a Linux PC, it must be signed in to an X11 session, because Ghost can only move the mouse and type through X11. On Ubuntu 24.04 and earlier, click the gear button on the sign-in screen and choose **Ubuntu on Xorg**. Ubuntu 25.10 and later (including Ubuntu 26.04 LTS) no longer offer an X11 session on the standard desktop, so there a Linux PC can't be controlled, unless it runs a desktop that still offers one. The PC's sound can only be shared from Windows.
 
@@ -59,18 +47,15 @@ Ghost/
 ├── .github/workflows/secret-scan.yml # Checks every push and pull request for keys or passwords
 ├── .github/dependabot.yml            # Suggests updates to the apps' parts once a week
 ├── README.md · SETUP-GUIDE.md · SECURITY.md · CHANGELOG.md · LICENSE · VERSION
-├── desktop/                          # The PC app (Windows; also macOS and Linux)
-│   ├── main.js                       #   the app: puts the parts below together
-│   ├── server.js · static.js · guard.js   # web server, connection set-up, PIN check and lockouts
-│   ├── input.js · keymap.js · native.js   # moves the mouse and types, lets go of stuck keys
-│   ├── native-mac/mouse.c            #   mouse events for a Mac (macOS wants double-clicks spelled out)
-│   ├── screens.js · displaymode.js   #   which screen is shown, and its size
-│   ├── clipboard.js · transfers.js   #   copy and paste, files and pictures
-│   ├── settings.js · tailscale.js    #   settings (PIN stored hashed), Tailscale status and secure link
-│   ├── macaccess.js · updater.js · wake.js · health.js · windows.js · tray.js   # one job each
-│   ├── engine/                       #   hidden window that captures the screen and streams it
-│   ├── dashboard/                    #   the Ghost window you see on the PC
-│   ├── public/                       #   the viewer your devices open (the PC serves it)
+├── native/                           # Ghost for Windows and Linux: one native program (Rust)
+│   ├── src/main.rs                   #   starts Ghost itself, or its window
+│   ├── src/host/                     #   the part by the clock: sign-in, live link, picture, input, files, updates
+│   ├── src/ui/                       #   the window: look, buttons, icons, rain
+│   ├── src/platform/                 #   everything only Windows or only Linux has
+│   └── assets/                       #   fonts and the ghost
+├── desktop/                          # The Mac app (Electron), the viewer, and the Windows installer
+│   ├── *.js · engine/ · dashboard/   #   the Mac app, in parts with one job each
+│   ├── public/                       #   the viewer your devices open (every Ghost serves it)
 │   ├── build/                        #   icons, tray icons and installer pictures
 │   └── installer/ghost.nsi           #   the Windows installer (per-user, replaces NeonJump)
 ├── mobile/                           # The phone app (iPhone via Xcode, Android .apk)
@@ -82,7 +67,11 @@ Ghost/
 
 | File | What it does |
 | --- | --- |
-| `desktop/main.js` | The PC app's main program. It connects the parts below: starting at sign-in, keeping the PC awake, notifications, and passing messages between the windows. |
+| `native/src/host/` | Ghost itself: the web server and PIN check (`web.rs`, `guard.rs`), the live link (`session.rs`), screen capture to H.264 (`picture.rs`), mouse and keys (`input.rs`, `keymap.rs`), clipboard, files, settings, Tailscale and updates. It has no window, so it works while nobody looks. |
+| `native/src/ui/` | Ghost's window, drawn by Ghost itself with egui. It talks to Ghost over a private local line (`host/link.rs`) and can come and go. |
+| `native/src/viewer/` | Controlling another computer from Ghost's own window: the list (`book.rs`, `old.rs` brings it over from Ghost 2), the connection (`link.rs`), the picture and everything your mouse and keyboard do on it (`screen.rs`, `keys.rs`, `clip.rs`). |
+| `native/src/platform/` | What each system does its own way: capture, input, tray, notifications, sleep, protected storage. |
+| `desktop/main.js` | The Mac app's main program. It connects the parts below: starting at sign-in, keeping the PC awake, notifications, and passing messages between the windows. |
 | `desktop/windows.js` · `tray.js` | Ghost's windows (and who may ask the app for what), and its icon by the clock. |
 | `desktop/server.js` | The small built-in server. It serves the viewer (`static.js`), checks the PIN and locks a device out after 5 wrong tries (`guard.js`), and introduces the device and the PC to each other. The picture and controls then flow directly between them, encrypted. On a home-Wi-Fi address this introduction, including the PIN, is not encrypted (see [SECURITY.md](SECURITY.md)). |
 | `desktop/input.js` | Moves the mouse and presses keys on the PC, and lets go of anything held down if a device goes quiet. `keymap.js` says which key is which on Windows, Mac and Linux; `native.js` is the only file that touches the input library. |
@@ -106,7 +95,7 @@ Ghost/
 | `tests/viewer/` · `tests/e2e/` | Automatic checks: the viewer in a real browser with a pretend PC, and the real app controlled by the real viewer. |
 | `tools/build-viewer.js` | Makes the one-file viewer, `Ghost-Viewer-<version>.html`, and copies it into the phone app. |
 | `tools/build-installer.js` | Makes the Windows installer with NSIS. |
-| `tools/brand-exe.js` | Gives `Ghost.exe` its icon, name and version, without needing Windows. |
+| `tools/build-native.js` · `licenses.js` | Build Ghost for Windows or Linux from `native/`, and list the open-source parts in it. |
 | `tools/make-icons.js` · `brand.js` | Draw every icon and installer picture from the ghost artwork. |
 | `SETUP-GUIDE.md` | The full step-by-step setup, including iPhone, Android and away-from-home use. |
 | `SECURITY.md` · `CHANGELOG.md` · `LICENSE` · `VERSION` | Security notes, what changed in each version, the MIT licence, and the current version number. |
@@ -127,14 +116,14 @@ Ghost on your PC runs a small web server (port 3000) and shares the screen. Your
 > **Safety:** never "port-forward" port 3000 on your router. Use Tailscale to connect from outside your home.
 
 ## Build it yourself
-First get the files: click **Code → Download ZIP** on this page and unzip it (or use `git clone`). The commands below start in that folder. You need **Node.js** (the LTS version, from nodejs.org).
+First get the files: click **Code → Download ZIP** on this page and unzip it (or use `git clone`). The commands below start in that folder. You need **Node.js** (the LTS version, from nodejs.org), and for Windows and Linux also **Rust** (rustup.rs), **CMake** and **NASM** (nasm.us).
 
-### Desktop (`cd desktop && npm install`)
-- **Windows installer:** `npm run build:win` → `dist/Ghost-Setup-<version>.exe`. Needs NSIS 3 for the last step: on Windows from nsis.sourceforge.io (or `choco install nsis`), on a Mac `brew install makensis`, on Ubuntu `sudo apt install nsis`. It also works on a Mac or Linux PC.
-- **macOS:** `npm run build:mac` on a Mac with Apple's command line tools (`xcode-select --install`). Then allow Ghost under System Settings › Privacy & Security › Screen Recording and Accessibility.
-- **Linux:** `npm run build:linux` (remote control needs an X11 session; that is the default on many desktops, see above)
+### Desktop (`cd desktop`)
+- **Windows installer:** `npm run build:win` → `dist/Ghost-Setup-<version>.exe`. Needs NSIS 3 for the last step (nsis.sourceforge.io, or `choco install nsis`). On Ubuntu it works too: `sudo apt install nsis mingw-w64`, `rustup target add x86_64-pc-windows-gnu`, then `node ../tools/build-native.js windows && node ../tools/build-installer.js`.
+- **Linux:** `npm run build:linux` → a `.deb` and a `.tar.gz` (remote control needs an X11 session, see above).
+- **macOS:** `npm install`, then `npm run build:mac` on a Mac with Apple's command line tools (`xcode-select --install`). Then allow Ghost under System Settings › Privacy & Security › Screen Recording and Accessibility.
 - **One-file viewer:** `npm run build:viewer` → `dist/Ghost-Viewer-<version>.html` (also copied into `mobile/www/`)
-- **Try it without installing:** `npm start`
+- **Try it without installing:** `cargo run` in `native/` (on a Mac: `npm start` in `desktop/`)
 
 ### iPhone app (optional, on a Mac with Xcode)
 Safari's **Add to Home Screen** gives you Ghost on the iPhone with no Xcode at all (see [SETUP-GUIDE.md](SETUP-GUIDE.md)). To build the app instead, you need **Xcode** (Mac App Store), **Node.js** and **CocoaPods**: install Homebrew from brew.sh, then run `brew install cocoapods`. If you ran `ios:setup` before installing CocoaPods, delete the `mobile/ios` folder and run it again.

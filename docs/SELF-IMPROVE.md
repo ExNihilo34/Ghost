@@ -36,6 +36,9 @@ If an idea is too big to test well, add it to the Ideas list with a plan and do 
 - merge your own pull request, push to `main`, or create tags. Jake merges.
 
 **Always:**
+- Know where things are: Ghost for Windows and Linux is `native/` (Rust); the Mac app is `desktop/*.js` (Electron); the viewer in `desktop/public/` is shared by both. A change to how devices connect belongs in both hosts.
+- For the native program: `cd native && cargo test`, then the whole app with
+  `cd tests && GHOST_APP=../native/target/debug/ghost xvfb-run -a -s "-screen 0 1280x900x24" npm run e2e`.
 - Run every check: `for f in desktop/*.js desktop/public/js/*.js desktop/dashboard/*.js desktop/engine/*.js tools/*.js; do node --check "$f"; done`
   and `node --test desktop/test/*.test.js`. Add a test for what you changed when you can.
   For the viewer (keys, touch, pinch): `cd tests && npm ci && npx playwright install chromium && npm test`.
@@ -47,7 +50,7 @@ If an idea is too big to test well, add it to the Ideas list with a plan and do 
   iPhone size) with Playwright. `tests/viewer/` shows how to open both without a real PC.
 - Raise the version number everywhere: `VERSION`, `desktop/package.json` and `mobile/package.json`
   (`npm version X.Y.Z --no-git-tag-version`), `VERSION` in `desktop/public/js/core.js`,
-  the README badge and the SETUP-GUIDE title. Then run `node tools/build-viewer.js` and commit
+  `version` in `native/Cargo.toml` (then `cargo check`, which updates `Cargo.lock`), the README badge and the SETUP-GUIDE title. Then run `node tools/build-viewer.js` and commit
   `mobile/www/index.html` too.
 - Add a `## X.Y.Z` section at the top of `CHANGELOG.md`, written for a non-technical reader.
 - Move what you did from "Ideas" to "Done" in `IMPROVEMENTS.md`, with the date and version, and update the scorecard.

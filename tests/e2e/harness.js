@@ -63,7 +63,7 @@ async function start({ port = 3900 + Math.floor(Math.random() * 90), env = {} } 
 
   try {
     await until('Ghost to share its screen', async () => (await info()).sharing, 40000);
-    targetBrowser = await chromium.launch({ headless: false, args: ['--kiosk', '--window-position=0,0', '--window-size=1280,900', '--no-first-run', '--disable-infobars'] });
+    targetBrowser = await chromium.launch({ headless: false, args: ['--kiosk', '--window-position=0,0', `--window-size=${process.env.TARGET_SIZE || '1280,900'}`, '--no-first-run', '--disable-infobars'] });
     const target = await (await targetBrowser.newContext({ viewport: null })).newPage();
     await target.goto(`file://${path.join(__dirname, 'target.html')}`);
     viewerBrowser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });

@@ -6,6 +6,7 @@ mobile/node_modules/
 # Build outputs
 dist/
 desktop/dist/
+native/target/
 desktop/native-mac/mouse.node
 mobile/android/
 mobile/ios/
@@ -33,3 +34,7 @@ config.local.*
 Backups/
 *.zip
 *.bak
+
+# Notes about one work session on one computer
+.session/
+native/THIRD-PARTY.txt
