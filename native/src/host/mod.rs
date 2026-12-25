@@ -90,6 +90,8 @@ impl Hub {
             Ok(h) => (h, None),
             Err(e) => { log!("Mouse and keyboard control isn't available: {e}"); (Box::new(NoHands) as Box<dyn input::Hands>, Some(e)) }
         };
+        #[cfg(target_os = "macos")]
+        let trouble = trouble.or_else(platform::trouble);
         let alarm = Desk(me.clone());
         let guard = Guard::new(move |a, address| if let Some(h) = alarm.hub() { h.alarm(a, address) });
         let copied = Desk(me.clone());
@@ -119,8 +121,18 @@ impl Hub {
     pub fn host_state(&self) -> Value {
         let s = self.state.get();
         let mut v = json!({"type": "host-state", "locked": s.locked, "away": s.away, "input": s.trouble.is_none()});
-        if s.trouble.is_some() { v["guide"] = json!({"title": "Mouse and keyboard aren’t available", "steps": ["Restart Ghost on that computer.", "If it stays like this, restart the computer."]}) }
+        if let Some(t) = &s.trouble {
+            let steps = if cfg!(target_os = "macos") { json!([t]) } else { json!(["Restart Ghost on that computer.", "If it stays like this, restart the computer."]) };
+            v["guide"] = json!({"title": "Mouse and keyboard aren’t available", "steps": steps});
+        }
         v
+    }
+    /// Something the system doesn't allow (yet), or allows now.
+    #[cfg(target_os = "macos")]
+    pub fn set_trouble(&self, t: Option<String>) {
+        self.state.get().trouble = t;
+        self.tell_live(Tell::HostState);
+        self.changed();
     }
     pub fn health(&self) -> Value { self.health.get().read() }
     /// Everything the window shows.
@@ -140,7 +152,7 @@ impl Hub {
         let has_pin = self.store.get().has_pin();
         let title = if s.server_error.is_some() || s.trouble.is_some() { "Ghost needs attention".into() }
             else if let Some(d) = &device { format!("{d} is connected") }
-            else if s.want_sharing { if s.ready { "Sharing this PC" } else { "Starting…" }.into() }
+            else if s.want_sharing { if s.ready { if cfg!(target_os = "macos") { "Sharing this Mac" } else { "Sharing this PC" } } else { "Starting…" }.into() }
             else if has_pin { "Sharing paused".into() } else { "Set a PIN to start sharing".into() };
         let look = if device.is_some() { Look::Live } else if s.want_sharing && s.ready { Look::On } else { Look::Off };
         Tray { title, look, device, can_share: has_pin && s.server_error.is_none(), want_sharing: s.want_sharing, update: self.updater.get().map(|u| u.state()).filter(|u| u.phase == "ready").and_then(|u| u.latest) }
@@ -175,7 +187,7 @@ impl Hub {
         log!("Connected: {} {} from {}", device.name, device.browser, device.address);
         self.store.get().remember(Visit { name: device.name.clone(), kind: device.kind.clone(), address: device.address.clone(), at: since, until: 0 }, false);
         let (tell_owner, share_clip) = { let s = self.store.get(); (s.is("notifyOnConnect"), s.is("clipboardSync")) };
-        if tell_owner { platform::notify(&format!("{} connected", device.name), &format!("{} can now see and control this PC. Open Ghost to disconnect it.", device.name), None) }
+        if tell_owner { platform::notify(&format!("{} connected", device.name), &format!("{} can now see and control this {}. Open Ghost to disconnect it.", device.name, if cfg!(target_os = "macos") { "Mac" } else { "PC" }), None) }
         if share_clip { self.clip.start() }
         self.keep_awake();
         self.changed();
@@ -342,7 +354,7 @@ impl Hub {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub enum Power { Locked, Unlocked, Sleep, Shutdown, Awake }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look { Off, On, Live }

@@ -1,7 +1,8 @@
-//! Everything that is done differently on Windows and Linux. Both files offer the same functions.
-#[cfg(windows)]
+//! Everything that is done differently on Windows, Macs and Linux. The three files offer the same functions.
+#[cfg(any(windows, target_os = "macos"))]
+#[cfg_attr(target_os = "macos", allow(dead_code))]      // a Mac hears itself another way (mac.rs)
 mod sound;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub use sound::speaker;
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
@@ -9,6 +10,11 @@ mod imp;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod imp;
+#[cfg(target_os = "macos")]
+#[path = "mac.rs"]
+mod imp;
+#[cfg(target_os = "macos")]
+pub mod mac_try;
 pub use imp::*;
 
 use crate::util::now_ms;
@@ -31,6 +37,7 @@ pub trait Capture {
     fn waits(&self) -> bool { true }
 }
 
+#[cfg_attr(target_os = "macos", allow(dead_code))]      // macOS draws it itself
 /// Draws a pointer (premultiplied blue, green, red, alpha) over a picture, cut off at the edges.
 pub fn draw_pointer(to: &mut [u8], stride: usize, size: (u32, u32), at: (i32, i32), p: &[u32], pw: usize) {
     if pw == 0 { return }

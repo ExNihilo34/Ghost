@@ -29,6 +29,8 @@ pub trait Hands: Send {
     fn key(&mut self, key: Key, down: bool) -> bool;
     /// Types any character, also ones no key has.
     fn text(&mut self, text: &str);
+    /// A Mac: ⌘ goes with C, V and X, and `scroll` gets pixels instead of notches.
+    fn mac(&self) -> bool { false }
 }
 
 /// What input needs from the rest of Ghost.
@@ -152,8 +154,8 @@ impl Worker {
     fn mouse_down(&mut self, e: &Value) {
         let Some(b) = Self::button_of(e) else {
             match e.get("button").and_then(Value::as_u64) {      // the mouse's own "back" and "forward" buttons
-                Some(3) => self.press(&["AltLeft", "ArrowLeft"]),
-                Some(4) => self.press(&["AltLeft", "ArrowRight"]),
+                Some(3) => self.press(if self.hands.mac() { &["MetaLeft", "BracketLeft"] } else { &["AltLeft", "ArrowLeft"] }),
+                Some(4) => self.press(if self.hands.mac() { &["MetaLeft", "BracketRight"] } else { &["AltLeft", "ArrowRight"] }),
                 _ => {}
             }
             return;
@@ -176,6 +178,13 @@ impl Worker {
     // Viewers send about 100 per wheel "notch". Whole notches only: many programs ignore less. The
     // rest is kept for next time.
     fn scroll(&mut self, dx: f64, dy: f64) {
+        if self.hands.mac() {
+            // What is less than a pixel is kept as well.
+            let px = |rest: &mut f64, d: f64| { *rest += d; let n = rest.round(); *rest -= n; n.clamp(-1200.0, 1200.0) as i32 };
+            let (x, y) = (px(&mut self.rest.0, dx), px(&mut self.rest.1, dy));
+            if x != 0 || y != 0 { self.hands.scroll(x, y) }
+            return;
+        }
         let whole = |rest: &mut f64, d: f64| { *rest += d; let n = (*rest / 100.0).trunc(); *rest -= n * 100.0; n.clamp(-10.0, 10.0) as i32 };
         let (nx, ny) = (whole(&mut self.rest.0, dx), whole(&mut self.rest.1, dy));
         if nx != 0 || ny != 0 { self.hands.scroll(nx, ny) }
@@ -194,6 +203,8 @@ impl Worker {
         let done: Vec<Key> = keys.iter().copied().filter(|k| self.key(k, true)).collect();
         for k in done.into_iter().rev() { self.key(k, false); }
     }
+    /// The key that goes with C, V and X here.
+    fn command(&self) -> (Key, Role) { if self.hands.mac() { ("MetaLeft", Role::Meta) } else { ("ControlLeft", Role::Control) } }
     fn holds(&self, r: Role) -> bool { self.held.iter().any(|(_, k)| role(k) == Some(r)) }
     fn holds_shortcut(&self) -> bool { [Role::Control, Role::Alt, Role::Meta].iter().any(|r| self.holds(*r)) }
 
@@ -208,7 +219,7 @@ impl Worker {
         if let Some((id, k)) = self.resolve(code, name) {
             if !self.key(k, true) { return }
             if !self.held.iter().any(|(i, _)| *i == id) { self.held.push((id, k)) }
-            if matches!(k, "KeyC" | "KeyX") && self.holds(Role::Control) { self.world.copied() }
+            if matches!(k, "KeyC" | "KeyX") && self.holds(self.command().1) { self.world.copied() }
         } else if name.chars().count() == 1 { self.type_text(name) }      // a character with no key here (accents, emoji...)
     }
     fn key_up(&mut self, code: &str, name: &str) {
@@ -228,7 +239,7 @@ impl Worker {
         let keys: Vec<Key> = list.as_array().into_iter().flatten().take(5).filter_map(Value::as_str).filter_map(|s| by_code(s).or_else(|| by_name(s)).or_else(|| by_char(s))).collect();
         if keys.is_empty() { return }
         self.press(&keys);
-        if matches!(keys.last(), Some(&"KeyC" | &"KeyX")) && keys.iter().any(|k| role(k) == Some(Role::Control)) { self.world.copied() }
+        if matches!(keys.last(), Some(&"KeyC" | &"KeyX")) && keys.iter().any(|k| role(k) == Some(self.command().1)) { self.world.copied() }
     }
 
     // ---------- text ----------
@@ -247,7 +258,8 @@ impl Worker {
     fn paste(&mut self, value: &str) {
         if !value.is_empty() { self.world.set_clipboard(cut(value, MAX_CLIPBOARD).into()) }
         std::thread::sleep(PASTE_SETTLE);
-        if self.holds(Role::Control) { self.press(&["KeyV"]) } else { self.press(&["ControlLeft", "KeyV"]) }
+        let (key, r) = self.command();
+        if self.holds(r) { self.press(&["KeyV"]) } else { self.press(&[key, "KeyV"]) }
     }
 
     fn let_go(&mut self) {
@@ -284,13 +296,14 @@ mod tests {
     use serde_json::json;
 
     type Did = Arc<Mutex<Vec<String>>>;
-    struct Pretend(Did);
+    struct Pretend(Did, bool);
     impl Hands for Pretend {
         fn move_to(&mut self, x: i32, y: i32) { self.0.get().push(format!("move {x},{y}")) }
         fn button(&mut self, b: Button, down: bool) { self.0.get().push(format!("{b:?} {}", if down { "down" } else { "up" })) }
         fn scroll(&mut self, x: i32, y: i32) { self.0.get().push(format!("scroll {x},{y}")) }
         fn key(&mut self, k: Key, down: bool) -> bool { if k == "F24" { return false } self.0.get().push(format!("{k} {}", if down { "down" } else { "up" })); true }
         fn text(&mut self, t: &str) { self.0.get().push(format!("type {t}")) }
+        fn mac(&self) -> bool { self.1 }
     }
     struct Desk(Did);
     impl World for Desk {
@@ -299,7 +312,8 @@ mod tests {
         fn copied(&self) { self.0.get().push("copied".into()) }
     }
     struct C { input: Input, did: Did }
-    fn make() -> C { let did = Did::default(); C { input: Input::new(Box::new(Pretend(did.clone())), Arc::new(Desk(did.clone()))), did } }
+    fn on(mac: bool) -> C { let did = Did::default(); C { input: Input::new(Box::new(Pretend(did.clone(), mac)), Arc::new(Desk(did.clone()))), did } }
+    fn make() -> C { on(false) }
     impl C {
         fn run(&self, events: &[Value]) -> Vec<String> {
             self.did.get().clear();
@@ -346,6 +360,15 @@ mod tests {
         assert_eq!(make().run(&[down("ControlLeft", ""), paste]), ["ControlLeft down", "clipboard hi", "KeyV down", "KeyV up"], "a held Ctrl isn't pressed twice");
         assert!(make().run(&[json!({"type": "combo", "keys": ["ControlLeft", "KeyC"]})]).contains(&"copied".into()));
         assert!(!make().run(&[json!({"type": "combo", "keys": ["MetaLeft", "KeyC"]})]).contains(&"copied".into()));
+    }
+    #[test]
+    fn a_mac_gets_its_own_shortcuts_and_scrolls_smoothly() {
+        assert_eq!(on(true).run(&[json!({"type": "paste", "text": "hi"})]), ["clipboard hi", "MetaLeft down", "KeyV down", "KeyV up", "MetaLeft up"]);
+        assert!(on(true).run(&[down("MetaLeft", ""), down("KeyC", "c")]).contains(&"copied".into()));
+        assert!(!on(true).run(&[down("ControlLeft", ""), down("KeyC", "c")]).contains(&"copied".into()), "Ctrl+C copies nothing on a Mac");
+        assert_eq!(on(true).run(&[json!({"type": "mousedown", "button": 3})]), ["MetaLeft down", "BracketLeft down", "BracketLeft up", "MetaLeft up"]);
+        let w = |dx: f64, dy: f64| json!({"type": "wheel", "deltaX": dx, "deltaY": dy});
+        assert_eq!(on(true).run(&[w(0.0, 7.4), w(0.0, 0.4), w(-3.0, 0.0), w(0.0, 1e9)]), ["scroll 0,7", "scroll 0,1", "scroll -3,0", "scroll 0,1200"]);
     }
     #[test]
     fn letters_dont_stay_stuck_when_the_modifier_is_let_go() {
