@@ -234,7 +234,7 @@ pub fn reset_mode(id: &str) -> Result<(), String> {
 #[derive(Default)]
 struct Pointer { px: Vec<u32>, w: usize, at: (i32, i32), shown: bool }
 
-struct Dup { ctx: ID3D11DeviceContext, dup: IDXGIOutputDuplication, copy: ID3D11Texture2D, size: (u32, u32), pic: Vec<u8>, p: Pointer, drawn: Option<RECT>, first: bool }
+struct Dup { ctx: ID3D11DeviceContext, dup: IDXGIOutputDuplication, copy: ID3D11Texture2D, size: (u32, u32), pic: Vec<u8>, p: Pointer, drawn: Option<RECT>, base: Vec<u8> }
 fn duplicate(s: &Screen) -> Result<Dup, String> {
     unsafe {
         let factory: IDXGIFactory1 = CreateDXGIFactory1().map_err(e)?;
@@ -252,7 +252,9 @@ fn duplicate(s: &Screen) -> Result<Dup, String> {
                 let t = D3D11_TEXTURE2D_DESC { Width: s.width, Height: s.height, MipLevels: 1, ArraySize: 1, Format: DXGI_FORMAT_B8G8R8A8_UNORM, SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, Usage: D3D11_USAGE_STAGING, BindFlags: 0, CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32, MiscFlags: 0 };
                 let mut copy = None;
                 dev.CreateTexture2D(&t, None, Some(&mut copy)).map_err(e)?;
-                return Ok(Dup { ctx, dup, copy: copy.ok_or("no room for the picture")?, size: (s.width, s.height), pic: vec![0; s.width as usize * s.height as usize * 4], p: Pointer::default(), drawn: None, first: true });
+                // Until Windows draws this screen again (it doesn't while the monitor is off), the older way knows what is on it.
+                let base = gdi(s).and_then(|mut g| { g.pointer = false; g.look(Duration::ZERO)?; Ok(std::mem::take(&mut g.last)) }).unwrap_or_else(|_| vec![0; s.width as usize * s.height as usize * 4]);
+                return Ok(Dup { ctx, dup, copy: copy.ok_or("no room for the picture")?, size: (s.width, s.height), pic: base.clone(), p: Pointer::default(), drawn: None, base });
             }
         }
         Err("this screen isn't connected to a graphics card".into())
@@ -281,10 +283,17 @@ impl Dup {
         Ok(())
     }
     /// Takes the clean picture (all of it, or the part under the old pointer) and draws the pointer on it.
+    /// The clean picture is `base` until Windows has handed out a real one.
     fn compose(&mut self, all: bool) -> Result<(), String> {
         let (w, h) = (self.size.0 as i32, self.size.1 as i32);
         let area = if all { Some(RECT { left: 0, top: 0, right: w, bottom: h }) } else { self.drawn };
-        if let Some(r) = area {
+        if let Some(r) = area && !self.base.is_empty() {
+            for y in r.top..r.bottom {
+                let row = y as usize * w as usize * 4;
+                let part = row + r.left as usize * 4..row + r.right as usize * 4;
+                self.pic[part.clone()].copy_from_slice(&self.base[part]);
+            }
+        } else if let Some(r) = area {
             let mut m = D3D11_MAPPED_SUBRESOURCE::default();
             unsafe {
                 self.ctx.Map(&self.copy, 0, D3D11_MAP_READ, 0, Some(&mut m)).map_err(e)?;
@@ -313,10 +322,7 @@ impl Capture for Dup {
         loop {
             let left = end.saturating_duration_since(Instant::now()).as_millis() as u32;
             match unsafe { self.dup.AcquireNextFrame(left, &mut i, &mut res) } {
-                Err(x) if x.code() == DXGI_ERROR_WAIT_TIMEOUT => {
-                    // A screen that never changes still owes its first picture.
-                    return Ok(Got::Same);
-                }
+                Err(x) if x.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(Got::Same),
                 Err(x) => return Err(e(x)),
                 Ok(()) => {}
             }
@@ -328,8 +334,9 @@ impl Capture for Dup {
                     moved = true;
                 }
                 if i.PointerShapeBufferSize > 0 { self.pointer(i.PointerShapeBufferSize)?; moved = true }
-                let fresh = i.LastPresentTime != 0 || self.first;
-                if fresh && let Some(r) = &res { unsafe { self.ctx.CopyResource(&self.copy, &r.cast::<ID3D11Texture2D>()?) }; self.first = false }
+                // What comes first often carries no picture yet, only the pointer: all of it is black.
+                let fresh = i.LastPresentTime != 0;
+                if fresh && let Some(r) = &res { unsafe { self.ctx.CopyResource(&self.copy, &r.cast::<ID3D11Texture2D>()?) }; self.base = Vec::new() }
                 Ok((fresh, moved))
             };
             let r = change();
@@ -343,7 +350,7 @@ impl Capture for Dup {
 }
 
 /// The older way, for computers without a graphics driver (and screens turned on their side).
-struct Gdi { screen: HDC, mem: HDC, bmp: HBITMAP, old: HGDIOBJ, bits: *mut u8, last: Vec<u8>, s: Screen }
+struct Gdi { screen: HDC, mem: HDC, bmp: HBITMAP, old: HGDIOBJ, bits: *mut u8, last: Vec<u8>, s: Screen, pointer: bool }
 fn gdi(s: &Screen) -> Result<Gdi, String> {
     unsafe {
         let screen = GetDC(None);
@@ -352,7 +359,7 @@ fn gdi(s: &Screen) -> Result<Gdi, String> {
         let mut bits = std::ptr::null_mut();
         let bmp = CreateDIBSection(Some(screen), &info, DIB_RGB_COLORS, &mut bits, None, 0).map_err(e)?;
         let old = SelectObject(mem, bmp.into());
-        Ok(Gdi { screen, mem, bmp, old, bits: bits.cast(), last: vec![], s: s.clone() })
+        Ok(Gdi { screen, mem, bmp, old, bits: bits.cast(), last: vec![], s: s.clone(), pointer: true })
     }
 }
 impl Capture for Gdi {
@@ -363,7 +370,7 @@ impl Capture for Gdi {
             unsafe {
                 BitBlt(self.mem, 0, 0, s.width as i32, s.height as i32, Some(self.screen), s.x, s.y, SRCCOPY | CAPTUREBLT).map_err(e)?;
                 let mut c = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
-                if GetCursorInfo(&mut c).is_ok() && c.flags == CURSOR_SHOWING {
+                if self.pointer && GetCursorInfo(&mut c).is_ok() && c.flags == CURSOR_SHOWING {
                     let mut i = ICONINFO::default();
                     if GetIconInfo(c.hCursor.into(), &mut i).is_ok() {
                         let _ = DrawIconEx(self.mem, c.ptScreenPos.x - s.x - i.xHotspot as i32, c.ptScreenPos.y - s.y - i.yHotspot as i32, c.hCursor.into(), 0, 0, 0, None, DI_NORMAL);
@@ -385,10 +392,15 @@ impl Capture for Gdi {
 impl Drop for Gdi { fn drop(&mut self) { unsafe { SelectObject(self.mem, self.old); let _ = DeleteObject(self.bmp.into()); let _ = DeleteDC(self.mem); ReleaseDC(None, self.screen); } } }
 
 pub fn capture(s: &Screen) -> Result<Box<dyn Capture>, String> {
-    static SAID: std::sync::Once = std::sync::Once::new();
+    static SAID: Mutex<String> = Mutex::new(String::new());
+    light_up();
     match duplicate(s) {
         Ok(d) => Ok(Box::new(d)),
-        Err(e) => { SAID.call_once(|| log!("The fast way to read the screen isn't available ({e}); using the older one")); Ok(Box::new(gdi(s)?)) }
+        Err(e) => {
+            let mut said = SAID.get();
+            if *said != e { log!("The fast way to read the screen isn't available ({e}); using the older one"); *said = e }
+            Ok(Box::new(gdi(s)?))
+        }
     }
 }
 
@@ -502,8 +514,12 @@ fn introduce() {
     if let Some(i) = std::env::current_exe().ok().map(|p| p.with_file_name("icon.png")).filter(|p| p.exists()) { set(w!("IconUri"), &i.to_string_lossy()) }
 }
 
+/// Switches on monitors that went dark by themselves. Asking to keep them on (below) doesn't do that,
+/// and while they are off Windows draws nothing new: the picture would be black or stand still.
+fn light_up() { unsafe { SetThreadExecutionState(ES_DISPLAY_REQUIRED); } }
 static AWAKE: Mutex<(isize, bool, bool)> = Mutex::new((0, false, false));
 pub fn keep_awake(system: bool, screen: bool) {
+    if screen { light_up() }
     let mut a = AWAKE.get();
     unsafe {
         if a.0 == 0 {
