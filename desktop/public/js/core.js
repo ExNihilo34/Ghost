@@ -1,7 +1,7 @@
 // Ghost viewer: environment, storage, and the small UI kit every screen uses.
 'use strict';
 
-const VERSION = '3.9.3';
+const VERSION = '3.10.0';
 // Is version a ("1.10.0") newer than version b ("1.9.3")?
 function isNewerVersion(a, b) {
   const x = String(a || '').split('.').map(Number);
@@ -57,7 +57,7 @@ const DEFAULT_SETTINGS = {
   sound: true,
   showStats: false,
   rain: true,
-  scale: 'fit',            // fit | actual (computers)
+  scale: 'fit',            // fit | fill | actual (computers)
   localCursor: 'dot',      // dot | arrow | none
   clipboardSync: true,
   keepAwake: true,
@@ -108,7 +108,9 @@ function cleanComputer(c) {
     seen: typeof c.seen === 'string' && /^\d+\.\d+\.\d+$/.test(c.seen) ? c.seen : '',
     // What it runs (Windows, macOS, Linux), and whether to fit its screen to this device each time.
     platform: ['win32', 'darwin', 'linux'].includes(c.platform) ? c.platform : '',
-    autoFit: !!c.autoFit
+    autoFit: !!c.autoFit,
+    // The shape of its screen (width divided by height), so its picture in the list isn't cropped.
+    shape: Number(c.shape) > 0.3 && Number(c.shape) < 6 ? Number(c.shape) : 0
   };
 }
 

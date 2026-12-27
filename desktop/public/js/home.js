@@ -104,9 +104,11 @@ function subline(c) {
 function computerTile(c, index) {
   const st = stateOf(c);
   const thumbData = store.getRaw(thumbKey(c.id));
-  const thumb = h('div', { class: 'thumb' },
-    thumbData && /^data:image\//.test(thumbData)
-      ? h('img', { src: thumbData, alt: '', draggable: 'false', decoding: 'async' })
+  const hasPicture = !!thumbData && /^data:image\//.test(thumbData);
+  const picture = hasPicture ? h('img', { src: thumbData, alt: '', draggable: 'false', decoding: 'async' }) : null;
+  const thumb = h('div', { class: `thumb${hasPicture ? '' : ' no-picture'}` },
+    hasPicture
+      ? picture
       : h('div', { class: 'thumb-empty' }, h('div', { class: 'thumb-glyphs', 'aria-hidden': 'true' }, glyphField(c.id)), icon('ghost-mark')),
     h('span', { class: 'thumb-status pill' }, h('span', { class: `dot ${STATE_DOT[st]}` }), h('span', { class: 'st-text' }, STATE_TEXT[st])),
     c.platform ? h('span', { class: 'thumb-system pill' }, hostKind(c.platform).system) : null,
@@ -129,6 +131,12 @@ function computerTile(c, index) {
       h('div', { class: 'c-sub mono' }, subline(c))),
     h('span', { class: 'c-state pill' }, h('span', { class: `dot ${STATE_DOT[st]}` }), h('span', { class: 'st-text' }, STATE_TEXT[st])),
     more));
+
+  // Where there is one computer to a row (phones), the picture has the shape of the real screen:
+  // an ultrawide one is shown whole, not cut off at both ends. Pictures saved before 3.10 tell their shape once loaded.
+  const shapeAs = (ratio) => thumb.style.setProperty('--shape', String(clamp(ratio, 1.2, 3.6)));
+  if (hasPicture && c.shape) shapeAs(c.shape);
+  else if (hasPicture) picture.addEventListener('load', () => { if (picture.naturalHeight) shapeAs(picture.naturalWidth / picture.naturalHeight); }, { once: true });
 
   more.addEventListener('click', (e) => { e.stopPropagation(); computerMenu(c, more); });
   tile.addEventListener('click', () => {

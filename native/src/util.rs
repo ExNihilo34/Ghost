@@ -58,7 +58,12 @@ pub fn app_data() -> PathBuf {
 }
 /// Ghost's own folder: settings, logs and downloads of updates.
 pub fn data_dir() -> PathBuf {
-    match test_dir() { Some(d) => d.join("userData"), None => app_data().join("Ghost") }
+    match test_dir() {
+        Some(d) => d.join("userData"),
+        // The unit tests keep their settings and log out of the real Ghost folder.
+        None if cfg!(test) => std::env::temp_dir().join(format!("ghost-unit-tests-{}", std::process::id())),
+        None => app_data().join("Ghost"),
+    }
 }
 pub fn received_dir() -> PathBuf {
     test_dir().map(|d| d.join("downloads")).unwrap_or_else(crate::platform::downloads).join("Ghost")

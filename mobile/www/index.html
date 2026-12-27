@@ -447,6 +447,13 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   .home-title h1 { font-size: 22px; }
   .computers { grid-template-columns: 1fr; gap: 14px; }
   .search { width: 150px; }
+  /* One computer to a row: its picture takes the shape of the real screen, and one without a picture stays low,
+     so two or three computers fit on a phone without scrolling. */
+  .computers:not(.list) .thumb { aspect-ratio: var(--shape, 16 / 10); }
+  .computers:not(.list) .thumb.no-picture { aspect-ratio: 5 / 2; }
+  /* Couldn't connect: the way forward first and full width, the other two side by side below it. */
+  .conn-actions .btn { flex: 1 1 40%; }
+  .conn-actions .btn-primary { flex-basis: 100%; order: -1; }
 }
 /* A phone on its side: smaller tiles, so the names show without scrolling. */
 @media (max-height: 480px) and (min-width: 561px) {
@@ -595,8 +602,11 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .session:not(.touch) [data-touch] { display: none; }
 
 @media (max-width: 560px) {
-  .toolbar .icon-btn { width: 36px; height: 36px; }
-  .tb-status { max-width: 128px; padding: 0 8px; }
+  /* Every button stays on screen, however many there are: the name gives way first, then the buttons narrow a little. */
+  .toolbar { max-width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .toolbar .icon-btn { width: 36px; height: 36px; flex: 0 1 36px; min-width: 26px; }
+  .tb-status { max-width: 128px; padding: 0 8px; flex: 0 20 auto; min-width: 26px; }
+  .tb-sep { margin: 0 3px; }
   .tb-rtt { display: none; }
 }
 @media (max-width: 400px) {
@@ -859,6 +869,7 @@ p.small { font-size: 12px; line-height: 1.5; }
         <button class="icon-btn" data-act="clipboard" title="Clipboard" aria-label="Clipboard"><svg><use href="#i-clipboard"/></svg></button>
         <button class="icon-btn" data-act="files" title="Files: send to the PC or get from it" data-say-title="Files: send to the PC or get from it" aria-label="Files"><svg><use href="#i-upload"/></svg></button>
         <button class="icon-btn" data-act="quality" title="Picture and sound" aria-label="Picture and sound"><svg><use href="#i-sliders"/></svg></button>
+        <button class="icon-btn" data-act="fill" data-touch title="Fill the screen" aria-label="Fill the screen" hidden><svg><use id="fillIcon" href="#i-fill"/></svg></button>
         <button class="icon-btn" data-act="scale" data-desktop title="Fit to window / actual size" aria-label="Scale"><svg><use id="scaleIcon" href="#i-fit"/></svg></button>
         <button class="icon-btn" data-act="fullscreen" data-desktop title="Full screen" aria-label="Full screen"><svg><use id="fsIcon" href="#i-expand"/></svg></button>
         <span class="tb-sep"></span>
@@ -917,6 +928,7 @@ p.small { font-size: 12px; line-height: 1.5; }
       <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15"/></symbol>
       <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 4v6M5 14v6M12 4v3M12 11v9M19 4v9M19 17v3"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="9" r="2"/><circle cx="19" cy="15" r="2"/></symbol>
       <symbol id="i-fit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><rect x="8" y="8.5" width="8" height="7" rx="1"/></symbol>
+      <symbol id="i-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path d="M12 7.5v9M9.6 9.9 12 7.5l2.4 2.4M9.6 14.1 12 16.5l2.4-2.4"/></symbol>
       <symbol id="i-actual" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M8 9.5v5M8 9.5l-1.2.8M15.5 9.5v5M15.5 9.5l-1.2.8M11.75 11v.01M11.75 14v.01"/></symbol>
       <symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
       <symbol id="i-shrink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
@@ -1061,7 +1073,7 @@ p.small { font-size: 12px; line-height: 1.5; }
 // Ghost viewer: environment, storage, and the small UI kit every screen uses.
 'use strict';
 
-const VERSION = '3.9.3';
+const VERSION = '3.10.0';
 // Is version a ("1.10.0") newer than version b ("1.9.3")?
 function isNewerVersion(a, b) {
   const x = String(a || '').split('.').map(Number);
@@ -1117,7 +1129,7 @@ const DEFAULT_SETTINGS = {
   sound: true,
   showStats: false,
   rain: true,
-  scale: 'fit',            // fit | actual (computers)
+  scale: 'fit',            // fit | fill | actual (computers)
   localCursor: 'dot',      // dot | arrow | none
   clipboardSync: true,
   keepAwake: true,
@@ -1168,7 +1180,9 @@ function cleanComputer(c) {
     seen: typeof c.seen === 'string' && /^\d+\.\d+\.\d+$/.test(c.seen) ? c.seen : '',
     // What it runs (Windows, macOS, Linux), and whether to fit its screen to this device each time.
     platform: ['win32', 'darwin', 'linux'].includes(c.platform) ? c.platform : '',
-    autoFit: !!c.autoFit
+    autoFit: !!c.autoFit,
+    // The shape of its screen (width divided by height), so its picture in the list isn't cropped.
+    shape: Number(c.shape) > 0.3 && Number(c.shape) < 6 ? Number(c.shape) : 0
   };
 }
 
@@ -1954,9 +1968,11 @@ function subline(c) {
 function computerTile(c, index) {
   const st = stateOf(c);
   const thumbData = store.getRaw(thumbKey(c.id));
-  const thumb = h('div', { class: 'thumb' },
-    thumbData && /^data:image\//.test(thumbData)
-      ? h('img', { src: thumbData, alt: '', draggable: 'false', decoding: 'async' })
+  const hasPicture = !!thumbData && /^data:image\//.test(thumbData);
+  const picture = hasPicture ? h('img', { src: thumbData, alt: '', draggable: 'false', decoding: 'async' }) : null;
+  const thumb = h('div', { class: `thumb${hasPicture ? '' : ' no-picture'}` },
+    hasPicture
+      ? picture
       : h('div', { class: 'thumb-empty' }, h('div', { class: 'thumb-glyphs', 'aria-hidden': 'true' }, glyphField(c.id)), icon('ghost-mark')),
     h('span', { class: 'thumb-status pill' }, h('span', { class: `dot ${STATE_DOT[st]}` }), h('span', { class: 'st-text' }, STATE_TEXT[st])),
     c.platform ? h('span', { class: 'thumb-system pill' }, hostKind(c.platform).system) : null,
@@ -1979,6 +1995,12 @@ function computerTile(c, index) {
       h('div', { class: 'c-sub mono' }, subline(c))),
     h('span', { class: 'c-state pill' }, h('span', { class: `dot ${STATE_DOT[st]}` }), h('span', { class: 'st-text' }, STATE_TEXT[st])),
     more));
+
+  // Where there is one computer to a row (phones), the picture has the shape of the real screen:
+  // an ultrawide one is shown whole, not cut off at both ends. Pictures saved before 3.10 tell their shape once loaded.
+  const shapeAs = (ratio) => thumb.style.setProperty('--shape', String(clamp(ratio, 1.2, 3.6)));
+  if (hasPicture && c.shape) shapeAs(c.shape);
+  else if (hasPicture) picture.addEventListener('load', () => { if (picture.naturalHeight) shapeAs(picture.naturalWidth / picture.naturalHeight); }, { once: true });
 
   more.addEventListener('click', (e) => { e.stopPropagation(); computerMenu(c, more); });
   tile.addEventListener('click', () => {
@@ -3704,7 +3726,7 @@ const view = {
     L.availH = this.visibleHeight(sh);
     L.fit = Math.min(sw / vw, sh / vh);
     const touch = IS_TOUCH_DEVICE;
-    const base = !touch && settings.scale === 'actual' ? 1 : L.fit;
+    const base = touch ? L.fit : settings.scale === 'actual' ? 1 : settings.scale === 'fill' && this.canFill() ? L.fit * this.fillZoom() : L.fit;
     const maxZoom = clamp(4 / Math.max(base, 0.01), 1, 8);
     L.zoom = clamp(L.zoom, 1, maxZoom);
     L.scale = base * L.zoom;
@@ -3721,6 +3743,44 @@ const view = {
     if (!touch && this.mouse && this.overflows()) this.panToMouse(false);
     this.clampPan();
     this.applyTransform();
+  },
+
+  // How much larger the picture must be to fill the screen instead of leaving empty bands
+  // (a wide PC screen on an upright phone, or an ultrawide one in a laptop window).
+  fillZoom() {
+    const L = this.layout;
+    return Math.max(L.sw / L.vw, L.sh / L.vh) / (Math.min(L.sw / L.vw, L.sh / L.vh) || 1);
+  },
+  // Only worth offering when it makes a real difference.
+  canFill() { return this.fillZoom() > 1.12; },
+
+  // Phones and tablets: one tap fills the screen with the picture, the next shows all of it again.
+  toggleFill() {
+    const L = this.layout;
+    if (L.zoom > 1.02) {
+      L.zoom = 1;
+      this.relayout();
+      toast('Showing the whole screen', { type: 'info', icon: 'i-fit', id: 'fill', duration: 1600 });
+    } else {
+      this.setZoom(this.fillZoom());
+      toast(settings.inputMode === 'trackpad' ? 'Filled. The view follows the pointer.' : 'Filled. Drag with one finger to look around.',
+        { type: 'info', icon: 'i-fill', id: 'fill', duration: 2600 });
+    }
+  },
+
+  // The fill button shows what a tap will do, and hides when filling would change nothing.
+  paintFill() {
+    const btn = this.fillBtn || (this.fillBtn = document.querySelector('#toolbar [data-act="fill"]'));
+    if (!btn) return;
+    const zoomed = this.layout.zoom > 1.02;
+    const state = !IS_TOUCH_DEVICE || !(zoomed || this.canFill()) ? 'off' : zoomed ? 'in' : 'out';
+    if (btn.dataset.state === state) return;
+    btn.dataset.state = state;
+    btn.hidden = state === 'off';
+    const title = zoomed ? 'Show the whole screen' : 'Fill the screen';
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+    $('fillIcon').setAttribute('href', zoomed ? '#i-fit' : '#i-fill');
   },
 
   visibleHeight(sh) {
@@ -3749,6 +3809,8 @@ const view = {
     const L = this.layout;
     $('canvas').style.transform = `translate3d(${L.tx}px, ${L.ty}px, 0) scale(${L.scale})`;
     if (window.ghostInput) window.ghostInput.onLayout();
+    this.paintFill();
+    if (!IS_TOUCH_DEVICE && this.canFilled !== this.canFill()) { this.canFilled = this.canFill(); this.paintScaleIcon(); }
     this.rememberView();
   },
 
@@ -3882,13 +3944,19 @@ const view = {
       case 'clipboard': this.clipboardMenu(btn); break;
       case 'files': this.filesMenu(btn); break;
       case 'quality': this.qualityMenu(btn); break;
-      case 'scale':
-        saveSettings({ scale: settings.scale === 'actual' ? 'fit' : 'actual' });
+      case 'scale': {
+        // Fit the window → fill it (when that differs) → actual size → fit again.
+        const now = this.scaleMode();
+        const next = now === 'fit' ? (this.canFill() ? 'fill' : 'actual') : now === 'fill' ? 'actual' : 'fit';
+        saveSettings({ scale: next });
         this.layout.zoom = 1;
         this.paintScaleIcon();
         this.relayout();
+        if (next === 'fill') toast('Fills the window. Move the mouse to look around.', { type: 'info', icon: 'i-fill', id: 'fill', duration: 2600 });
         this.toolbar.arm(2500);
         break;
+      }
+      case 'fill': this.toggleFill(); this.toolbar.arm(2500); break;
       case 'fullscreen': this.toggleFullscreen(); break;
       case 'disconnect': s.end('user'); break;
       case 'status': this.statusMenu(btn); break;
@@ -3990,11 +4058,21 @@ const view = {
     if (btn) btn.title = settings.inputMode === 'trackpad' ? 'Trackpad mode (tap for touch mode)' : 'Touch mode (tap for trackpad mode)';
   },
 
+  // What the picture does in a computer's window right now. "Fill" counts only while it differs from fitting.
+  scaleMode() {
+    return settings.scale === 'actual' ? 'actual' : settings.scale === 'fill' && this.canFill() ? 'fill' : 'fit';
+  },
+
   paintScaleIcon() {
+    const mode = this.scaleMode();
     const use = $('scaleIcon');
-    if (use) use.setAttribute('href', settings.scale === 'actual' ? '#i-actual' : '#i-fit');
+    if (use) use.setAttribute('href', mode === 'actual' ? '#i-actual' : mode === 'fill' ? '#i-fill' : '#i-fit');
     const btn = document.querySelector('#toolbar [data-act="scale"]');
-    if (btn) btn.title = settings.scale === 'actual' ? 'Actual size (click to fit the window)' : 'Fit to window (click for actual size)';
+    if (btn) {
+      btn.title = mode === 'actual' ? 'Actual size (click to fit the window)'
+        : mode === 'fill' ? 'Fills the window (click for actual size)'
+          : this.canFill() ? 'Fit to window (click to fill the window)' : 'Fit to window (click for actual size)';
+    }
   },
 
   // ---------- menus ----------
@@ -4462,6 +4540,9 @@ const view = {
       for (let i = 0; i < px.length; i += 4 * 97) if (px[i] + px[i + 1] + px[i + 2] > 30) lit++;
       if (lit < 8) return;
       store.setRaw(thumbKey(s.c.id), c.toDataURL('image/jpeg', 0.72));
+      // The screen's shape, so the Computers list can show the picture uncropped.
+      const shape = Math.round((w / hgt) * 100) / 100;
+      if (s.c.shape !== shape) { s.c.shape = shape; saveComputers(); }
     } catch { /* storage full or picture unavailable */ }
   },
 
