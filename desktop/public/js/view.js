@@ -124,7 +124,7 @@ const view = {
     L.availH = this.visibleHeight(sh);
     L.fit = Math.min(sw / vw, sh / vh);
     const touch = IS_TOUCH_DEVICE;
-    const base = !touch && settings.scale === 'actual' ? 1 : L.fit;
+    const base = touch ? L.fit : settings.scale === 'actual' ? 1 : settings.scale === 'fill' && this.canFill() ? L.fit * this.fillZoom() : L.fit;
     const maxZoom = clamp(4 / Math.max(base, 0.01), 1, 8);
     L.zoom = clamp(L.zoom, 1, maxZoom);
     L.scale = base * L.zoom;
@@ -141,6 +141,44 @@ const view = {
     if (!touch && this.mouse && this.overflows()) this.panToMouse(false);
     this.clampPan();
     this.applyTransform();
+  },
+
+  // How much larger the picture must be to fill the screen instead of leaving empty bands
+  // (a wide PC screen on an upright phone, or an ultrawide one in a laptop window).
+  fillZoom() {
+    const L = this.layout;
+    return Math.max(L.sw / L.vw, L.sh / L.vh) / (Math.min(L.sw / L.vw, L.sh / L.vh) || 1);
+  },
+  // Only worth offering when it makes a real difference.
+  canFill() { return this.fillZoom() > 1.12; },
+
+  // Phones and tablets: one tap fills the screen with the picture, the next shows all of it again.
+  toggleFill() {
+    const L = this.layout;
+    if (L.zoom > 1.02) {
+      L.zoom = 1;
+      this.relayout();
+      toast('Showing the whole screen', { type: 'info', icon: 'i-fit', id: 'fill', duration: 1600 });
+    } else {
+      this.setZoom(this.fillZoom());
+      toast(settings.inputMode === 'trackpad' ? 'Filled. The view follows the pointer.' : 'Filled. Drag with one finger to look around.',
+        { type: 'info', icon: 'i-fill', id: 'fill', duration: 2600 });
+    }
+  },
+
+  // The fill button shows what a tap will do, and hides when filling would change nothing.
+  paintFill() {
+    const btn = this.fillBtn || (this.fillBtn = document.querySelector('#toolbar [data-act="fill"]'));
+    if (!btn) return;
+    const zoomed = this.layout.zoom > 1.02;
+    const state = !IS_TOUCH_DEVICE || !(zoomed || this.canFill()) ? 'off' : zoomed ? 'in' : 'out';
+    if (btn.dataset.state === state) return;
+    btn.dataset.state = state;
+    btn.hidden = state === 'off';
+    const title = zoomed ? 'Show the whole screen' : 'Fill the screen';
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+    $('fillIcon').setAttribute('href', zoomed ? '#i-fit' : '#i-fill');
   },
 
   visibleHeight(sh) {
@@ -169,6 +207,8 @@ const view = {
     const L = this.layout;
     $('canvas').style.transform = `translate3d(${L.tx}px, ${L.ty}px, 0) scale(${L.scale})`;
     if (window.ghostInput) window.ghostInput.onLayout();
+    this.paintFill();
+    if (!IS_TOUCH_DEVICE && this.canFilled !== this.canFill()) { this.canFilled = this.canFill(); this.paintScaleIcon(); }
     this.rememberView();
   },
 
@@ -302,13 +342,19 @@ const view = {
       case 'clipboard': this.clipboardMenu(btn); break;
       case 'files': this.filesMenu(btn); break;
       case 'quality': this.qualityMenu(btn); break;
-      case 'scale':
-        saveSettings({ scale: settings.scale === 'actual' ? 'fit' : 'actual' });
+      case 'scale': {
+        // Fit the window → fill it (when that differs) → actual size → fit again.
+        const now = this.scaleMode();
+        const next = now === 'fit' ? (this.canFill() ? 'fill' : 'actual') : now === 'fill' ? 'actual' : 'fit';
+        saveSettings({ scale: next });
         this.layout.zoom = 1;
         this.paintScaleIcon();
         this.relayout();
+        if (next === 'fill') toast('Fills the window. Move the mouse to look around.', { type: 'info', icon: 'i-fill', id: 'fill', duration: 2600 });
         this.toolbar.arm(2500);
         break;
+      }
+      case 'fill': this.toggleFill(); this.toolbar.arm(2500); break;
       case 'fullscreen': this.toggleFullscreen(); break;
       case 'disconnect': s.end('user'); break;
       case 'status': this.statusMenu(btn); break;
@@ -410,11 +456,21 @@ const view = {
     if (btn) btn.title = settings.inputMode === 'trackpad' ? 'Trackpad mode (tap for touch mode)' : 'Touch mode (tap for trackpad mode)';
   },
 
+  // What the picture does in a computer's window right now. "Fill" counts only while it differs from fitting.
+  scaleMode() {
+    return settings.scale === 'actual' ? 'actual' : settings.scale === 'fill' && this.canFill() ? 'fill' : 'fit';
+  },
+
   paintScaleIcon() {
+    const mode = this.scaleMode();
     const use = $('scaleIcon');
-    if (use) use.setAttribute('href', settings.scale === 'actual' ? '#i-actual' : '#i-fit');
+    if (use) use.setAttribute('href', mode === 'actual' ? '#i-actual' : mode === 'fill' ? '#i-fill' : '#i-fit');
     const btn = document.querySelector('#toolbar [data-act="scale"]');
-    if (btn) btn.title = settings.scale === 'actual' ? 'Actual size (click to fit the window)' : 'Fit to window (click for actual size)';
+    if (btn) {
+      btn.title = mode === 'actual' ? 'Actual size (click to fit the window)'
+        : mode === 'fill' ? 'Fills the window (click for actual size)'
+          : this.canFill() ? 'Fit to window (click to fill the window)' : 'Fit to window (click for actual size)';
+    }
   },
 
   // ---------- menus ----------
@@ -882,6 +938,9 @@ const view = {
       for (let i = 0; i < px.length; i += 4 * 97) if (px[i] + px[i + 1] + px[i + 2] > 30) lit++;
       if (lit < 8) return;
       store.setRaw(thumbKey(s.c.id), c.toDataURL('image/jpeg', 0.72));
+      // The screen's shape, so the Computers list can show the picture uncropped.
+      const shape = Math.round((w / hgt) * 100) / 100;
+      if (s.c.shape !== shape) { s.c.shape = shape; saveComputers(); }
     } catch { /* storage full or picture unavailable */ }
   },
 

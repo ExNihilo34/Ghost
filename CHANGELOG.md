@@ -2,6 +2,22 @@
 
 All notable changes to Ghost (called NeonJump until 1.0.4). Versions follow MAJOR.MINOR.FIX.
 
+## 3.10.0 (2026-12-27)
+A wide PC screen on a small device.
+
+### New
+- **Fill the screen.** A wide monitor on an upright iPhone was a thin band across the middle, about a fifth of the screen. A new button in the bar fills the screen with the picture in one tap; drag with one finger to look around, and tap the button again to see everything. It only shows when it would help.
+- **On a Mac or PC browser**, the size button now goes from fit to fill to actual size. Filled, the view follows the mouse to the part that doesn't fit.
+
+### Nicer
+- **The list of computers on a phone** shows each picture in the real shape of that computer's screen, whole, in place of a cut-off middle. A wide screen gets a low card, so more computers fit on one screen.
+- **When a computer can't be reached**, Try again is one wide button on a phone, with Close and Edit computer side by side below it.
+- **The bar keeps every button on screen** on narrow phones, also with two monitors and the new button. On the smallest phones the buttons move closer together.
+
+### Behind the scenes
+- Ghost's own tests no longer write into the real Ghost log folder of the computer they run on.
+- Five new checks for all of the above in a real browser.
+
 ## 3.9.3 (2026-12-25)
 A PC whose monitors went dark shows its picture again.
 
